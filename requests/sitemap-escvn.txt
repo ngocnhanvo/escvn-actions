@@ -1,4 +1,5 @@
 action=publish-seo-files
 source_ref=master
 publish=true
-reason=Restore esc.vn sitemap.xml robots.txt and llms.txt missing from production FTPS on 2026-11-30
+reason=Recheck public HTTPS of restored sitemap robots and llms after verified FTPS upload
+attempt=2

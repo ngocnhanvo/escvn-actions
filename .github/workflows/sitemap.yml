@@ -194,3 +194,26 @@ jobs:
               except ftplib.all_errors:
                   ftp.close()
           PY
+
+      - name: Verify published SEO URLs return the expected content
+        if: ${{ steps.intent.outputs.publish == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp)"
+          trap 'rm -f "$tmp"' EXIT
+          for file in sitemap.xml robots.txt llms.txt; do
+            url="https://esc.vn/${file}?release_check=${GITHUB_RUN_ID}"
+            status="$(curl --location --silent --show-error --connect-timeout 10 --max-time 30 \
+              --header 'Cache-Control: no-cache' --output "$tmp" --write-out '%{http_code}' "$url")"
+            if [ "$status" != '200' ]; then
+              echo "::error::Public ${file} returned HTTP ${status}"
+              exit 1
+            fi
+            case "$file" in
+              sitemap.xml) grep -Fq '<urlset' "$tmp" && grep -Fq '<loc>' "$tmp" ;;
+              robots.txt) grep -Fq 'Sitemap: https://esc.vn/sitemap.xml' "$tmp" ;;
+              llms.txt) grep -Fq '# ESC.vn' "$tmp" ;;
+            esac || { echo "::error::Public ${file} contains unexpected content"; exit 1; }
+            echo "PUBLIC_HTTPS_PASS ${file} bytes=$(wc -c < "$tmp") HTTP=${status}"
+          done

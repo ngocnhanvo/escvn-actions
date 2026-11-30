@@ -1,0 +1,2 @@
+source_sha=45069a2eccbf088562ae24a318e5ff9e148ac961
+reason=Deploy local PHP RAG search and incremental WordPress content index for ESC Agent

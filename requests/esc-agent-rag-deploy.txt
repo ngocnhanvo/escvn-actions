@@ -1,2 +1,2 @@
-source_sha=45069a2eccbf088562ae24a318e5ff9e148ac961
-reason=Verify private ESC RAG index readiness after production deployment via read-only FTPS
+source_sha=b44e7b7af27815148c5599aac619366835bc932a
+reason=Deploy verified RAG fallback for domain fee questions with source-cited price reference, no LLM key changes

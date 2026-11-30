@@ -1,2 +1,2 @@
-source_sha=2c78cf57c89b9993e07d1af1ff94c4aed80b3637
+source_sha=407b98718fae1ec6503294818c5b3fd1e79c1732
 reason=Release encrypted DB-free ESC Agent AI Key Manager into WordPress MU plugins

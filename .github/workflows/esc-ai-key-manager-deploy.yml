@@ -105,15 +105,27 @@ jobs:
               if existing == expected:
                   print('ESC_AI_KEYS_FTPS=PASS already current sha_prefix=' + expected[:12])
               else:
-                  if existing is not None:
-                      raise RuntimeError('Refusing to overwrite an existing production manager without rollback plan')
                   with src.open('rb') as content:
                       ftp.storbinary('STOR ' + stage, content, blocksize=262144)
                   if remote_sha(stage) != expected:
                       raise RuntimeError('Staged PHP checksum mismatch')
-                  ftp.rename(stage, final)
-                  if remote_sha(final) != expected:
-                      raise RuntimeError('Production PHP checksum mismatch')
+                  backup = '.esc-ai-key-manager-' + existing[:16] + '.previous' if existing else None
+                  if backup:
+                      ftp.rename(final, backup)
+                  try:
+                      ftp.rename(stage, final)
+                      if remote_sha(final) != expected:
+                          raise RuntimeError('Production PHP checksum mismatch')
+                  except Exception:
+                      if backup:
+                          try:
+                              ftp.delete(final)
+                          except ftplib.error_perm:
+                              pass
+                          ftp.rename(backup, final)
+                      raise
+                  if backup:
+                      ftp.delete(backup)
                   print('ESC_AI_KEYS_FTPS=PASS published, verified SHA-256 prefix=' + expected[:12])
           finally:
               try: ftp.quit()

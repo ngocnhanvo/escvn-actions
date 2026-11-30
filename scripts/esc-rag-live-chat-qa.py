@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""One public live chat question, and best-effort cleanup with verification.
+
+No private keys. Never touches existing customer sessions or CMS content.
+"""
+import json
+import os
+import re
+import urllib.error
+import urllib.parse
+import urllib.request
+
+SESSION = 'esc-rag-e2e-' + re.sub(r'[^0-9]', '', os.getenv('GITHUB_RUN_ID', '0'))
+CHAT_URL = 'https://esc.vn/api/agent/chat'
+CLEAR_URL = 'https://admin.esc.vn/wp-json/esc/v1/clear-chat-history'
+HISTORY_URL = 'https://admin.esc.vn/wp-json/esc/v1/chat-history?session_id=' + urllib.parse.quote(SESSION)
+
+
+def load(url: str, method='GET', data=None, timeout=55):
+    if not any(url.startswith(prefix) for prefix in ('https://esc.vn/', 'https://admin.esc.vn/')):
+        raise ValueError('Refusing unexpected URL')
+    request = urllib.request.Request(url, method=method,
+                                     data=json.dumps(data).encode() if data is not None else None,
+                                     headers={'Content-Type':'application/json', 'User-Agent':'ESC-RAG-Live-E2E/1.0'})
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        if response.status != 200:
+            raise RuntimeError('Unexpected HTTP status ' + str(response.status))
+        raw = response.read(200000)
+        return json.loads(raw)
+
+
+def cleanup():
+    result = load(CLEAR_URL, 'POST', {'session_id': SESSION}, timeout=20)
+    if not isinstance(result, dict) or result.get('success') is not True:
+        raise RuntimeError('Could not clean QA session')
+    history = load(HISTORY_URL, timeout=20)
+    if history != []:
+        raise RuntimeError('QA session history residue')
+    print('ESC_RAG_LIVE_QA_CLEANUP=PASS', flush=True)
+
+
+def main():
+    try:
+        result = load(CHAT_URL, 'POST', {'message': 'thế đuôi .ad.vn bao nhiêu tiền', 'sessionId': SESSION})
+        text = str(result.get('reply', '')) if isinstance(result, dict) else ''
+        correct_fees = '50.000' in text and '100.000' in text
+        article = 'hon-500-ten-mien-quoc-gia-vn-duoc-dang-ky' in text
+        disclaimer = bool(re.search(r'phí|lệ phí|tham khảo|theo', text, re.I))
+        print('ESC_RAG_LIVE_QA_HTTP=200', flush=True)
+        print(f'ESC_RAG_LIVE_QA_RESULT fees={int(correct_fees)} source={int(article)} fee_label={int(disclaimer)}', flush=True)
+        if not (correct_fees and article and disclaimer):
+            # Public facts only, from a synthetic question; trim for diagnosis.
+            print('ESC_RAG_LIVE_QA_REPLY_PREVIEW=' + re.sub(r'\s+', ' ', text)[:750], flush=True)
+            raise RuntimeError('Live Agent did not use indexed article fee evidence')
+        print('ESC_RAG_LIVE_QA=PASS', flush=True)
+    finally:
+        cleanup()
+
+
+if __name__ == '__main__':
+    main()

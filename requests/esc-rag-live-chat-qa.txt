@@ -1,0 +1,2 @@
+source_sha=b44e7b7af27815148c5599aac619366835bc932a
+purpose=One public ESC RAG live question about ad.vn article fees with guaranteed isolated session cleanup

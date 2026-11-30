@@ -1,2 +1,2 @@
-source_sha=442e64fd0932d52f6da77845d7a0a438136d47e7
-reason=Deploy sanitized LLM provider API error-code logging without changing keys or models
+source_sha=752791da861459c3c119cd7ffe47650ed0744f7a
+reason=Fix OpenAI Responses JSON mode validation for chat greetings without changing credentials or model selection

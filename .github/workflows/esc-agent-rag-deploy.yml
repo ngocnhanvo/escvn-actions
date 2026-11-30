@@ -177,3 +177,48 @@ jobs:
             200|301|302|303) echo "RAG_WORDPRESS_HTTP_PASS=$status" ;;
             *) echo "::error::WordPress Admin unexpectedly HTTP $status"; exit 1 ;;
           esac
+      - name: Verify actual WordPress RAG index readiness (read-only)
+        shell: bash
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          ESC_FTPS_CA_PEM: ${{ secrets.ESC_FTPS_CA_PEM }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import ftplib, io, json, os, ssl
+          ctx = ssl.create_default_context()
+          ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+          if os.environ.get('ESC_FTPS_CA_PEM'):
+              ctx.load_verify_locations(cadata=os.environ['ESC_FTPS_CA_PEM'])
+          ftp = ftplib.FTP_TLS(context=ctx, timeout=25)
+          try:
+              ftp.connect(os.environ['FTP_SERVER'], 21, timeout=25)
+              ftp.login(os.environ['FTP_USERNAME'], os.environ['FTP_PASSWORD'])
+              ftp.prot_p()
+              ftp.set_pasv(True)
+              try:
+                  ftp.cwd('/domains/admin.esc.vn/.esc-rag-index')
+              except ftplib.error_perm:
+                  print('ESC_RAG_INDEX_STATUS=PENDING private_directory_unavailable')
+              else:
+                  data = io.BytesIO()
+                  try:
+                      ftp.retrbinary('RETR ready.json', data.write, blocksize=16384)
+                  except ftplib.error_perm:
+                      print('ESC_RAG_INDEX_STATUS=PENDING not_built_yet')
+                  else:
+                      if data.tell() > 16384:
+                          raise RuntimeError('Unexpected RAG index status size')
+                      state = json.loads(data.getvalue())
+                      count = int(state.get('documents', 0))
+                      by_locale = state.get('locales', {})
+                      if count > 0 and int(by_locale.get('vi', 0)) > 0:
+                          print('ESC_RAG_INDEX_STATUS=PASS documents=' + str(count) + ' vi_chunks=' + str(by_locale['vi']))
+                      else:
+                          print('ESC_RAG_INDEX_STATUS=PENDING no_published_vietnamese_content_yet')
+          finally:
+              try: ftp.quit()
+              except ftplib.all_errors: ftp.close()
+          PY

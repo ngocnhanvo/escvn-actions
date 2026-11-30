@@ -32,3 +32,12 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/esc-rag-index-qa.py
+      - name: Verify ad.vn reference article and indexed fee row (read-only)
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          ESC_FTPS_CA_PEM: ${{ secrets.ESC_FTPS_CA_PEM }}
+        run: |
+          set -euo pipefail
+          python3 scripts/esc-rag-ad-vn-evidence.py

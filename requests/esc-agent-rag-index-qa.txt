@@ -1,2 +1,2 @@
 source_sha=45069a2eccbf088562ae24a318e5ff9e148ac961
-purpose=Run existing WordPress RAG WP-Cron batches now and verify real published searchable index without altering CMS content
+purpose=Read-only RAG article fee evidence and baseline short domain suffix retrieval

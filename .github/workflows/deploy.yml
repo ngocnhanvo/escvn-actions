@@ -143,6 +143,31 @@ jobs:
           pnpm run build-git
           echo "- Astro build: $((SECONDS - start))s" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Include SEO files in each compiled Astro release
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s .cache/data.json
+          set -a
+          source .env
+          set +a
+          node scripts/generate-sitemap-robots.mjs
+          for name in sitemap.xml robots.txt llms.txt; do
+            test -s "public/$name"
+            cp "public/$name" "dist/client/$name"
+          done
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          urls=ET.parse('dist/client/sitemap.xml').findall('.//{http://www.sitemaps.org/schemas/sitemap/0.9}loc')
+          assert len(urls) > 5, 'Compiled sitemap unexpectedly small'
+          assert 'Sitemap: https://esc.vn/sitemap.xml' in Path('dist/client/robots.txt').read_text()
+          assert Path('dist/client/llms.txt').read_text().startswith('# ESC.vn')
+          print(f'ESC SEO files included: {len(urls)} URLs, robots.txt, llms.txt')
+          PY
+
+
       - name: Validate WebNext TablePress build data
         working-directory: source
         shell: bash

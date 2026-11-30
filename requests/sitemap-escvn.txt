@@ -1,5 +1,5 @@
 action=publish-seo-files
 source_ref=master
 publish=true
-reason=Recheck public HTTPS of restored sitemap robots and llms after verified FTPS upload
-attempt=2
+reason=Publish SEO files into Astro standalone client static asset directory and verify public HTTPS
+attempt=3

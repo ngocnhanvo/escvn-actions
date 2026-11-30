@@ -165,6 +165,8 @@ jobs:
           # Reuse the authenticated FTPS connector and production-target guard.
           connect = runpy.run_path('actions-hub/scripts/esc-ftps-upload.py')['connect']
           ftp = connect()
+          # Astro standalone serves static assets from public_html/client.
+          ftp.cwd('client')
           staged = []
           try:
               for name, path in sources.items():
@@ -176,13 +178,32 @@ jobs:
                       raise RuntimeError('FTPS staging size mismatch for ' + name)
               for name, path in sources.items():
                   tmp = f".esc-seo-{os.environ['GITHUB_RUN_ID']}-{name}.stage"
-                  ftp.rename(tmp, name)
-                  remote_digest = hashlib.sha256()
-                  ftp.retrbinary('RETR ' + name, remote_digest.update)
-                  local_digest = hashlib.sha256(path.read_bytes()).digest()
-                  if remote_digest.digest() != local_digest:
-                      raise RuntimeError('FTPS readback checksum mismatch for ' + name)
-                  print(f'PUBLISHED {name}: {path.stat().st_size} bytes, verified FTPS SHA256')
+                  backup = f".esc-seo-{os.environ['GITHUB_RUN_ID']}-{name}.backup"
+                  try:
+                      ftp.rename(name, backup)
+                      had_backup = True
+                  except ftplib.error_perm as exc:
+                      if not str(exc).startswith('550'):
+                          raise
+                      had_backup = False
+                  try:
+                      ftp.rename(tmp, name)
+                      remote_digest = hashlib.sha256()
+                      ftp.retrbinary('RETR ' + name, remote_digest.update)
+                      local_digest = hashlib.sha256(path.read_bytes()).digest()
+                      if remote_digest.digest() != local_digest:
+                          raise RuntimeError('FTPS readback checksum mismatch for ' + name)
+                  except Exception:
+                      if had_backup:
+                          try:
+                              ftp.delete(name)
+                          except ftplib.error_perm:
+                              pass
+                          ftp.rename(backup, name)
+                      raise
+                  if had_backup:
+                      ftp.delete(backup)
+                  print(f'PUBLISHED client/{name}: {path.stat().st_size} bytes, verified FTPS SHA256')
           finally:
               for tmp in staged:
                   try:

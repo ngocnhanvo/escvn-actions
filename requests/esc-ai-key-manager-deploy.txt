@@ -1,2 +1,2 @@
-source_sha=e970f2343f9e56b76728a49598573ce00ac5a721
-reason=Deploy two-stage ordered ESC Agent LLM management and encrypted credential registry
+source_sha=442e64fd0932d52f6da77845d7a0a438136d47e7
+reason=Deploy sanitized LLM provider API error-code logging without changing keys or models

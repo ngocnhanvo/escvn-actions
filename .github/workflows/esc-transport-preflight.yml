@@ -39,3 +39,36 @@ jobs:
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
           ESC_FTPS_CA_PEM: ${{ secrets.ESC_FTPS_CA_PEM }}
         run: python3 scripts/esc-ftps-upload.py probe
+
+      - name: Read SEO file presence on production FTPS (no writes)
+        env:
+          ENV_FILE: ${{ secrets.ENV_FILE }}
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          ESC_FTPS_CA_PEM: ${{ secrets.ESC_FTPS_CA_PEM }}
+        run: |
+          python3 - <<'PYFTPS'
+          import ftplib
+          import runpy
+          from pathlib import PurePosixPath
+
+          ftp = runpy.run_path('scripts/esc-ftps-upload.py')['connect']()
+          try:
+              names = {PurePosixPath(value).name for value in ftp.nlst()}
+              for filename in ('sitemap.xml', 'robots.txt', 'llms.txt'):
+                  if filename not in names:
+                      print(f'FTP_FILE {filename} MISSING')
+                      continue
+                  try:
+                      file_size = ftp.size(filename)
+                  except ftplib.all_errors as exc:
+                      print(f'FTP_FILE {filename} LISTED SIZE_UNAVAILABLE type={type(exc).__name__}')
+                  else:
+                      print(f'FTP_FILE {filename} PRESENT bytes={file_size}')
+          finally:
+              try:
+                  ftp.quit()
+              except ftplib.all_errors:
+                  ftp.close()
+          PYFTPS

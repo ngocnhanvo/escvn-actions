@@ -1,4 +1,4 @@
-reason=Verify standalone sitemap and robots generation from ESC Astro github cached WordPress data
-source_ref=github
-publish=false
-validation_fix=accept_host_only_domain
+action=publish-seo-files
+source_ref=master
+publish=true
+reason=Restore esc.vn sitemap.xml robots.txt and llms.txt missing from production FTPS on 2026-11-30

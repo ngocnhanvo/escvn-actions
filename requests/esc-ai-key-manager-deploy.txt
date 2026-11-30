@@ -1,2 +1,2 @@
-source_sha=55f0693605806217600fc4e311aca50d83d270dc
-reason=Remove unused Meow adapter and retain ESC Agent Groq Gemini vault only
+source_sha=e970f2343f9e56b76728a49598573ce00ac5a721
+reason=Deploy two-stage ordered ESC Agent LLM management and encrypted credential registry

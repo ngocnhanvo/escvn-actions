@@ -53,11 +53,44 @@ jobs:
           test -n "$FTP_USERNAME"
           test -n "$FTP_PASSWORD"
 
+      - name: Resolve production source (explicit content rebuilds only)
+        id: resolve-source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          source_ref, mode, request_id = 'master', 'master', ''
+          if os.environ['GITHUB_EVENT_NAME'] == 'push':
+              event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
+              subject = ((event.get('head_commit') or {}).get('message') or '').split('\n', 1)[0]
+              first_line = Path('actions-hub/requests/deploy-escvn.txt').read_text().split('\n', 1)[0]
+              pin = re.fullmatch(
+                  r'ESC_CONTENT_REBUILD request_id=([a-z0-9][a-z0-9-]{0,79}) '
+                  r'source_sha=([0-9a-f]{40}) actions_before=([0-9a-f]{40})', first_line)
+              if subject.startswith('content-rebuild:'):
+                  if not pin or subject != 'content-rebuild: ' + pin[1]:
+                      raise SystemExit('Content rebuild token/header mismatch; refusing master fallback')
+                  if event.get('ref') != 'refs/heads/main' or event.get('before') != pin[3]:
+                      raise SystemExit('Content rebuild is not bound to this main push; refusing deployment')
+                  source_ref, mode, request_id = pin[2], 'content-rebuild', pin[1]
+              elif pin and event.get('before') == pin[3]:
+                  raise SystemExit('Fresh content pin requires a matching content-rebuild commit subject')
+          # Other event types and ordinary future requests never inherit a stale pin.
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write(f'ref={source_ref}\nmode={mode}\nrequest_id={request_id}\n')
+          with open(os.environ['GITHUB_ENV'], 'a') as env:
+              env.write(f'ESC_DEPLOY_SOURCE_REF={source_ref}\nESC_DEPLOY_SOURCE_MODE={mode}\n')
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              summary.write(f'- Source selection: {source_ref} ({mode}; request={request_id or "standard"})\n')
+          PY
+
       - name: Checkout private ESC Astro source
         uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-astro
-          ref: master
+          ref: ${{ steps.resolve-source.outputs.ref }}
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: source
           persist-credentials: false
@@ -69,9 +102,13 @@ jobs:
           set -euo pipefail
           sha="$(git rev-parse HEAD)"
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
-          test "$(git symbolic-ref --short HEAD)" = master
+          if [ "$ESC_DEPLOY_SOURCE_MODE" = content-rebuild ]; then
+            test "$sha" = "$ESC_DEPLOY_SOURCE_REF"
+          else
+            test "$(git symbolic-ref --short HEAD)" = master
+          fi
           echo "ESC_DEPLOY_COMMIT=$sha" >> "$GITHUB_ENV"
-          echo "Build source SHA: $sha (master)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Build source SHA: $sha ($ESC_DEPLOY_SOURCE_MODE)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verify signed PHP staging and FTPS TLS before build
         shell: bash
@@ -306,7 +343,7 @@ jobs:
           node --check dist/server/entry.mjs
           test -s dist/server/entry.mjs
           test -s dist/client/index.html
-          echo "- Verified SSR entry and client index for escvn-astro/master: $(git rev-parse --short HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Verified SSR entry and client index for escvn-astro/$ESC_DEPLOY_SOURCE_REF: $(git rev-parse --short HEAD)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Package signed Astro release (no public runtime secrets)
         working-directory: source

@@ -1,3 +1,4 @@
+import { evaluateEscBuildLatency, MIN_REGULAR_RELEASES, TARGET_P95_MS } from './esc-build-latency-gate.mjs';
 import { chromium } from 'playwright';
 
 const admin = process.env.WP_ADMIN_URL;
@@ -62,26 +63,9 @@ try {
     p95: node.getAttribute('data-p95-ms'),
     median: node.getAttribute('data-median-ms'),
   }));
-  const integer = (v, key) => {
-    if (typeof v !== 'string' || !/^\d+$/.test(v)) throw Error('Invalid '+key+' count');
-    const n = Number(v);
-    if (!Number.isSafeInteger(n)) throw Error('Unsafe '+key+' count');
-    return n;
-  };
-  const n = integer(raw.regular, 'regular');
-  const forced = integer(raw.forced, 'forced');
-  const failures = integer(raw.failures, 'failure');
-  const median = raw.median === '' ? null : integer(raw.median, 'median');
-  const p95 = raw.p95 === '' ? null : integer(raw.p95, 'p95');
-  if (n > 100 || forced > 100 || failures > 100) throw Error('History cap exceeded');
-  if ((n === 0) !== (median === null)) throw Error('Median availability inconsistent');
-  if (n < 20) {
-    if (p95 !== null || !text.includes('Chưa đủ 20 lượt build thường thành công'))
-      throw Error('P95 incorrectly advertised with fewer than 20 real releases');
-  } else if (p95 === null) {
-    throw Error('Missing p95 despite sufficient sample count');
-  }
-  if (p95 !== null && median !== null && p95 < median) throw Error('P95 below median');
+  const { regular: n, forced, failures, median, p95, status } = evaluateEscBuildLatency(raw);
+  if (n < MIN_REGULAR_RELEASES && !text.includes('Chưa đủ 20 lượt build thường thành công'))
+    throw Error('WordPress incorrectly presented P95 with fewer than 20 real releases');
   const summaryLine = [
     'ESC_LATENCY_ADMIN_VALID_SAMPLES=' + n,
     'ESC_LATENCY_ADMIN_FORCED_SAMPLES=' + forced,
@@ -105,11 +89,11 @@ try {
         'No build was triggered and no WordPress data was changed.',
       ].join('\n')+'\n');
   }
-  if (p95 !== null && p95 > 60000) {
-    console.error('ESC_BUILD_LATENCY_P95_ALERT=OVER_60_SECONDS ('+p95+'ms)');
+  if (status === 'OVER_60_SECONDS') {
+    console.error('ESC_BUILD_LATENCY_P95_ALERT=OVER_60_SECONDS ('+p95+'ms; limit '+TARGET_P95_MS+'ms)');
     throw Error('Real production P95 exceeded 60 seconds; inspect signed build stage timings');
   }
-  console.log('ESC_BUILD_LATENCY_P95_GATE='+(p95 === null ? 'PENDING_REAL_SAMPLES' : 'PASS'));
+  console.log('ESC_BUILD_LATENCY_P95_GATE='+status);
   console.log('ESC_LATENCY_ADMIN_QA_PASS=PASS');
 } finally {
   await browser.close();

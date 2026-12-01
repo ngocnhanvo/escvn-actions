@@ -138,6 +138,7 @@ try {
   }
   console.log('Previous WordPress build state reconciled: ' + previousStatus);
 
+  const requestStartedAt = Date.now();
   const forceBuild = process.env.WP_BUILD_FORCE === '1';
   const result = await page.evaluate(async (forceBuild) => {
     const body = new URLSearchParams({
@@ -169,7 +170,49 @@ try {
     throw new Error(`Build Website trigger failed (HTTP ${result.status}): ${message}`);
   }
 
-  console.log(`WordPress Build Website accepted the GitHub dispatch: ${result.payload?.data?.message || 'success'}`);
+  const transport = result.payload?.data?.transport || 'github';
+  if (transport === 'direct') {
+    const id = result.payload?.data?.request_id;
+    if (!/^[a-f0-9-]{36}$/i.test(id || '')) {
+      throw new Error('Missing authenticated direct request ID.');
+    }
+    console.log('WordPress accepted direct VPS production build request.');
+    const deadline = Date.now() + 240000;
+    while (Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      const resultStatus = await page.evaluate(async () => {
+        const params = new URLSearchParams({
+          action: 'vcs_check_build_status',
+          nonce: globalThis.vcsBuild.nonce,
+        });
+        const response = await fetch(globalThis.vcsBuild.ajax_url, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+          body: params.toString(),
+        });
+        return { http: response.status, data: await response.json() };
+      });
+      if (resultStatus.http !== 200 || resultStatus.data?.success !== true) {
+        throw new Error('WordPress direct build status API failed.');
+      }
+      const status = resultStatus.data?.data?.status;
+      if (status === 'success' && resultStatus.data?.data?.build_active === false) {
+        console.log('WORDPRESS_DIRECT_QA_PASS duration_seconds=' +
+          ((Date.now() - requestStartedAt) / 1000).toFixed(1));
+        break;
+      }
+      if (status === 'error') {
+        throw new Error('WordPress direct VPS build failed: ' +
+          (resultStatus.data?.data?.message || 'unknown'));
+      }
+    }
+    if (Date.now() >= deadline) {
+      throw new Error('WordPress direct VPS QA did not complete before test deadline');
+    }
+  } else {
+    console.log(`WordPress Build Website accepted the GitHub dispatch: ${result.payload?.data?.message || 'success'}`);
+  }
 } finally {
   await browser.close();
 }

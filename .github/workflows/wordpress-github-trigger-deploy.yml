@@ -167,30 +167,18 @@ jobs:
           cmp source/wp-content/mu-plugins/esc-github-trigger-config.php /tmp/esc-github-trigger-config.remote.php
           echo "ESC GitHub trigger runtime deployed and byte-verified."
 
-      - name: Record deployment result
+      - name: Report deployment result (without pushing from stale runner checkout)
         if: always()
-        working-directory: control
         shell: bash
         env:
           JOB_STATUS: ${{ job.status }}
           EXPECTED_SHA: ${{ steps.request.outputs.expected_sha }}
         run: |
           set -euo pipefail
-          mkdir -p results
           {
-            echo "workflow=Deploy ESC GitHub Trigger Runtime"
-            echo "status=$JOB_STATUS"
-            echo "source_repo=ngocnhanvo/escvn-php"
-            echo "source_branch=master"
-            echo "source_sha=${EXPECTED_SHA:-unknown}"
-            echo "run_id=$GITHUB_RUN_ID"
-            echo "run_attempt=$GITHUB_RUN_ATTEMPT"
-            echo "run_url=https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-            echo "completed_at=$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
-          } > results/wordpress-github-trigger-deploy.txt
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add results/wordpress-github-trigger-deploy.txt
-          git commit -m "Record GitHub trigger deploy result #$GITHUB_RUN_ID" || exit 0
-          git push origin HEAD:main
+            echo '### WordPress Build Hub plugin deployment'
+            echo "Status: $JOB_STATUS"
+            echo "PHP source: ngocnhanvo/escvn-php@master ${EXPECTED_SHA:-unknown}"
+            echo "Run: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo 'FTP verification: refer to the dedicated upload/readback step.'
+          } >> "$GITHUB_STEP_SUMMARY"

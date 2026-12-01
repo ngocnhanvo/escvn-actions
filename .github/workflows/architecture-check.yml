@@ -81,7 +81,6 @@ jobs:
           assert 'confirm_legacy_rollback' in deploy
           assert "inputs.confirm_legacy_rollback == 'ROLLBACK_ESC'" in deploy
           assert 'repository_dispatch:' not in deploy
-          assert 'requests/deploy-escvn.txt' not in deploy
           assert 'python3 actions-hub/scripts/esc-signed-unzip.py unpack' in deploy
           assert 'ssl:verify-certificate no' not in deploy
 

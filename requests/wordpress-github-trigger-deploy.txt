@@ -1,2 +1,2 @@
-source_sha=230705ff056ede49e7c63db4efd7c375d4b037a8
-reason=reduce-admin-build-completion-latency-while-retaining-lock-and-status-checks
+source_sha=e6aad3c3de9afbd1d973778c9a26f551a87c6ebc
+reason=verified-active-polling-with-matching-regression-tests

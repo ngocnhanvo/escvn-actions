@@ -1,0 +1,78 @@
+name: Sync approved ESC English homepage
+
+on:
+  push:
+    branches: [main]
+    paths: [requests/home-en-sync.json]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Prepare a read-only plan or apply the reviewed manifest
+        type: choice
+        options: [plan, apply]
+        default: plan
+        required: true
+      manifest_sha256:
+        description: SHA-256 of scripts/data/home-en-sync-manifest.json
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: esc-wordpress-home-en-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate the request and scoped manifest without network
+        id: config
+        env:
+          REQUESTED_MODE: ${{ inputs.mode || 'plan' }}
+          REQUESTED_MANIFEST_SHA256: ${{ inputs.manifest_sha256 }}
+        run: |
+          python3 -m py_compile scripts/wordpress-home-en-sync.py
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            python3 scripts/wordpress-home-en-sync.py --workflow-config --manifest scripts/data/home-en-sync-manifest.json --request-file requests/home-en-sync.json
+          else
+            python3 scripts/wordpress-home-en-sync.py --workflow-config --manifest scripts/data/home-en-sync-manifest.json --mode "$REQUESTED_MODE" --manifest-sha256 "$REQUESTED_MANIFEST_SHA256"
+          fi
+      - name: Prepare full CMS backups and guarded plan
+        env:
+          WP_ADMIN_URL: ${{ secrets.WP_ADMIN_URL }}
+          WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
+          WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+          APPROVED_MANIFEST_SHA256: ${{ steps.config.outputs.manifest_sha256 }}
+        run: |
+          python3 scripts/wordpress-home-en-sync.py --mode plan --manifest scripts/data/home-en-sync-manifest.json --manifest-sha256 "$APPROVED_MANIFEST_SHA256" --output-dir artifacts/home-en-sync
+      - name: Preserve backup before any content write
+        uses: actions/upload-artifact@v4
+        with:
+          name: home-en-sync-before-${{ github.run_id }}
+          path: artifacts/home-en-sync/prepared.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Apply only the approved English homepage manifest
+        if: steps.config.outputs.mode == 'apply'
+        env:
+          WP_ADMIN_URL: ${{ secrets.WP_ADMIN_URL }}
+          WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
+          WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+          APPROVED_MANIFEST_SHA256: ${{ steps.config.outputs.manifest_sha256 }}
+        run: |
+          python3 scripts/wordpress-home-en-sync.py --mode apply --manifest scripts/data/home-en-sync-manifest.json --manifest-sha256 "$APPROVED_MANIFEST_SHA256" --prepared artifacts/home-en-sync/prepared.json --output-dir artifacts/home-en-sync
+      - name: Preserve write journal
+        if: always() && steps.config.outputs.mode == 'apply'
+        uses: actions/upload-artifact@v4
+        with:
+          name: home-en-sync-result-${{ github.run_id }}
+          path: artifacts/home-en-sync/apply-journal.json
+          if-no-files-found: ignore
+          retention-days: 7

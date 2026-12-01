@@ -91,6 +91,8 @@ jobs:
           grep -Fq "define('VCS_GH_REPO', 'vps-buildweb')" wp-content/mu-plugins/esc-github-trigger-config.php
           php -l wp-content/plugins/github-trigger/tests/build-status-regression.php
           php wp-content/plugins/github-trigger/tests/build-status-regression.php
+          php -l wp-content/mu-plugins/tests/esc-direct-latency-regression.php
+          php wp-content/mu-plugins/tests/esc-direct-latency-regression.php
           grep -Fq "define('VCS_GH_OWNER', 'webnvnesc')" wp-content/plugins/github-trigger/vcs-build-trigger.php
           grep -Fq "define('VCS_GH_REPO', 'vps-buildweb')" wp-content/plugins/github-trigger/vcs-build-trigger.php
           grep -Fq "define('VCS_GH_WORKFLOW', 'build-esc.yml')" wp-content/plugins/github-trigger/vcs-build-trigger.php

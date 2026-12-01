@@ -1,3 +1,5 @@
+2026-12-01: Production release request — Member cart no-key fix, PR #153, Astro master commit 2489d03a7515a1af1995771ae1920a5d6ecf93e4.
+Release via existing Deploy ESC Astro Production pipeline; no backend/API change.
 ESC CV blank click selection dismiss fix at top-level document (2026-10-16)
 Source repo ngocnhanvo/escvn-astro
 Source branches github/master identical

@@ -1,24 +1,21 @@
 # ESC.VN — Latest ChatGPT response
 
-- Date (Asia/Ho_Chi_Minh): 2026-12-01
+- Date: 2026-12-01 (Asia/Ho_Chi_Minh)
 - Project: ESC.VN
-- Repository: ngocnhanvo/escvn-actions
-- Branch: main
-- Work: migrate WordPress Build Website to direct VPS Build Hub
-- Status: PARTIAL — private Hub GitHub credential access needed; VPS production not deployed.
+- Repository: ngocnhanvo/escvn-actions@main
+- Status: PARTIAL — WordPress GitHub token still lacks permission to access private Build Hub.
 
 ## Final response
 
-**Đã triển khai phần chuyển đổi source và WordPress**, nhưng chưa hoàn tất build/deploy VPS production.
+**Đã đồng bộ xong tên token thành `VCS_GH_ACTIONS_TOKEN`.**
 
-- WordPress plugin và MU-plugin đã trỏ trực tiếp tới `webnvnesc/vps-buildweb`, không dùng `escvn-actions` làm relay.
-- Source PHP: `306767ba937b13ecf448b38a4669fe8f05337505` và `ec3b5b063a8af4ca5dc0d3e1e437a84be11323c7`.
-- PHP upload qua FTP: plugin chính PASS run #46626594604; MU-plugin FTP upload/readback PASS trong run #46627225412, nhưng bước ghi report của run này lỗi push do commit đồng thời.
-- VPS `projects/esc-production.json` đã bật; signed FTPS preflight PASS run #46626921012.
-- Legacy deploy chỉ còn manual rollback; CI architecture PASS run #46627503385.
-- WordPress Build Website E2E run #46627515088 FAILED trước dispatch: WordPress GitHub token bị **HTTP 404** khi truy cập workflow của repo private `webnvnesc/vps-buildweb`. Chưa có VPS production run hay deploy thành công.
+- WordPress plugin và MU-plugin hiện chỉ đọc `VCS_GH_ACTIONS_TOKEN`, không fallback sang `VCS_GH_TOKEN`.
+- Commit PHP: [e1791e7](https://github.com/ngocnhanvo/escvn-php/commit/e1791e7cf99d703a3e962192b1824389f04f0889).
+- Đã triển khai PHP qua FTP, kiểm tra PASS: [run #46633109877](https://github.com/ngocnhanvo/escvn-actions/actions/runs/46633109877).
+- Đã test nút Build Website trên WordPress, nhưng [run #46633310089](https://github.com/ngocnhanvo/escvn-actions/actions/runs/46633310089) thất bại do **GitHub HTTP 403**, trước khi gửi build vào repo private `webnvnesc/vps-buildweb`.
+- Không có VPS production deploy mới từ lượt kiểm thử này.
 
-**Cần bổ sung một quyền:** tạo/cấp GitHub credential chỉ cho `webnvnesc/vps-buildweb` (Actions: read; Contents: write để `repository_dispatch`), lưu bảo mật vào `VCS_GH_ACTIONS_TOKEN` của WordPress. Không gửi token trong chat. Sau đó kích Build Website, theo dõi đúng run và smoke live tới `production_qa_pass: true`.
+**Cần kiểm tra quyền của GitHub token mới:** phải được cấp truy cập repo private `webnvnesc/vps-buildweb` với `Actions: Read`, `Contents: Read and write` (và Metadata: Read), không chỉ đổi tên biến. Không gửi token trong chat.
 
 Checkpoint: `webnvnesc/vps-buildweb/docs/ESC-PRODUCTION-CUTOVER-CHECKPOINT.md`.
 

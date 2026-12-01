@@ -1,7 +1,7 @@
-request=esc-tablepress-image-cache-production-fix-20261201
+request=esc-tablepress-image-cache-production-fix-unlock-20261201
 source=ngocnhanvo/escvn-astro
 branch=master
 source_sha=012fe3392dc5e97a218619ef956d4a60b9b4d69f
 destination=webnvnesc/vps-buildweb
 mode=wordpress-authenticated-build
-reason=restore-missing-tablepress-images-and-preserve-cache-across-builds
+reason=reconcile-previous-completed-build-then-release-repaired-tablepress-images

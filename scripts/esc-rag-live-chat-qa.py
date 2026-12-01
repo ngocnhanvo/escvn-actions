@@ -53,6 +53,16 @@ def main():
             print('ESC_RAG_LIVE_QA_REPLY_PREVIEW=' + re.sub(r'\s+', ' ', text)[:750], flush=True)
             raise RuntimeError('Live Agent did not use indexed article fee evidence')
         print('ESC_RAG_LIVE_QA=PASS', flush=True)
+        # A useful domain Skill list must not hide newer source-backed news.
+        fresh = load(CHAT_URL, 'POST', {'message':'có tên miền nào mới ko', 'sessionId': SESSION})
+        fresh_text = str(fresh.get('reply', '')) if isinstance(fresh, dict) else ''
+        suffixes = all(suffix in fresh_text.lower() for suffix in ('.on.vn', '.ad.vn', '.ap.vn'))
+        sourced = 'https://esc.vn/' in fresh_text or '](https://esc.vn/' in fresh_text
+        print(f'ESC_RAG_NEW_DOMAIN_LIVE_QA suffixes={int(suffixes)} source={int(sourced)}', flush=True)
+        if not (suffixes and sourced):
+            print('ESC_RAG_NEW_DOMAIN_LIVE_QA_REPLY=' + re.sub(r'\s+', ' ', fresh_text)[:800], flush=True)
+            raise RuntimeError('New domain announcement was not retrieved with citation')
+        print('ESC_RAG_NEW_DOMAIN_LIVE_QA=PASS', flush=True)
     finally:
         cleanup()
 

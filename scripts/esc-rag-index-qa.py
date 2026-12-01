@@ -121,6 +121,12 @@ def verify_index(ftp: ftplib.FTP_TLS, ready: dict) -> bool:
         if not term_found:
             raise RuntimeError('RAG postings cannot find sample indexed chunk')
         print(f'ESC_RAG_SOURCE_QA type={kind} chunks={kinds[kind]} searchable=PASS', flush=True)
+    table_chunks = sum('Bảng TablePress ' in str(chunk.get('text', '')) for chunk in chunks.values())
+    print(f'ESC_RAG_TABLEPRESS_QA indexed_chunks={table_chunks}', flush=True)
+    if table_chunks < 1:
+        print('ESC_RAG_TABLEPRESS_QA=PENDING awaiting TablePress source reindex', flush=True)
+        return False
+    print('ESC_RAG_TABLEPRESS_QA=PASS', flush=True)
     print(f'ESC_RAG_INDEX_STATUS=PASS documents={documents} vi_chunks={vi_count} verified_index=1', flush=True)
     return True
 

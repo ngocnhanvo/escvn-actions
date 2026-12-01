@@ -1,2 +1,2 @@
-source_sha=b44e7b7af27815148c5599aac619366835bc932a
-purpose=One public ESC RAG live question about ad.vn article fees with guaranteed isolated session cleanup
+source_sha=961ad11c84d6375ed7b5bd2f95cfdeecb8bd4027
+purpose=Test article fee plus new domain news with cited sources and isolated session cleanup

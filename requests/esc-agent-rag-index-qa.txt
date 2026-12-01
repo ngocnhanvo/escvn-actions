@@ -1,2 +1,2 @@
-source_sha=45069a2eccbf088562ae24a318e5ff9e148ac961
-purpose=Read-only RAG article fee evidence and baseline short domain suffix retrieval
+source_sha=961ad11c84d6375ed7b5bd2f95cfdeecb8bd4027
+purpose=Verify actual TablePress chunks and recent domains in RAG public index after production deployment

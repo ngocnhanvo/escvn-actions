@@ -2,8 +2,11 @@
 """Synchronize the approved ESC English homepage through WordPress HTTP APIs.
 
 No browser, shell on the server, database access, credential export, or CAPTCHA
-solver is used. The default mode only reads CMS content and prepares backups.
-Apply requires a matching prepared snapshot and an explicit manifest checksum.
+solver is used. The default mode only reads CMS content and prepares a plan.
+Full authenticated snapshots stay on ephemeral runner disk and are never
+uploaded. Only explicit projections from a separate unauthenticated REST client
+may enter public-backup.json. Apply requires a matching private snapshot and an
+explicit manifest checksum.
 
 Hash contract used by the translation manifest:
   sha256(json.dumps(projection, ensure_ascii=False, sort_keys=True,
@@ -25,6 +28,7 @@ import os
 from pathlib import Path
 import re
 import sys
+import tempfile
 from typing import Any
 import urllib.error
 import urllib.parse
@@ -164,7 +168,8 @@ class WordPress:
         self.opener = urllib.request.build_opener(
             SameOriginRedirect(), urllib.request.HTTPCookieProcessor(self.cookies))
         self.rest_nonce = ""
-        self.private_values = [os.environ.get("WP_ADMIN_PASSWORD", "")]
+        self.private_values = [os.environ.get("WP_ADMIN_PASSWORD", ""),
+                               os.environ.get("WP_ADMIN_USERNAME", "")]
         self.can_edit_table_ids = False
 
     def request(self, path: str, *, form: dict | None = None,
@@ -268,11 +273,13 @@ class WordPress:
                 "AUTHENTICATION_FAILED_STOP_NO_RETRY")
         require(any(c.name.startswith("wordpress_logged_in_") for c in self.cookies),
                 "AUTHENTICATED_COOKIE_UNAVAILABLE")
+        self.private_values.extend(cookie.value for cookie in self.cookies)
         nonce, _, _ = self.request("/wp-admin/admin-ajax.php?action=rest-nonce")
         nonce = nonce.decode("ascii", errors="strict").strip()
         require(bool(re.fullmatch(r"[A-Za-z0-9]{8,20}", nonce)), "REST_NONCE_UNAVAILABLE")
         self.rest_nonce = nonce
         self.private_values.append(nonce)
+        print("AUTHENTICATION_READY: standard WordPress session and REST nonce acquired")
 
     def public_page(self, page_id: int) -> dict:
         value = self.get_json(f"/wp-json/wp/v2/pages/{page_id}?context=view")
@@ -374,6 +381,30 @@ class WordPress:
         require(page.get("id") == TARGET_PAGE, "PAGE_SAVE_REJECTED_STOP")
 
 
+class PublicWordPress(WordPress):
+    """Read public REST endpoints without reading credentials or storing cookies."""
+
+    def __init__(self):
+        self.opener = urllib.request.build_opener(SameOriginRedirect())
+        self.rest_nonce = ""
+        self.private_values = []
+
+    def request(self, path: str, *, form=None, body=None, authenticated=False,
+                allow_missing=False):
+        require(form is None and body is None and authenticated is False,
+                "PUBLIC_CLIENT_READ_ONLY")
+        parsed = urllib.parse.urlsplit(safe_url(path))
+        page_paths = {f"/wp-json/wp/v2/pages/{page_id}" for page_id in (SOURCE_PAGE, TARGET_PAGE)}
+        table_paths = {"/wp-json/tablepress/v1/table/" + table_id
+                       for table_id in set(TABLE_PAIRS) | set(TABLE_PAIRS.values())}
+        require((parsed.path in page_paths and parsed.query == "context=view")
+                or (parsed.path in table_paths and not parsed.query), "PUBLIC_ENDPOINT_OUTSIDE_SCOPE")
+        return super().request(path, allow_missing=allow_missing)
+
+    def login(self):
+        raise SyncError("PUBLIC_CLIENT_CANNOT_AUTHENTICATE")
+
+
 def validate_manifest(manifest: dict):
     require(manifest.get("schema_version") == 1, "UNSUPPORTED_MANIFEST_VERSION")
     for key, page_id in (("source_page", SOURCE_PAGE), ("target_page", TARGET_PAGE)):
@@ -433,6 +464,106 @@ def write_json(path: Path, value: Any, private_values=()):
         json.dump(value, stream, ensure_ascii=False, indent=2, sort_keys=True)
         stream.write("\n")
     temporary.replace(path)
+
+
+def public_provenance() -> dict:
+    return {
+        "source_page": f"{ORIGIN}/wp-json/wp/v2/pages/{SOURCE_PAGE}?context=view",
+        "target_page": f"{ORIGIN}/wp-json/wp/v2/pages/{TARGET_PAGE}?context=view",
+        "source_tables": {table_id: f"{ORIGIN}/wp-json/tablepress/v1/table/{table_id}"
+                          for table_id in TABLE_PAIRS.values()},
+        "target_tables": {table_id: f"{ORIGIN}/wp-json/tablepress/v1/table/{table_id}"
+                          for table_id in TABLE_PAIRS},
+    }
+
+
+def validate_public_backup(backup: dict, manifest: dict):
+    """Reject any extra field, including raw REST content and editor metadata."""
+    require(isinstance(backup, dict) and set(backup) == {
+        "schema_version", "provenance", "source_page", "target_page", "source_tables", "target_tables"
+    }, "PUBLIC_BACKUP_TOP_LEVEL_WHITELIST_FAILED")
+    require(backup["schema_version"] == 1 and backup["provenance"] == public_provenance(),
+            "PUBLIC_BACKUP_PROVENANCE_MISMATCH")
+    for key, page_id in (("source_page", SOURCE_PAGE), ("target_page", TARGET_PAGE)):
+        page = backup[key]
+        require(isinstance(page, dict) and set(page) == set(PAGE_KEYS)
+                and page["id"] == page_id, "PUBLIC_BACKUP_PAGE_WHITELIST_FAILED")
+        require(all(isinstance(page[name], str) for name in ("slug", "status", "modified_gmt")),
+                "PUBLIC_BACKUP_PAGE_TYPES_INVALID")
+        require(isinstance(page["content"], dict) and set(page["content"]) == {"rendered", "protected"}
+                and isinstance(page["content"]["rendered"], str) and page["content"]["protected"] is False,
+                "PUBLIC_BACKUP_CONTENT_NOT_PUBLIC_VIEW")
+        acf = page["acf"]
+        require(isinstance(acf, dict) and set(acf) == {
+            "action", "key", "product_lang", "origin_page_id", "cssmore"
+        }, "PUBLIC_BACKUP_ACF_WHITELIST_FAILED")
+        require(all(isinstance(acf[name], str) for name in ("action", "key", "cssmore"))
+                and type(acf["origin_page_id"]) in (str, int)
+                and isinstance(acf["product_lang"], dict)
+                and set(acf["product_lang"]) == {"value", "label"}
+                and all(isinstance(value, str) for value in acf["product_lang"].values()),
+                "PUBLIC_BACKUP_ACF_TYPES_INVALID")
+        require(page_hash(page) == manifest[key]["expected_sha256"], "PUBLIC_BACKUP_PAGE_HASH_MISMATCH")
+    manifest_entries = {entry["target_id"]: entry for entry in manifest["tables"]}
+    for group, ids in (("source_tables", set(TABLE_PAIRS.values())), ("target_tables", set(TABLE_PAIRS))):
+        tables = backup[group]
+        require(isinstance(tables, dict) and set(tables) == ids, "PUBLIC_BACKUP_TABLE_SCOPE_MISMATCH")
+        for table_id, table in tables.items():
+            target_id = table_id if group == "target_tables" else table_id + "_en"
+            entry = manifest_entries[target_id]
+            expected_hash = entry["expected_target_sha256" if group == "target_tables" else "expected_source_sha256"]
+            if table is None:
+                require(group == "target_tables" and expected_hash is None, "PUBLIC_BACKUP_UNEXPECTED_MISSING_TABLE")
+                continue
+            require(isinstance(table, dict) and set(table) == set(TABLE_KEYS)
+                    and table["id"] == table_id, "PUBLIC_BACKUP_TABLE_WHITELIST_FAILED")
+            require(all(isinstance(table[name], str) for name in ("id", "component", "title", "description")),
+                    "PUBLIC_BACKUP_TABLE_TYPES_INVALID")
+            fields = table["fields"]
+            require(isinstance(fields, list) and bool(fields) and all(
+                isinstance(field, dict) and set(field) == {"key", "label"}
+                and isinstance(field["key"], str) and isinstance(field["label"], str) for field in fields
+            ), "PUBLIC_BACKUP_FIELDS_WHITELIST_FAILED")
+            field_keys = {field["key"] for field in fields}
+            require(len(field_keys) == len(fields) and isinstance(table["items"], list) and all(
+                isinstance(item, dict) and set(item) == field_keys
+                and all(isinstance(value, str) for value in item.values()) for item in table["items"]
+            ), "PUBLIC_BACKUP_ITEMS_WHITELIST_FAILED")
+            require(isinstance(table["settings"], dict) and set(table["settings"]) == {"columns"}
+                    and type(table["settings"]["columns"]) is int, "PUBLIC_BACKUP_SETTINGS_WHITELIST_FAILED")
+            require(isinstance(table["meta"], dict) and set(table["meta"]) == {"api", "image"}
+                    and all(isinstance(value, str) for value in table["meta"].values()),
+                    "PUBLIC_BACKUP_META_WHITELIST_FAILED")
+            require(table_hash(table) == expected_hash, "PUBLIC_BACKUP_TABLE_HASH_MISMATCH")
+    assert_backup_safe(backup, [])
+
+
+def build_public_backup(public: dict, manifest: dict) -> dict:
+    # This function is called before any authenticated client is constructed.
+    backup = {
+        "schema_version": 1,
+        "provenance": public_provenance(),
+        "source_page": copy.deepcopy(project(public["source_page"], PAGE_KEYS)),
+        "target_page": copy.deepcopy(project(public["target_page"], PAGE_KEYS)),
+        "source_tables": {key: copy.deepcopy(project(value, TABLE_KEYS))
+                          for key, value in public["source_tables"].items()},
+        "target_tables": {key: None if value is None else copy.deepcopy(project(value, TABLE_KEYS))
+                          for key, value in public["target_tables"].items()},
+    }
+    validate_public_backup(backup, manifest)
+    return backup
+
+
+def write_journal(path: Path, journal: dict):
+    require(set(journal) == {"manifest_sha256", "status", "completed_tables", "page_updated"}
+            and isinstance(journal["manifest_sha256"], str)
+            and HASH_RE.fullmatch(journal["manifest_sha256"]) is not None
+            and journal["status"] in {"applying", "verified", "stopped_review_public_backup_and_journal_before_retry"}
+            and isinstance(journal["completed_tables"], list)
+            and all(isinstance(table_id, str) and table_id in TABLE_PAIRS for table_id in journal["completed_tables"])
+            and len(set(journal["completed_tables"])) == len(journal["completed_tables"])
+            and type(journal["page_updated"]) is bool, "JOURNAL_WHITELIST_FAILED")
+    write_json(path, journal)
 
 
 def public_preflight(wp: WordPress, manifest: dict) -> dict:
@@ -528,7 +659,7 @@ def expected_public_table(entry: dict, public: dict, raw: dict) -> dict:
     return base
 
 
-def verify_table(wp: WordPress, entry: dict, desired: dict, expected_public: dict,
+def verify_table(wp: WordPress, public_wp: PublicWordPress, entry: dict, desired: dict, expected_public: dict,
                  custom_fields: dict | None, export_nonce: str):
     target = entry["target_id"]
     actual_raw = wp.export_table(target, export_nonce)
@@ -539,7 +670,7 @@ def verify_table(wp: WordPress, entry: dict, desired: dict, expected_public: dic
     for key in ("author", "created"):
         if key in desired:
             require(actual_raw.get(key) == desired[key], "TABLE_OWNERSHIP_CHANGED: " + target)
-    actual = wp.table(target)
+    actual = public_wp.table(target)
     require(project(actual, TABLE_KEYS) == expected_public, "PUBLIC_TABLE_FIELDS_MISMATCH: " + target)
     if custom_fields is not None:
         _, actual_custom = wp.edit_context(target)
@@ -581,6 +712,8 @@ def main() -> int:
     parser.add_argument("--prepared", type=Path)
     parser.add_argument("--output-dir", type=Path, default=Path("artifacts/home-en-sync"))
     parser.add_argument("--validate-only", action="store_true")
+    parser.add_argument("--validate-public-backup", type=Path,
+                        help="Validate the exact public artifact whitelist and hashes without network")
     args = parser.parse_args()
     if args.request_file:
         require(args.mode is None and not args.manifest_sha256, "AMBIGUOUS_SYNC_REQUEST")
@@ -605,33 +738,52 @@ def main() -> int:
     if args.validate_only:
         print("MANIFEST_VALID: 1 English page, 8 allowlisted English tables")
         return 0
+    if args.validate_public_backup:
+        validate_public_backup(json.loads(args.validate_public_backup.read_text(encoding="utf-8")), manifest)
+        print("PUBLIC_BACKUP_VALID: only approved unauthenticated REST projections and fixed provenance URLs")
+        return 0
     if args.mode == "apply":
         require(bool(args.manifest_sha256) and args.prepared is not None, "APPLY_REQUIRES_PREPARED_SNAPSHOT_AND_CHECKSUM")
+    private_path = args.prepared or Path(os.environ.get("RUNNER_TEMP", tempfile.gettempdir())) / "esc-home-en-sync" / "prepared.json"
+    require(not private_path.resolve().is_relative_to(args.output_dir.resolve()),
+            "PRIVATE_SNAPSHOT_MUST_STAY_OUTSIDE_ARTIFACT_DIRECTORY")
+    public_wp = PublicWordPress()
+    public = public_preflight(public_wp, manifest)
+    public_backup = build_public_backup(public, manifest)
+    public_backup_path = args.output_dir / "public-backup.json"
+    if args.mode == "plan":
+        write_json(public_backup_path, public_backup)
+    else:
+        saved_public_backup = json.loads(public_backup_path.read_text(encoding="utf-8"))
+        validate_public_backup(saved_public_backup, manifest)
+        require(saved_public_backup == public_backup, "PUBLIC_BACKUP_CHANGED_REPLAN_REQUIRED")
+    print("PUBLIC_PREFLIGHT_VERIFIED: all Vietnamese and English page/table hashes match")
     wp = WordPress()
-    public = public_preflight(wp, manifest)
     raw, nonces = authenticated_snapshot(wp, manifest)
+    print("PRIVATE_SNAPSHOT_CAPTURED: English page/table details remain only on ephemeral runner disk")
     # Ensure no edit occurred while authenticated backups were being read.
-    require(public_preflight(wp, manifest) == public, "CMS_CHANGED_DURING_PREFLIGHT")
+    require(public_preflight(public_wp, manifest) == public, "CMS_CHANGED_DURING_PREFLIGHT")
     payloads = {e["target_id"]: prepared_payload(e, raw) for e in manifest["tables"]}
     expected_public = {e["target_id"]: expected_public_table(e, public, raw) for e in manifest["tables"]}
     snapshot = {"schema_version": 1, "manifest_sha256": manifest_sha,
                 "public": public, "raw": raw, "payloads": payloads, "expected_public": expected_public}
     assert_backup_safe(snapshot, wp.private_values)
+    assert_backup_safe(public_backup, wp.private_values)
     if args.mode == "plan":
-        write_json(args.output_dir / "prepared.json", snapshot, wp.private_values)
-        print("PLAN_READY: backed up English page and all existing target tables; no CMS content changed")
+        write_json(private_path, snapshot, wp.private_values)
+        print("PLAN_READY: public content backup prepared; full snapshot is ephemeral only; no CMS content changed")
         print("MANIFEST_SHA256=" + manifest_sha)
         return 0
-    prepared = json.loads(args.prepared.read_text(encoding="utf-8"))
+    prepared = json.loads(private_path.read_text(encoding="utf-8"))
     require(prepared.get("manifest_sha256") == manifest_sha and digest(prepared) == digest(snapshot),
             "PREPARED_SNAPSHOT_CHANGED_REPLAN_REQUIRED")
     journal = {"manifest_sha256": manifest_sha, "status": "applying", "completed_tables": [], "page_updated": False}
     journal_path = args.output_dir / "apply-journal.json"
-    write_json(journal_path, journal)
+    write_journal(journal_path, journal)
     try:
         for entry in manifest["tables"]:
             target = entry["target_id"]
-            require(table_hash(wp.table(target, allow_missing=True)) == entry["expected_target_sha256"],
+            require(table_hash(public_wp.table(target, allow_missing=True)) == entry["expected_target_sha256"],
                     "TARGET_CHANGED_BEFORE_WRITE: " + target)
             if raw["target_tables"][target] is None:
                 wp.add_table(target, payloads[target], nonces["import"])
@@ -642,12 +794,12 @@ def main() -> int:
                 require(current_custom == raw["target_custom_fields"][target],
                         "TARGET_META_CHANGED_BEFORE_WRITE: " + target)
                 wp.save_table(target, payloads[target], nonces["edit"][target], current_custom)
-            verify_table(wp, entry, payloads[target], expected_public[target],
+            verify_table(wp, public_wp, entry, payloads[target], expected_public[target],
                          raw["target_custom_fields"][target], nonces["export"])
             journal["completed_tables"].append(target)
-            write_json(journal_path, journal)
+            write_journal(journal_path, journal)
             print("TABLE_VERIFIED=" + target)
-        require(page_hash(wp.public_page(TARGET_PAGE)) == manifest["target_page"]["expected_sha256"],
+        require(page_hash(public_wp.public_page(TARGET_PAGE)) == manifest["target_page"]["expected_sha256"],
                 "TARGET_PAGE_CHANGED_BEFORE_WRITE")
         require(digest(wp.private_page(TARGET_PAGE)) == digest(raw["target_page"]), "TARGET_RAW_PAGE_CHANGED_BEFORE_WRITE")
         wp.write_page_content(manifest["target_page"]["content"])
@@ -656,14 +808,14 @@ def main() -> int:
         for key in ("id", "slug", "status", "type", "parent", "menu_order", "template", "acf"):
             require(after.get(key) == raw["target_page"].get(key), "UNEXPECTED_PAGE_METADATA_CHANGE: " + key)
         journal["page_updated"] = True
-        verify_vietnamese_unchanged(wp, manifest)
+        verify_vietnamese_unchanged(public_wp, manifest)
         journal["status"] = "verified"
-        write_json(journal_path, journal)
+        write_journal(journal_path, journal)
         print("APPLY_VERIFIED: English page/tables persisted; Vietnamese source hashes unchanged; deployment not triggered")
         return 0
     except Exception:
-        journal["status"] = "stopped_review_backup_and_journal_before_retry"
-        write_json(journal_path, journal)
+        journal["status"] = "stopped_review_public_backup_and_journal_before_retry"
+        write_journal(journal_path, journal)
         raise
 
 

@@ -1,6 +1,6 @@
-request=esc-verify-cross-transport-production-lock-20261201
+request=esc-direct-production-e2e-20261201
 source=ngocnhanvo/escvn-astro
 branch=master
 destination=webnvnesc/vps-buildweb
 mode=wordpress-authenticated-build
-reason=verify-signed-production-after-single-writer-lock-and-direct-worker-staging
+reason=verify-direct-outbound-worker-and-60s-budget

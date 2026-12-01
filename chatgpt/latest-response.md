@@ -1,15 +1,15 @@
-# ESC.vn — tiếp tục checkpoint ngày 02/12/2026
+# ESC.vn — checkpoint 2026-12-02, tiếp tục giám sát P95
 
-Đã triển khai và kiểm thử thành công **cảnh báo ngay khi một lượt build thường thực tế vượt 60 giây**, không còn phải đợi 20 lượt mới phát hiện build chậm. Việc tính P95 từ ít nhất 20 lượt build thường vẫn độc lập và giữ nguyên.
+## ESC.vn — đã chuyển phần còn lại sang giám sát tự động
 
-- `ngocnhanvo/escvn-php@master` commit `3da6d6b0`: ghi `latest_regular_ms` từ signed-result history, bỏ qua build ngoại lệ/thất bại; giao diện Build Website hiển thị thời gian lượt thường gần nhất và cảnh báo vượt 60 giây.
-- PHP QA NO DEPLOY [#46710407972](https://github.com/ngocnhanvo/escvn-actions/actions/runs/46710407972) PASS. PHP production FTP [#46710546139](https://github.com/ngocnhanvo/escvn-actions/actions/runs/46710546139) SUCCESS, 4 file byte-verification PASS.
-- `ngocnhanvo/escvn-actions@main`: pure JS latency gate phân biệt latest & P95, đúng ngưỡng 60.000 ms và phát hiện 60.001 ms, không làm thay đổi pipeline build.
-- Playwright sau deploy [#46710741290](https://github.com/ngocnhanvo/escvn-actions/actions/runs/46710741290) SUCCESS: **20/20 tests PASS**, admin QA PASS, regular=0, forced=0, failed=0, P95_GATE=PENDING_REAL_SAMPLES, LATEST_GATE=PENDING_REAL_SAMPLES.
-- Không tạo build production mới. Lần WordPress→QA thật mới nhất vẫn **48,1 giây PASS** [#46702601675](https://github.com/ngocnhanvo/escvn-actions/actions/runs/46702601675).
-- Checkpoint chính thức [Build Hub latency report](https://github.com/webnvnesc/vps-buildweb/blob/main/docs/ESC-BUILD-LATENCY-30-60S-2026-12-01.md) commit `66b674b4f8e1e122c70129c1001567702a6e85d0`.
+Mình đã kiểm tra lại checkpoint `66b674b4`, các repository và GitHub Actions. **Không có lượt build production mới** sau lần đạt 48,1 giây.
 
-Phần triển khai và cảnh báo đã hoàn thành. **Yêu cầu chứng minh P95 ổn định <=60 giây vẫn chưa thể kết luận** do chưa có đủ 20 lượt build thường thật sau khi bật ghi mẫu; hệ thống đã có schedule theo dõi tự động. Không thể hoàn thành phần này bằng cách tạo dữ liệu giả hoặc build production dư thừa.
+- Production gần nhất: **48,1 giây — PASS**.
+- Kiểm thử hệ thống giám sát: **20/20 PASS**.
+- P95 dưới 60 giây: **chưa đủ dữ liệu**.
+- Đã kích hoạt tác vụ theo dõi có điều kiện **ESC Build Hub P95** (`6b0f0e4272ec819189c304e09235112f`), hằng ngày lúc 11:00 Asia/Ho_Chi_Minh, sau GitHub Actions audit lúc 09:17. Chỉ thông báo khi phát hiện build thật >60 giây, khi P95 từ >=20 mẫu kết luận PASS/FAIL, hoặc khi giám sát lỗi lặp lại; không tạo build, đổi CMS hay deploy.
+- Checkpoint đầy đủ: [Build Hub latency report](https://github.com/webnvnesc/vps-buildweb/blob/main/docs/ESC-BUILD-LATENCY-30-60S-2026-12-01.md), commit `67ddfde910192ddb8ee19e37b134adfd76d5ae22`. Không có source Astro/PHP production thay đổi trong lượt này.
+- Việc kỹ thuật và giám sát đã hoàn tất; việc xác nhận **P95 <=60 giây của 20 lượt build production thật** còn chờ 0/20 mẫu mới, không thể hợp thức hóa bằng dữ liệu giả hoặc build dư thừa.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

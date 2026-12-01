@@ -1,2 +1,2 @@
-source_sha=2d8bb8366089d2866011576bf5160920c4c98ce0
-reason=activate-authenticated-direct-wordpress-build
+source_sha=230705ff056ede49e7c63db4efd7c375d4b037a8
+reason=reduce-admin-build-completion-latency-while-retaining-lock-and-status-checks

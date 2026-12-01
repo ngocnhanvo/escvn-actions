@@ -1,6 +1,6 @@
-request=esc-vps-unified-actions-token-validation
+request=esc-vps-token-permission-retest-20261201-1823
 source=ngocnhanvo/escvn-astro
 branch=master
 destination=webnvnesc/vps-buildweb
 mode=wordpress-authenticated-build
-reason=verify-updated-wordpress-github-token
+reason=owner-updated-token-repository-permissions

@@ -63,7 +63,7 @@ try {
     median: node.getAttribute('data-median-ms'),
   }));
   const integer = (v, key) => {
-    if (typeof v !== 'string' || !/^\\d+$/.test(v)) throw Error('Invalid '+key+' count');
+    if (typeof v !== 'string' || !/^\d+$/.test(v)) throw Error('Invalid '+key+' count');
     const n = Number(v);
     if (!Number.isSafeInteger(n)) throw Error('Unsafe '+key+' count');
     return n;
@@ -103,7 +103,7 @@ try {
           (p95 === null ? 'Not available (minimum 20 regular releases)' : (p95 / 1000).toFixed(3)+'s')+' |',
         '',
         'No build was triggered and no WordPress data was changed.',
-      ].join('\\n')+'\\n');
+      ].join('\n')+'\n');
   }
   if (p95 !== null && p95 > 60000) {
     console.error('ESC_BUILD_LATENCY_P95_ALERT=OVER_60_SECONDS ('+p95+'ms)');

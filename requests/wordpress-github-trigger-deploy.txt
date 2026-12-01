@@ -1,2 +1,2 @@
-source_sha=724bd6ff710936bc046e817058802bf573445540
-reason=deploy-disabled-vps-signature-probe
+source_sha=f0d76a714b12d087c6cf99948a30d9f4fa197c08
+reason=update-disabled-direct-transport-probe-and-recovery

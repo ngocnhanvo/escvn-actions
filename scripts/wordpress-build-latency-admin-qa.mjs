@@ -62,8 +62,9 @@ try {
     failures: node.getAttribute('data-failure-count'),
     p95: node.getAttribute('data-p95-ms'),
     median: node.getAttribute('data-median-ms'),
+    latest: node.getAttribute('data-latest-regular-ms'),
   }));
-  const { regular: n, forced, failures, median, p95, status } = evaluateEscBuildLatency(raw);
+  const { regular: n, forced, failures, median, p95, latest, latestStatus, status } = evaluateEscBuildLatency(raw);
   if (n < MIN_REGULAR_RELEASES && !text.includes('Chưa đủ 20 lượt build thường thành công'))
     throw Error('WordPress incorrectly presented P95 with fewer than 20 real releases');
   const summaryLine = [
@@ -72,6 +73,7 @@ try {
     'ESC_LATENCY_ADMIN_FAILED_SAMPLES=' + failures,
     'ESC_LATENCY_ADMIN_MEDIAN_MS=' + (median ?? 'N/A'),
     'ESC_LATENCY_ADMIN_P95_MS=' + (p95 ?? 'INSUFFICIENT_SAMPLES'),
+    'ESC_LATENCY_ADMIN_LATEST_REGULAR_MS=' + (latest ?? 'N/A'),
   ];
   summaryLine.forEach(s => console.log(s));
   if (process.env.GITHUB_STEP_SUMMARY) {
@@ -80,11 +82,12 @@ try {
       [
         '### ESC production Build Hub latency (read-only)',
         'The metric covers WordPress queue acceptance to signed VPS result, **not** browser polling time.',
-        '| Regular successes | Forced | Failures | Median | P95 |',
-        '|---:|---:|---:|---:|---:|',
+        '| Regular successes | Forced | Failures | Median | P95 | Latest |',
+        '|---:|---:|---:|---:|---:|---:|',
         '| '+n+' | '+forced+' | '+failures+' | '+
           (median === null ? 'N/A' : (median / 1000).toFixed(3)+'s')+' | '+
-          (p95 === null ? 'Not available (minimum 20 regular releases)' : (p95 / 1000).toFixed(3)+'s')+' |',
+          (p95 === null ? 'Not available (minimum 20 regular releases)' : (p95 / 1000).toFixed(3)+'s')+' | '+
+          (latest === null ? 'N/A' : (latest / 1000).toFixed(3)+'s')+' |',
         '',
         'No build was triggered and no WordPress data was changed.',
       ].join('\n')+'\n');
@@ -94,6 +97,11 @@ try {
     throw Error('Real production P95 exceeded 60 seconds; inspect signed build stage timings');
   }
   console.log('ESC_BUILD_LATENCY_P95_GATE='+status);
+  if (latestStatus === 'OVER_60_SECONDS') {
+    console.error('ESC_BUILD_LATENCY_LATEST_ALERT=OVER_60_SECONDS ('+latest+'ms; limit '+TARGET_P95_MS+'ms)');
+    throw Error('Latest real regular production build exceeded 60 seconds');
+  }
+  console.log('ESC_BUILD_LATENCY_LATEST_GATE='+latestStatus);
   console.log('ESC_LATENCY_ADMIN_QA_PASS=PASS');
 } finally {
   await browser.close();

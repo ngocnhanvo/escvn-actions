@@ -84,6 +84,9 @@ jobs:
           set -euo pipefail
           php -l wp-content/plugins/github-trigger/vcs-build-trigger.php
           php -l wp-content/mu-plugins/esc-github-trigger-config.php
+          php -l wp-content/mu-plugins/esc-buildhub-direct.php
+          grep -Fq "define('ESC_DIRECT_BUILD_ENABLED', false)" wp-content/mu-plugins/esc-buildhub-direct.php
+          grep -Fq 'sodium_crypto_sign_verify_detached' wp-content/mu-plugins/esc-buildhub-direct.php
           grep -Fq "define('VCS_GH_OWNER', 'webnvnesc')" wp-content/mu-plugins/esc-github-trigger-config.php
           grep -Fq "define('VCS_GH_REPO', 'vps-buildweb')" wp-content/mu-plugins/esc-github-trigger-config.php
           php -l wp-content/plugins/github-trigger/tests/build-status-regression.php
@@ -155,16 +158,19 @@ jobs:
           put "source/wp-content/plugins/github-trigger/vcs-build-trigger.php" -o "$REMOTE_WP_ROOT/wp-content/plugins/github-trigger/vcs-build-trigger.php"
           put "source/wp-content/plugins/github-trigger/vcs-build-trigger.js" -o "$REMOTE_WP_ROOT/wp-content/plugins/github-trigger/vcs-build-trigger.js"
           put "source/wp-content/mu-plugins/esc-github-trigger-config.php" -o "$REMOTE_WP_ROOT/wp-content/mu-plugins/esc-github-trigger-config.php"
+          put "source/wp-content/mu-plugins/esc-buildhub-direct.php" -o "$REMOTE_WP_ROOT/wp-content/mu-plugins/esc-buildhub-direct.php"
 
           get "$REMOTE_WP_ROOT/wp-content/plugins/github-trigger/vcs-build-trigger.php" -o /tmp/vcs-build-trigger.remote.php
           get "$REMOTE_WP_ROOT/wp-content/plugins/github-trigger/vcs-build-trigger.js" -o /tmp/vcs-build-trigger.remote.js
           get "$REMOTE_WP_ROOT/wp-content/mu-plugins/esc-github-trigger-config.php" -o /tmp/esc-github-trigger-config.remote.php
+          get "$REMOTE_WP_ROOT/wp-content/mu-plugins/esc-buildhub-direct.php" -o /tmp/esc-buildhub-direct.remote.php
           bye
           LFTP
 
           cmp source/wp-content/plugins/github-trigger/vcs-build-trigger.php /tmp/vcs-build-trigger.remote.php
           cmp source/wp-content/plugins/github-trigger/vcs-build-trigger.js /tmp/vcs-build-trigger.remote.js
           cmp source/wp-content/mu-plugins/esc-github-trigger-config.php /tmp/esc-github-trigger-config.remote.php
+          cmp source/wp-content/mu-plugins/esc-buildhub-direct.php /tmp/esc-buildhub-direct.remote.php
           echo "ESC GitHub trigger runtime deployed and byte-verified."
 
       - name: Report deployment result (without pushing from stale runner checkout)

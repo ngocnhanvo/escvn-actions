@@ -1,6 +1,6 @@
-request=esc-vps-production-cutover
+request=esc-vps-production-cutover-retry-ubuntu24
 source=ngocnhanvo/escvn-astro
 branch=master
-target=webnvnesc/vps-buildweb
-trigger=authenticated-wordpress-build-website
-release=production
+destination=webnvnesc/vps-buildweb
+mode=wordpress-authenticated-build
+reason=verify-vps-production-after-mu-config-deployment

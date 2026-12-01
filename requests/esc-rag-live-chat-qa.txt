@@ -1,2 +1,2 @@
-source_sha=961ad11c84d6375ed7b5bd2f95cfdeecb8bd4027
-purpose=Test article fee plus new domain news with cited sources and isolated session cleanup
+source_sha=d39355ed740b21c315c41e97cb6fed7c673ee179
+purpose=Verify new TablePress index and new domain news response with source-backed price tolerance

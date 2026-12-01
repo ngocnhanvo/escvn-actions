@@ -1,2 +1,2 @@
-source_sha=961ad11c84d6375ed7b5bd2f95cfdeecb8bd4027
-reason=Deploy TablePress RAG indexing and recent domain news supplement, no LLM key changes
+source_sha=e1e63f22c546fa0d44f8c584e6dfee01b712e272
+reason=Deploy locale-safe TablePress source extraction including shortcode-only pages, no LLM key changes

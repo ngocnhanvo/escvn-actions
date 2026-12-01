@@ -110,6 +110,34 @@ try {
     timeout: 30000,
   });
 
+  // Ask WordPress to reconcile the previous workflow run and release its own
+  // completed build lock. Never clear a lock directly or dispatch concurrently.
+  const previous = await page.evaluate(async () => {
+    const body = new URLSearchParams({
+      action: 'vcs_check_build_status',
+      nonce: globalThis.vcsBuild.nonce,
+    });
+    const response = await fetch(globalThis.vcsBuild.ajax_url, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+      body: body.toString(),
+    });
+    const raw = await response.text();
+    let payload;
+    try { payload = JSON.parse(raw); }
+    catch { payload = { raw }; }
+    return { http: response.status, payload };
+  });
+  const previousStatus = previous.payload?.data?.status;
+  if (previous.http !== 200 || previous.payload?.success !== true ||
+      !['idle', 'success', 'error'].includes(previousStatus) ||
+      previous.payload?.data?.build_active === true) {
+    const message = previous.payload?.data?.message || 'unknown status';
+    throw new Error('WordPress previous build is not reconciled; refusing duplicate dispatch: ' + message);
+  }
+  console.log('Previous WordPress build state reconciled: ' + previousStatus);
+
   const forceBuild = process.env.WP_BUILD_FORCE === '1';
   const result = await page.evaluate(async (forceBuild) => {
     const body = new URLSearchParams({

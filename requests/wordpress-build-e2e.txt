@@ -1,7 +1,6 @@
-request=esc-build-latency-prod-benchmark-20261201
+request=esc-build-latency-parallel-signed-manifest-20261201
 source=ngocnhanvo/escvn-astro
 branch=master
-source_sha=f16ac9ca5ee2987404abe1209ab05221251069cc
 destination=webnvnesc/vps-buildweb
 mode=wordpress-authenticated-build
-reason=verify-faster-signed-staging-and-smoke-with-release-checks
+reason=production-benchmark-signed-manifest-and-checksum-overlap

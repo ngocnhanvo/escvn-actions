@@ -1,2 +1,2 @@
-source_sha=b44e7b7af27815148c5599aac619366835bc932a
-reason=Deploy verified RAG fallback for domain fee questions with source-cited price reference, no LLM key changes
+source_sha=961ad11c84d6375ed7b5bd2f95cfdeecb8bd4027
+reason=Deploy TablePress RAG indexing and recent domain news supplement, no LLM key changes

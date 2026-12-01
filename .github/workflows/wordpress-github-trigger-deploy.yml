@@ -85,7 +85,10 @@ jobs:
           php -l wp-content/plugins/github-trigger/vcs-build-trigger.php
           php -l wp-content/plugins/github-trigger/tests/build-status-regression.php
           php wp-content/plugins/github-trigger/tests/build-status-regression.php
-          grep -Fq "define('VCS_GH_REPO', 'escvn-actions')" wp-content/plugins/github-trigger/vcs-build-trigger.php
+          grep -Fq "define('VCS_GH_OWNER', 'webnvnesc')" wp-content/plugins/github-trigger/vcs-build-trigger.php
+          grep -Fq "define('VCS_GH_REPO', 'vps-buildweb')" wp-content/plugins/github-trigger/vcs-build-trigger.php
+          grep -Fq "define('VCS_GH_WORKFLOW', 'build-esc.yml')" wp-content/plugins/github-trigger/vcs-build-trigger.php
+          grep -Fq "Không tìm thấy run Build Hub sau 5 phút." wp-content/plugins/github-trigger/vcs-build-trigger.php
           grep -Fq "private const BUILD_LOCK_OPTION = 'vcs_build_lock'" wp-content/plugins/github-trigger/vcs-build-trigger.php
           grep -Fq "'code' => 'build_in_progress'" wp-content/plugins/github-trigger/vcs-build-trigger.php
           grep -Fq "data.code === 'build_in_progress'" wp-content/plugins/github-trigger/vcs-build-trigger.js

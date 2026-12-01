@@ -1,7 +1,2 @@
-Deploy ESC WordPress GitHub trigger runtime
-phase=green-production
-source_repo=ngocnhanvo/escvn-php
-source_branch=master
-source_sha=da7ef04d51001b890fd54916ab6c6440268f8ba4
-requested_at=2026-10-09
-reason=port-force-build-exception-from-blue-sea-without-bypassing-shared-build-lock
+source_sha=306767ba937b13ecf448b38a4669fe8f05337505
+reason=route-wordpress-build-to-vps-hub

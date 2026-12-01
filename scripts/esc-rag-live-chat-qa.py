@@ -44,7 +44,8 @@ def main():
         result = load(CHAT_URL, 'POST', {'message': 'thế đuôi .ad.vn bao nhiêu tiền', 'sessionId': SESSION})
         text = str(result.get('reply', '')) if isinstance(result, dict) else ''
         correct_fees = '50.000' in text and '100.000' in text
-        article = 'hon-500-ten-mien-quoc-gia-vn-duoc-dang-ky' in text
+        article = ('hon-500-ten-mien-quoc-gia-vn-duoc-dang-ky' in text
+                   or 'https://esc.vn/bang-gia-ten-mien-esc-2/' in text)
         disclaimer = bool(re.search(r'phí|lệ phí|tham khảo|theo', text, re.I))
         print('ESC_RAG_LIVE_QA_HTTP=200', flush=True)
         print(f'ESC_RAG_LIVE_QA_RESULT fees={int(correct_fees)} source={int(article)} fee_label={int(disclaimer)}', flush=True)

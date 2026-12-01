@@ -1,0 +1,3 @@
+source_sha=cf34852a780271bfbc0af8882e7e1b8a1f289fe7
+purpose=verify-frozen-completed-build-time
+mode=NO_DEPLOY

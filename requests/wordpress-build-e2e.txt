@@ -1,9 +1,10 @@
-request=esc-direct-cloudflare-import-release-20261201
+request=esc-direct-prefetch-release-20261202
 source=ngocnhanvo/escvn-astro
 branch=master
-source_sha=0d9c750edf29d60ccc8228ead0691c01f8017b9b
+source_sha=1e85becefb99b236ea2b6ee138a0eb199ee1356b
 php_sha=e6aad3c3de9afbd1d973778c9a26f551a87c6ebc
-controller_sha=18db2f1323446d6573b1b52b9ff7ddb5c0cbc5e2
 mode=wordpress-authenticated-build
-reason=deploy-verified-astro-compile-optimization-and-measure-signed-production-qa
-evidence=webnvnesc/vps-buildweb/actions/runs/46686512207
+reason=publish-tested-wordpress-prefetch-and-measure-signed-production-qa
+evidence=webnvnesc/vps-buildweb/actions/runs/46701541054
+source_test=webnvnesc/vps-buildweb/actions/runs/46702310766
+expected_assets=797

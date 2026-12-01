@@ -179,7 +179,7 @@ try {
     console.log('WordPress accepted direct VPS production build request.');
     const deadline = Date.now() + 240000;
     while (Date.now() < deadline) {
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      await new Promise(resolve => setTimeout(resolve, 1000));
       const resultStatus = await page.evaluate(async () => {
         const params = new URLSearchParams({
           action: 'vcs_check_build_status',

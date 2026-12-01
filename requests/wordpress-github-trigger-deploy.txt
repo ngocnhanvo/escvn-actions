@@ -1,2 +1,2 @@
-source_sha=f0d76a714b12d087c6cf99948a30d9f4fa197c08
-reason=update-disabled-direct-transport-probe-and-recovery
+source_sha=2d8bb8366089d2866011576bf5160920c4c98ce0
+reason=activate-authenticated-direct-wordpress-build

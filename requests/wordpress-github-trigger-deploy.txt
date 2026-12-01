@@ -1,2 +1,2 @@
-source_sha=ec3b5b063a8af4ca5dc0d3e1e437a84be11323c7
-reason=deploy-vps-build-mu-plugin
+source_sha=e1791e7cf99d703a3e962192b1824389f04f0889
+reason=standardize-vcs-gh-actions-token

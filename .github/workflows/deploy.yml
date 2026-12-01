@@ -1,14 +1,14 @@
 name: Deploy ESC Astro Production
 
+# Legacy transport is rollback-only after ESC VPS cutover.
+# No WordPress dispatch, push, or content request can start the old writer.
 on:
-  repository_dispatch:
-    types: [wp_trigger_build]
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - 'requests/deploy-escvn.txt'
+    inputs:
+      confirm_legacy_rollback:
+        description: Type ROLLBACK_ESC to explicitly authorize legacy production transport
+        type: string
+        required: true
 
 concurrency:
   group: escvn-actions-deploy-escvn
@@ -16,7 +16,8 @@ concurrency:
 
 jobs:
   web-deploy:
-    name: Build and Deploy
+    if: ${{ inputs.confirm_legacy_rollback == 'ROLLBACK_ESC' }}
+    name: Build and Deploy (explicit rollback only)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:

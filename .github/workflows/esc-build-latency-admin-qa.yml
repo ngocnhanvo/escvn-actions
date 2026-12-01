@@ -5,6 +5,8 @@ on:
     paths:
       - .github/workflows/esc-build-latency-admin-qa.yml
       - scripts/wordpress-build-latency-admin-qa.mjs
+      - scripts/esc-build-latency-gate.mjs
+      - scripts/esc-build-latency-gate.test.mjs
       - requests/esc-build-latency-admin-qa.txt
   schedule:
     # Read existing WordPress metrics only; 09:17 Asia/Ho_Chi_Minh.
@@ -29,6 +31,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Test latency gates without CMS or deploy
+        run: node --test scripts/esc-build-latency-gate.test.mjs
       - name: Install matching browser driver
         run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.55.0
       - name: Verify authenticated admin timing summary without triggering a build

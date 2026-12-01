@@ -1,3 +1,7 @@
+ESC_CONTENT_REBUILD request_id=contact-en-table-switch-20261201 source_sha=5d7a180b98f9543eec5d97587c74e73580303770 actions_before=35a2fe4efd7ac10a550fcef1b6b3a069a05917ed
+
+2026-12-01: Publish the owner-requested Contact EN form reference switch on WordPress page 47224: replace its contact_00 preview wrapper with [table id=contact_00_en /]. CMS guarded PLAN/APPLY and exact public readback PASS in run 46620727269. Preserve existing table data, contact_01, Vietnamese page and all other content. Rebuild the currently deployed Astro source using the signed production pipeline and automatic smoke; do not release newer master source changes.
+
 ESC_CONTENT_REBUILD request_id=home-en-domain-banner-20261201 source_sha=5d7a180b98f9543eec5d97587c74e73580303770 actions_before=ee935e9e23235e5e09a71b06dcc9e1c8aa7cfca8
 
 2026-12-01: Rebuild the already-live Astro source for the approved English /home banner image replacement only. Preserve the Vietnamese page and all English content outside this banner. Use the existing signed production pipeline and automatic postdeployment smoke. Do not release Astro master 265d3041f041a0f139a25d5300e7b75fc825cbc7.

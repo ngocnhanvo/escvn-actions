@@ -1,3 +1,7 @@
+ESC_CONTENT_REBUILD request_id=home-en-domain-banner-20261201 source_sha=5d7a180b98f9543eec5d97587c74e73580303770 actions_before=ee935e9e23235e5e09a71b06dcc9e1c8aa7cfca8
+
+2026-12-01: Rebuild the already-live Astro source for the approved English /home banner image replacement only. Preserve the Vietnamese page and all English content outside this banner. Use the existing signed production pipeline and automatic postdeployment smoke. Do not release Astro master 265d3041f041a0f139a25d5300e7b75fc825cbc7.
+
 2026-12-01: Publish process WebP image in WordPress post 43889. CMS update/readback PASS run 46577896233; WordPress build trigger reported busy while no active production deployment was listed. Use existing signed production deploy workflow; no source or additional CMS changes.
 
 2026-12-01: Deploy approved English homepage synchronization from Vietnamese source. Astro master 5d7a180b98f9543eec5d97587c74e73580303770 (PR154 language/contact labels and PR155 table preview markers). WordPress English page257 and eight EN tables verified in run46568159279; Header EN corrections verified in run46568719375. Vietnamese source hashes and menu unchanged. Use existing signed production build/deploy pipeline, then verify /home and Vietnamese homepage, service prices/links, banner, WebNext, partners and responsive layout.

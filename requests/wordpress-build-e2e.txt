@@ -1,6 +1,8 @@
-request=esc-direct-clean-production-benchmark-20261201
+request=esc-direct-optimized-production-qa-20261201
 source=ngocnhanvo/escvn-astro
 branch=master
+source_sha=5dadcba4befc157f704714c96f112c3d91a7927b
 destination=webnvnesc/vps-buildweb
+controller_sha=6132c31d65dbd09d42acba4a03bcfbbdd28b72b5
 mode=wordpress-authenticated-build
-reason=measure-steady-state-direct-build-with-signed-qa
+reason=verify-safe-preflight-optimization-and-60-second-target-after-controller-update

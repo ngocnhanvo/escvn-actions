@@ -1,4 +1,4 @@
-name: ESC WordPress build timing admin QA (READ ONLY)
+name: ESC WordPress build timing daily audit (READ ONLY)
 on:
   push:
     branches: [main]
@@ -6,6 +6,9 @@ on:
       - .github/workflows/esc-build-latency-admin-qa.yml
       - scripts/wordpress-build-latency-admin-qa.mjs
       - requests/esc-build-latency-admin-qa.txt
+  schedule:
+    # Read existing WordPress metrics only; 09:17 Asia/Ho_Chi_Minh.
+    - cron: '17 2 * * *'
   workflow_dispatch:
 permissions:
   contents: read

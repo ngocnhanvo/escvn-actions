@@ -1,2 +1,2 @@
-source_sha=6c2b671767f0f38c6f0e078c49cb3ebdc23c45cc
-reason=stage-disabled-wordpress-direct-build-bridge
+source_sha=724bd6ff710936bc046e817058802bf573445540
+reason=deploy-disabled-vps-signature-probe

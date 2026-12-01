@@ -3,12 +3,14 @@ import test from 'node:test';
 import { evaluateEscBuildLatency as gate } from './esc-build-latency-gate.mjs';
 
 const metric = (partial = {}) => ({
-  regular:'0', forced:'0', failures:'0', median:'', p95:'', ...partial
+  regular:'0', forced:'0', failures:'0', median:'', p95:'',
+  latest:Number(partial.regular ?? '0') > 0 ? '39000' : '', ...partial
 });
 
 test('no release: pending, without synthetic P95', () => {
   assert.deepEqual(gate(metric()), {
-    regular: 0, forced: 0, failures: 0, median: null, p95: null, status:'PENDING_REAL_SAMPLES'
+    regular: 0, forced: 0, failures: 0, median: null, p95: null, latest: null,
+    latestStatus:'PENDING_REAL_SAMPLES', status:'PENDING_REAL_SAMPLES'
   });
 });
 test('nineteen real releases never become a statistical P95', () => {
@@ -53,4 +55,33 @@ test('source values do not allow huge unsafe integers', () => {
 });
 test('duration above two-hour lock fails validation', () => {
   assert.throws(() => gate(metric({regular:'20',median:'35000',p95:'7200001'})), /Invalid latency/);
+});
+
+test('a genuine slow build alerts before 20 samples exist', () => {
+  const r = gate(metric({regular:'1', median:'60001', latest:'60001'}));
+  assert.equal(r.status, 'PENDING_REAL_SAMPLES');
+  assert.equal(r.latestStatus, 'OVER_60_SECONDS');
+});
+test('a build at exactly 60 seconds does not alert early', () => {
+  const r = gate(metric({regular:'1', median:'60000', latest:'60000'}));
+  assert.equal(r.latestStatus, 'PASS');
+});
+test('forced and failed builds cannot replace the latest successful regular time', () => {
+  const r = gate(metric({regular:'1', forced:'2', failures:'1', median:'45000', latest:'45000'}));
+  assert.equal(r.latest, 45000);
+  assert.equal(r.latestStatus, 'PASS');
+});
+test('no last build with regular history is an invalid measurement', () => {
+  assert.throws(() => gate(metric({regular:'1', median:'45000', latest:''})), /Latest build duration/);
+});
+test('last build must be absent when no regular history exists', () => {
+  assert.throws(() => gate(metric({latest:'46000'})), /Latest build duration/);
+});
+test('last build field is mandatory', () => {
+  const m=metric();
+  delete m.latest;
+  assert.throws(() => gate(m), /Invalid latest/);
+});
+test('last build cannot exceed two hours', () => {
+  assert.throws(() => gate(metric({regular:'1', median:'44000', latest:'7200001'})), /Invalid latency/);
 });

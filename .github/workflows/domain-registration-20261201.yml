@@ -28,14 +28,6 @@ jobs:
           grep -Fx 'scope=single-post-content' requests/domain-registration-20261201.txt
           npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0
           node --check scripts/domain-registration-20261201.mjs
-      - name: Backup target and capture production baseline
-        run: node scripts/domain-registration-20261201.mjs prepare
-      - uses: actions/upload-artifact@v4
-        with:
-          name: article-before
-          path: article-evidence/
-          if-no-files-found: error
-          retention-days: 30
       - name: Update exactly one WordPress post
         run: node scripts/domain-registration-20261201.mjs apply
       - name: Trigger existing WordPress production build

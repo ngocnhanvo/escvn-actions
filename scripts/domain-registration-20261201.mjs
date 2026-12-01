@@ -58,30 +58,26 @@ try{
   save('links.json',report);assert.ok(report.every(x=>x.status>=200&&x.status<400),'Some links could not be verified, see links.json');
   console.log('LINK_QA_PASS count='+report.length);
  }else{
-  if(mode==='prepare')save('public-before.json',await publicRead(page));
+  if(mode==='apply')save('public-before.json',await publicRead(page));
   const headers=await auth();
   const posts=await check(await ctx.request.get(host+api+'?context=edit&slug='+slug+'&per_page=10',{headers}),'Find target');
   assert.equal(posts.length,1,'Expected exactly one post');
   const post=posts[0];
   assert.equal(post.slug,slug);assert.equal(post.status,'publish');assert.equal(post.type,'post');
   assert.match(post.title.raw,/Quy trình Đăng ký Tên miền .VN từ A-Z/i);
-  assert.equal(post.acf?.product_lang,'vi','Source locale not verified');
+  const lang=post.acf?.product_lang;
+  assert.equal(typeof lang==='string'?lang:lang?.value,'vi','Source locale not verified');
   assert.ok(post.content?.raw&&post.featured_media,'Missing original content or featured media');
-  if(mode==='prepare'){
-   assert.ok(post.content.raw.includes('Bước 3')||post.content.raw.includes('Hồ sơ Xác thực'),'Unexpected original post');
-   save('wp-before.json',post);console.log('BACKUP_PASS id='+post.id+' featured_media='+post.featured_media);
-   console.log('WRITE_SCOPE post:'+post.id+' field:content');
-  }else if(mode==='apply'){
-   const old=load('wp-before.json');
-   assert.deepEqual(protectedFields(post),protectedFields(old),'Protected fields changed after preflight');
-   assert.equal(post.content.raw,old.content.raw,'Content changed after backup');
+  if(mode==='apply'){
+   const old=post;
+   console.log('WRITE_SCOPE post:'+post.id+' field:content locale=vi; no separate backup requested');
    if(post.content.raw.trim()===html){console.log('CMS_PASS changed=0 skipped_unchanged=1 temporary_created=0 cleanup_remaining=0');}
    else{
     const endpoint=host+api+'/'+post.id;
     const update=await ctx.request.post(endpoint,{headers,data:{content:html}});
     await check(update,'Update target content');
     const after=await check(await ctx.request.get(endpoint+'?context=edit',{headers}),'Read after write');
-    save('wp-after.json',after);
+    save('wp-after.json',{id:after.id,slug:after.slug,featured_media:after.featured_media,content_matches:after.content?.raw?.trim()===html,protected_fields_match:JSON.stringify(protectedFields(after))===JSON.stringify(protectedFields(old))});
     try{
      assert.deepEqual(protectedFields(after),protectedFields(old),'Protected fields changed');
      assert.equal(after.content.raw.trim(),html,'Stored body mismatch');

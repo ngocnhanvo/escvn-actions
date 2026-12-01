@@ -1,24 +1,24 @@
 # ESC.VN — Latest ChatGPT response
 
 - Date: 2026-12-01 (Asia/Ho_Chi_Minh)
-- Project: ESC.VN
-- Repository: ngocnhanvo/escvn-actions@main
-- Status: PARTIAL — WordPress GitHub token still lacks permission to access private Build Hub.
+- Project: ESC.vn
+- Work: WordPress → VPS Build Hub → ESC.vn production
+- Status: DONE — verified end-to-end deployment.
 
 ## Final response
 
-**Đã đồng bộ xong tên token thành `VCS_GH_ACTIONS_TOKEN`.**
+Đã kiểm thử thực tế sau khi cấp thêm quyền cho `VCS_GH_ACTIONS_TOKEN`.
 
-- WordPress plugin và MU-plugin hiện chỉ đọc `VCS_GH_ACTIONS_TOKEN`, không fallback sang `VCS_GH_TOKEN`.
-- Commit PHP: [e1791e7](https://github.com/ngocnhanvo/escvn-php/commit/e1791e7cf99d703a3e962192b1824389f04f0889).
-- Đã triển khai PHP qua FTP, kiểm tra PASS: [run #46633109877](https://github.com/ngocnhanvo/escvn-actions/actions/runs/46633109877).
-- Đã test nút Build Website trên WordPress, nhưng [run #46633310089](https://github.com/ngocnhanvo/escvn-actions/actions/runs/46633310089) thất bại do **GitHub HTTP 403**, trước khi gửi build vào repo private `webnvnesc/vps-buildweb`.
-- Không có VPS production deploy mới từ lượt kiểm thử này.
+- WordPress authenticated Build Website: [Actions #46636024149](https://github.com/ngocnhanvo/escvn-actions/actions/runs/46636024149) — completed/success.
+- Direct VPS production workflow: [Build Hub #46636410285](https://github.com/webnvnesc/vps-buildweb/actions/runs/46636410285) — repository_dispatch, completed/success.
+- Source: `ngocnhanvo/escvn-astro@master`, SHA `265d3041f041a0f139a25d5300e7b75fc825cbc7`.
+- Incremental Git fetch: **1 s**, dependencies reused: **0 s**, Astro build: **36 s**.
+- `BUILD_SUCCESS=PASS`, FTPS uploaded 3,815,849-byte signed ZIP, `DEPLOY_READY=PASS`, `ESC_PRODUCTION_QA_PASS=PASS`.
+- Live smoke: Homepage/WebNext HTTP 200. Sitemap generated for 716 URLs.
+- Legacy ESC production workflow remains manual-rollback-only.
 
-**Cần kiểm tra quyền của GitHub token mới:** phải được cấp truy cập repo private `webnvnesc/vps-buildweb` với `Actions: Read`, `Contents: Read and write` (và Metadata: Read), không chỉ đổi tên biến. Không gửi token trong chat.
-
-Checkpoint: `webnvnesc/vps-buildweb/docs/ESC-PRODUCTION-CUTOVER-CHECKPOINT.md`.
+Checkpoint: [docs/ESC-PRODUCTION-CUTOVER-CHECKPOINT.md](https://github.com/webnvnesc/vps-buildweb/blob/main/docs/ESC-PRODUCTION-CUTOVER-CHECKPOINT.md).
 
 Chế độ code: auto-build
 Cổng ghi source: bypass
-Trạng thái: PARTIAL — chưa hoàn tất
+Trạng thái: DONE — hoàn tất

@@ -1,7 +1,7 @@
-request=esc-tablepress-image-cache-production-fix-unlock-20261201
+request=esc-build-latency-prod-benchmark-20261201
 source=ngocnhanvo/escvn-astro
 branch=master
-source_sha=012fe3392dc5e97a218619ef956d4a60b9b4d69f
+source_sha=f16ac9ca5ee2987404abe1209ab05221251069cc
 destination=webnvnesc/vps-buildweb
 mode=wordpress-authenticated-build
-reason=reconcile-previous-completed-build-then-release-repaired-tablepress-images
+reason=verify-faster-signed-staging-and-smoke-with-release-checks

@@ -1,6 +1,6 @@
-request=esc-direct-production-e2e-20261201-2125
+request=esc-direct-clean-production-benchmark-20261201
 source=ngocnhanvo/escvn-astro
 branch=master
 destination=webnvnesc/vps-buildweb
 mode=wordpress-authenticated-build
-reason=verify-direct-outbound-worker-and-60s-budget
+reason=measure-steady-state-direct-build-with-signed-qa

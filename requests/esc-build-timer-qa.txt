@@ -1,3 +1,3 @@
-source_sha=cf34852a780271bfbc0af8882e7e1b8a1f289fe7
-purpose=verify-frozen-completed-build-time
+source_sha=6758eb2503c17dfea191c87e04598e70ba8dfac0
+purpose=browser-verify-frozen-terminal-clock
 mode=NO_DEPLOY

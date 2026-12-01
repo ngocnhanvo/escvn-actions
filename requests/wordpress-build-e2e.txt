@@ -1,8 +1,9 @@
-request=esc-direct-active-poll-production-qa-20261201
+request=esc-direct-cloudflare-import-release-20261201
 source=ngocnhanvo/escvn-astro
 branch=master
-source_sha=5dadcba4befc157f704714c96f112c3d91a7927b
+source_sha=0d9c750edf29d60ccc8228ead0691c01f8017b9b
 php_sha=e6aad3c3de9afbd1d973778c9a26f551a87c6ebc
-controller_sha=6132c31d65dbd09d42acba4a03bcfbbdd28b72b5
+controller_sha=18db2f1323446d6573b1b52b9ff7ddb5c0cbc5e2
 mode=wordpress-authenticated-build
-reason=verify-fast-admin-result-visibility-with-signed-production-qa
+reason=deploy-verified-astro-compile-optimization-and-measure-signed-production-qa
+evidence=webnvnesc/vps-buildweb/actions/runs/46686512207

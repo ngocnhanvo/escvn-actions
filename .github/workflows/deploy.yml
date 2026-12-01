@@ -87,6 +87,17 @@ jobs:
           PY
 
       - name: Checkout private ESC Astro source
+        if: ${{ steps.resolve-source.outputs.mode != 'content-rebuild' }}
+        uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-astro
+          ref: master
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          path: source
+          persist-credentials: false
+
+      - name: Checkout pinned ESC Astro source for content rebuild
+        if: ${{ steps.resolve-source.outputs.mode == 'content-rebuild' }}
         uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-astro

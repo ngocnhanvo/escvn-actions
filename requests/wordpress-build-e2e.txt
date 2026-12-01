@@ -1,8 +1,8 @@
-request=esc-direct-optimized-production-qa-20261201
+request=esc-direct-active-poll-production-qa-20261201
 source=ngocnhanvo/escvn-astro
 branch=master
 source_sha=5dadcba4befc157f704714c96f112c3d91a7927b
-destination=webnvnesc/vps-buildweb
+php_sha=e6aad3c3de9afbd1d973778c9a26f551a87c6ebc
 controller_sha=6132c31d65dbd09d42acba4a03bcfbbdd28b72b5
 mode=wordpress-authenticated-build
-reason=verify-safe-preflight-optimization-and-60-second-target-after-controller-update
+reason=verify-fast-admin-result-visibility-with-signed-production-qa

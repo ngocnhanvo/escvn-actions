@@ -102,6 +102,45 @@ try {
     throw Error('Latest real regular production build exceeded 60 seconds');
   }
   console.log('ESC_BUILD_LATENCY_LATEST_GATE='+latestStatus);
+  // Read-only terminal timer QA: a completed build must retain its exact
+  // duration across server polls and the browser's idle polling interval.
+  const fetchBuildState = async () => page.evaluate(async () => {
+    const body = new URLSearchParams({
+      action: 'vcs_check_build_status', nonce: vcsBuild.nonce
+    });
+    const res = await fetch(vcsBuild.ajax_url, {
+      method:'POST', credentials:'same-origin',
+      headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},
+      body:body.toString()
+    });
+    if (!res.ok) throw Error('Build state HTTP '+res.status);
+    const json = await res.json();
+    if (!json.success || !json.data) throw Error('No signed build state data');
+    return json.data;
+  });
+  const firstBuildState = await fetchBuildState();
+  if (['success','error'].includes(firstBuildState.status) && !firstBuildState.build_active) {
+    const label = page.locator('#vcs-status-text');
+    await page.waitForFunction(() =>
+      document.querySelector('#vcs-status-text')?.textContent.includes('Tổng thời gian:'),
+      null, {timeout:15000});
+    const before = await label.innerText();
+    await page.waitForTimeout(6500);
+    const afterBuildState = await fetchBuildState();
+    if (afterBuildState.status === firstBuildState.status &&
+        Number(afterBuildState.started_at) === Number(firstBuildState.started_at) &&
+        !afterBuildState.build_active) {
+      const after = await label.innerText();
+      if (after !== before || Number(afterBuildState.elapsed_seconds) !== Number(firstBuildState.elapsed_seconds))
+        throw Error('Completed Build Website timer still increases after status polling');
+      console.log('ESC_COMPLETED_TIMER_LIVE_QA_PASS=PASS');
+      console.log('ESC_COMPLETED_TIMER_SECONDS='+Number(afterBuildState.elapsed_seconds));
+    } else {
+      console.log('ESC_COMPLETED_TIMER_LIVE_QA_SKIPPED=BUILD_STATE_CHANGED');
+    }
+  } else {
+    console.log('ESC_COMPLETED_TIMER_LIVE_QA_SKIPPED=NO_TERMINAL_BUILD');
+  }
   console.log('ESC_LATENCY_ADMIN_QA_PASS=PASS');
 } finally {
   await browser.close();

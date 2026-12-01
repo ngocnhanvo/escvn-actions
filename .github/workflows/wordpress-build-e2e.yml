@@ -20,6 +20,9 @@ jobs:
   e2e:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
 
     steps:
       - name: Checkout Actions Hub
@@ -42,10 +45,8 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Install Playwright
-        run: |
-          npm install --no-save playwright@1.55.0
-          npx playwright install --with-deps chromium
+      - name: Use preinstalled Chromium with matching Playwright driver
+        run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.55.0
 
       - name: Record dispatch window
         shell: bash

@@ -3,7 +3,7 @@
  * and optional existing WordPress production build. No media writes, no
  * generated shortcode markup, no CAPTCHA handling, no admin artifacts.
  *
- * Usage: node scripts/wordpress-m365-en-publish.mjs --mode plan|apply|build
+ * Usage: node scripts/wordpress-m365-en-publish.mjs --mode plan|apply|build|build-plan
  *   --guards scripts/data/m365-en-guards.json --copy scripts/data/m365-en-copy.json
  * Required: WP_ADMIN_URL, WP_ADMIN_USERNAME, WP_ADMIN_PASSWORD.
  * Apply guards the previously reviewed public Page/table projection hashes.
@@ -25,7 +25,8 @@ function option(name, fallback) {
   return index < 0 ? fallback : args[index + 1];
 }
 const mode = option('--mode', args[0] && !args[0].startsWith('--') ? args[0] : 'plan');
-assert.ok(['plan', 'apply', 'build'].includes(mode), 'M365_MODE_INVALID');
+assert.ok(['plan', 'apply', 'build', 'build-plan'].includes(mode), 'M365_MODE_INVALID');
+const buildMode = mode === 'build' || mode === 'build-plan';
 const guards = JSON.parse(readFileSync(option('--guards', 'scripts/data/m365-en-guards.json'), 'utf8'));
 const copy = JSON.parse(readFileSync(option('--copy', 'scripts/data/m365-en-copy.json'), 'utf8'));
 assert.equal(guards.schema_version, 1, 'M365_GUARD_SCHEMA');
@@ -55,7 +56,7 @@ const output = process.env.M365_PUBLIC_STATUS_DIR;
 function record() {
   if (!output) return;
   mkdirSync(output, { recursive: true });
-  writeFileSync(`${output}/${mode === 'build' ? 'build-status.json' : 'page-publish-status.json'}`, JSON.stringify(summary, null, 2));
+  writeFileSync(`${output}/${buildMode ? 'build-status.json' : 'page-publish-status.json'}`, JSON.stringify(summary, null, 2));
 }
 function protectedPage(value) {
   const ignored = new Set(['content', 'excerpt', 'modified', 'modified_gmt', 'yoast_head', 'yoast_head_json', '_links']);
@@ -250,21 +251,90 @@ async function publishPage() {
   console.log('M365_PAGE_CMS_PASS changed=1 skipped_unchanged=0 temporary_created=0 cleanup_remaining=0');
 }
 
+function safeBuildMessage(value) {
+  if (typeof value !== 'string') return '';
+  let result = value;
+  for (const secret of [nonce, process.env.WP_ADMIN_USERNAME, process.env.WP_ADMIN_PASSWORD,
+    process.env.SOURCE_REPO_PAT].filter(value => typeof value === 'string' && value.length)) {
+    result = result.split(secret).join('[redacted]');
+  }
+  return result
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/https?:\/\/\S+/gi, '[url]')
+    .replace(/\b[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\b/gi, '[request-id]')
+    .replace(/\b(?:authorization|bearer|cookie|nonce|password|token|secret|request[_ -]?id|lock[_ -]?token)\b\s*[:=]?\s*[^\s,;]+/gi, '[redacted]')
+    .replace(/[A-Za-z0-9_+\/=-]{24,}/g, '[redacted]')
+    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+    .replace(/\s+/g, ' ').trim().slice(0, 320);
+}
+function safeBuildState(value) {
+  const data = value && typeof value === 'object' ? value : {};
+  return {
+    status: ['idle', 'loading', 'success', 'error', 'queued', 'running', 'failure'].includes(data.status)
+      ? data.status : null,
+    build_active: typeof data.build_active === 'boolean' ? data.build_active : null,
+    pending_count: Number.isSafeInteger(data.pending_count) && data.pending_count >= 0 ? data.pending_count : null,
+    started_at: Number.isSafeInteger(data.started_at) && data.started_at >= 0 ? data.started_at : null,
+    transport: ['direct', 'github'].includes(data.transport) ? data.transport : null,
+  };
+}
 async function buildAction(action, extra = {}) {
-  const result = await page.evaluate(async ({ action, extra }) => {
-    const config = globalThis.vcsBuild;
-    if (!config?.ajax_url || !config.nonce || new URL(config.ajax_url, location.origin).origin !== location.origin) {
-      return { http: 0, success: false };
-    }
-    const response = await fetch(config.ajax_url, {
-      method: 'POST', credentials: 'same-origin', signal: AbortSignal.timeout(30000),
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
-      body: new URLSearchParams({ action, nonce: config.nonce, ...extra }),
-    });
-    const payload = await response.json();
-    return { http: response.status, success: payload.success, data: payload.data };
-  }, { action, extra });
-  assert.ok(result.http === 200 && result.success === true, 'M365_BUILD_API_FAILURE_STOP_NO_RETRY');
+  assert.ok(['vcs_check_build_status', 'vcs_trigger_build'].includes(action), 'M365_BUILD_ACTION_INVALID');
+  assert.ok(mode !== 'build-plan' || action === 'vcs_check_build_status', 'M365_BUILD_PLAN_TRIGGER_FORBIDDEN');
+  let result;
+  try {
+    result = await page.evaluate(async ({ action, extra }) => {
+      const config = globalThis.vcsBuild;
+      if (!config?.ajax_url || !config.nonce || new URL(config.ajax_url, location.origin).origin !== location.origin) {
+        return { http: 0, success: false, data: { code: 'config_unavailable', message: 'Native build configuration is unavailable.' } };
+      }
+      let response;
+      try {
+        response = await fetch(config.ajax_url, {
+          method: 'POST', credentials: 'same-origin', signal: AbortSignal.timeout(30000),
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+          body: new URLSearchParams({ action, nonce: config.nonce, ...extra }),
+        });
+      } catch {
+        return { http: 0, success: false, data: { code: 'transport_uncertain', message: 'The build request did not return a verifiable response; do not retry blindly.' } };
+      }
+      let payload;
+      try { payload = await response.json(); }
+      catch {
+        return { http: response.status, success: false, data: { code: 'invalid_json', message: 'The build endpoint returned a non-JSON response.' } };
+      }
+      if (response.status === 200 && payload?.success === true) {
+        return { http: response.status, success: true, data: payload.data };
+      }
+      const data = payload?.data && typeof payload.data === 'object' ? payload.data : {};
+      let message = typeof data.message === 'string' ? data.message : '';
+      for (const secret of [config.nonce, data.request_id, data.lock_token]
+        .filter(value => typeof value === 'string' && value.length)) {
+        message = message.split(secret).join('[redacted]');
+      }
+      return { http: response.status, success: false, data: {
+        code: data.code, status: data.status, build_active: data.build_active,
+        pending_count: data.pending_count, message,
+      } };
+    }, { action, extra });
+  } catch {
+    result = { http: 0, success: false, data: {
+      code: 'browser_response_uncertain', message: 'The browser did not return a verifiable build response; do not retry blindly.',
+    } };
+  }
+  if (result.http !== 200 || result.success !== true) {
+    const data = result.data || {};
+    const state = safeBuildState(data);
+    summary.last_build_api_failure = {
+      action, http: Number.isInteger(result.http) && result.http >= 0 && result.http <= 599 ? result.http : 0,
+      code: typeof data.code === 'string' && /^[a-z][a-z0-9_]{0,63}$/.test(data.code) ? data.code : null,
+      status: state.status, build_active: state.build_active, pending_count: state.pending_count,
+      message: safeBuildMessage(data.message),
+    };
+    record();
+    console.error('M365_BUILD_API_FAILURE ' + JSON.stringify(summary.last_build_api_failure));
+    throw new Error('M365_BUILD_API_FAILURE_STOP_NO_RETRY');
+  }
   return result.data;
 }
 async function readAstroHead() {
@@ -303,20 +373,41 @@ async function productionBuild() {
   const target = await readJSON(context.request, privatePagePath, true);
   requireIdentity(target, PAGE_ID, 'microsoft-365-en', 'en');
   assert.ok(alreadyTranslated(target.content.raw), 'M365_PAGE_NOT_READY_FOR_BUILD');
+  const publicTarget = await readJSON(publicClient, publicPagePath(PAGE_ID));
+  requireIdentity(publicTarget, PAGE_ID, 'microsoft-365-en', 'en');
+  summary.page_current_sha256 = pageHash(publicTarget);
+  summary.page_original_guard_sha256 = guards.target_page_sha256;
+  summary.page_changed_from_guard = summary.page_current_sha256 !== guards.target_page_sha256;
+  summary.page_approved_translation_present = true;
   await page.goto(ORIGIN + '/wp-admin/admin.php?page=vcs-build-trigger',
     { waitUntil: 'domcontentloaded', timeout: 60000 });
   await stopForChallenge();
   await page.waitForFunction(() => Boolean(globalThis.vcsBuild?.nonce && globalThis.vcsBuild?.ajax_url),
     null, { timeout: 30000 });
   const previous = await buildAction('vcs_check_build_status');
+  summary.previous_build = safeBuildState(previous);
+  record();
+  const sourceSHA = await readAstroHead();
+  if (sourceSHA) summary.astro_master_sha = sourceSHA;
+  if (mode === 'build-plan') {
+    summary.phase = 'build_plan_read_only';
+    summary.build_triggered = false;
+    if (process.env.M365_EXPECTED_ASTRO_SHA) {
+      summary.astro_expected_sha_matches = sourceSHA === process.env.M365_EXPECTED_ASTRO_SHA;
+    }
+    record();
+    console.log('M365_BUILD_PLAN ' + JSON.stringify({
+      ...summary.previous_build, page_changed_from_guard: summary.page_changed_from_guard,
+      build_triggered: false, astro_master_sha: sourceSHA,
+    }));
+    return;
+  }
   assert.ok(['idle', 'success', 'error'].includes(previous.status) && previous.build_active === false,
     'M365_EXISTING_BUILD_ACTIVE_NO_DUPLICATE_TRIGGER');
-  const sourceSHA = await readAstroHead();
   if (process.env.M365_EXPECTED_ASTRO_SHA) {
     assert.ok(/^[a-f0-9]{40}$/.test(process.env.M365_EXPECTED_ASTRO_SHA), 'M365_EXPECTED_ASTRO_SHA_INVALID');
     assert.equal(sourceSHA, process.env.M365_EXPECTED_ASTRO_SHA, 'M365_ASTRO_CHANGED_BEFORE_BUILD_REVIEW_REQUIRED');
   }
-  if (sourceSHA) summary.astro_master_sha = sourceSHA;
   const start = Date.now();
   const accepted = await buildAction('vcs_trigger_build');
   const direct = accepted.transport === 'direct';
@@ -378,7 +469,7 @@ try {
   page = await context.newPage();
   // No browser console, trace, screenshot, HTML, cookies or storage is exported.
   await login();
-  if (mode === 'build') await productionBuild();
+  if (buildMode) await productionBuild();
   else await publishPage();
 } catch (error) {
   summary.phase = summary.phase.startsWith('build_') ? 'build_failed'

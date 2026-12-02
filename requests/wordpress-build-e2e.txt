@@ -1,10 +1,11 @@
-request=esc-compile-prefetch-production-20261202
+request=esc-tailwind-transform-cache-production-20261202
 source=ngocnhanvo/escvn-astro
 branch=master
-source_sha=5e1adeaeab666d3743429a1792c7b5c346b544ec
+source_sha=9165efa8426aa98784ae90b278ee6d026d802c6a
 mode=wordpress-authenticated-build
-reason=publish-verified-compile-phase-WordPress-delta-prefetch
-benchmark=webnvnesc/vps-buildweb/actions/runs/46794749107
-source_test=webnvnesc/vps-buildweb/actions/runs/46795921691
+reason=deploy-verified-persistent-Tailwind-transform-cache-optimization
+benchmark=webnvnesc/vps-buildweb/actions/runs/46803844171
+source_test=webnvnesc/vps-buildweb/actions/runs/46804647819
+controller_refresh=webnvnesc/vps-buildweb/actions/runs/46805044072
 expected_assets=797
-checks=WordPress,VPS,signed-FTPS,live-smoke,sha
+checks=WordPress,VPS,source-sha,compiled-css,SSR,signed-FTPS,live-smoke

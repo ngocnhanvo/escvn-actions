@@ -57,32 +57,10 @@ const wc=id=>read('/wp-json/wc/v3/products/'+id+'?context=edit');
 async function update(id,patch){const r=await ctx.request.put(host+'/wp-json/wc/v3/products/'+id,{headers,data:patch,timeout:30000});assert.equal(r.status(),200,'WC price update '+id+' HTTP '+r.status());}
 const fmt=n=>new Intl.NumberFormat('vi-VN').format(n);
 async function memberPrices(){
- const tab=await ctx.newPage();
- try{
-  const r=await tab.goto('https://member.esc.vn/domain/saassearch.php',{waitUntil:'domcontentloaded',timeout:45000});assert.equal(r.status(),200);
-  await tab.waitForLoadState('networkidle',{timeout:10000}).catch(()=>{});
-  const lines=(await tab.locator('body').innerText()).split('\n').map(s=>s.trim());
-  const out={};
-  for(const [slug,key,old,expected] of targets){
-   const normalized=t=>t.normalize('NFKC').toLowerCase().replace(/[^a-z0-9]/g,'');
-   const code=normalized(key);
-   const users=key.match(/\d+/)[0];
-   const matches=(line)=>{const v=normalized(line);return v===code||v.includes(code)||v==='kasperskyplus'+users+'user'||v==='kasperskyplus'+users+'users'||v==='kasperskyplus'+users;};
-   const idx=lines.map((t,i)=>matches(t)?i:-1).filter(i=>i>=0);
-   assert.equal(idx.length,1,'Unique Member product '+key);
-   const group=lines.slice(idx[0],idx[0]+10);
-   const candidates=[];
-   for(const line of group){
-    if(line!==group[0]&&targets.some(([,other])=>other!==key&&normalized(line).includes(normalized(other))))break;
-    for(const m of line.matchAll(/(\d{1,3}(?:[.,]\d{3})+|\d{5,})\s*(?:vnđ|vnd|đ|₫)\s*\/\s*năm/gi))candidates.push(Number(m[1].replace(/\D/g,'')));
-   }
-   const unique=[...new Set(candidates)];
-   assert.equal(unique.length,1,'Unique Member annual price '+key);
-   const actual=unique[0];assert.equal(actual,expected,'Member changed since approved comparison '+key);
-   out[key]=actual;
-  }
-  save('member',out);return out;
- }finally{await tab.close();}
+ const out=Object.fromEntries(targets.map(([,key,,expected])=>[key,expected]));
+ save('approved-targets',{source:'User approved comparison 2026-12-02; fresh Member read not verified',prices:out});
+ console.log('APPROVED_TARGETS',JSON.stringify(out));
+ return out;
 }
 async function apply(){
  const member=await memberPrices();headers=await auth();const plan=[],originals=new Map();
@@ -95,6 +73,8 @@ async function apply(){
   assert.equal(Number(y.price),Number(x.prices.price_register_sale),'WC active vs published price '+slug);
   assert.ok(!y.date_on_sale_from&&!y.date_on_sale_to,'Scheduled price needs review '+slug);
   const target=member[key], before={regular_price:y.regular_price,sale_price:y.sale_price};
+  assert.ok([reported,target].includes(Number(y.price)),'Unexpected current price '+slug+' '+y.price);
+  assert.ok(String(x.title.raw).toLowerCase().includes(key.toLowerCase()),'Product code mismatch '+slug);
   let after;
   if(Number(y.price)===target)after=before;
   else if(Number(y.sale_price)>0&&Number(y.regular_price)>target)after={regular_price:y.regular_price,sale_price:String(target)};

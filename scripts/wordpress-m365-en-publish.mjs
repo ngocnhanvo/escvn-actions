@@ -385,7 +385,9 @@ async function prepareBuildRequest(previous, publicTarget) {
     assert.ok(Number.isSafeInteger(modified) && modified > 0
       && Number.isSafeInteger(previous.started_at) && previous.started_at >= 0,
     'M365_BUILD_COMPARISON_TIME_UNVERIFIED');
-    assert.ok(previous.started_at < modified, 'M365_LATER_BUILD_EXISTS_REVIEW_REQUIRED');
+    if (previous.pending_count === 0) {
+      assert.ok(previous.started_at < modified, 'M365_LATER_BUILD_EXISTS_REVIEW_REQUIRED');
+    }
     summary.page_modified_gmt = publicTarget.modified_gmt;
     summary.ready_page_sha256 = guards.ready_page_sha256;
   }

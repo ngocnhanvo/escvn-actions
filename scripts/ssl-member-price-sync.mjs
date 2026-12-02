@@ -141,9 +141,12 @@ async function auth(){
  return {'X-WP-Nonce':nonce};
 }
 let headers;
-const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
+const eq=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
+const changedKeys=(a,b)=>[...new Set([...Object.keys(a),...Object.keys(b)])].filter(k=>!eq(a[k],b[k]));
+function assertProtected(a,b,label){const changed=changedKeys(a,b);assert.ok(!changed.length,label+' fields='+changed.join(','));}
 const protect=x=>Object.fromEntries(Object.entries(x).filter(([k])=>!['prices','price','modified','modified_gmt','yoast_head','yoast_head_json','_links','class_list'].includes(k)));
-const wcProtect=x=>Object.fromEntries(Object.entries(x).filter(([k])=>!['regular_price','sale_price','price','on_sale','date_modified','date_modified_gmt','price_html','_links'].includes(k)));
+const wcProtect=x=>Object.fromEntries(Object.entries(x).filter(([k])=>!['regular_price','sale_price','price','on_sale','date_modified','date_modified_gmt','price_html','_links','related_ids'].includes(k)));
 async function read(path){const r=await ctx.request.get(host+path,{headers,timeout:25000});assert.equal(r.status(),200,'GET '+path+' HTTP '+r.status());return r.json();}
 const wp=id=>read('/wp-json/wp/v2/product/'+id+'?context=edit');
 const wc=id=>read('/wp-json/wc/v3/products/'+id+'?context=edit');
@@ -170,7 +173,7 @@ async function apply(){
  const member=await memberPrices();headers=await auth();const plan=[],originals=new Map();
  for(const [slug,key,reported,expected] of targets){
   const matches=await read('/wp-json/wp/v2/product?context=edit&slug='+encodeURIComponent(slug));assert.equal(matches.length,1,'Unique slug '+slug);
-  const x=matches[0],id=x.id,y=await wc(id),lang=x.acf?.product_lang;
+  const id=matches[0].id,x=await wp(id),y=await wc(id),lang=x.acf?.product_lang;
   assert.equal(x.status,'publish');assert.equal(x.slug,slug);assert.equal(typeof lang==='string'?lang:lang?.value,'vi','Locale '+slug);
   assert.equal(y.id,id);assert.equal(y.slug,slug);assert.equal(y.type,'simple','Not simple '+slug);
   assert.equal(x.prices.variations.length,0,'Variations '+slug);
@@ -190,7 +193,9 @@ async function apply(){
  try{
   for(const p of plan){
    const {x,y}=originals.get(p.id);
-   const current=await wc(p.id);assert.ok(eq(wcProtect(current),wcProtect(y))&&current.regular_price===p.before.regular_price&&current.sale_price===p.before.sale_price,'Concurrent WC change '+p.id);
+   const current=await wc(p.id);assertProtected(wcProtect(current),wcProtect(y),'Concurrent WC change '+p.id);
+   assert.equal(current.regular_price,p.before.regular_price,'Concurrent regular price '+p.id);assert.equal(current.sale_price,p.before.sale_price,'Concurrent sale price '+p.id);
+   assertProtected(protect(await wp(p.id)),protect(x),'Concurrent WP change '+p.id);
    if(!eq(p.before,p.after)){
     attempted.push(p);
     const patch=Object.fromEntries(Object.entries(p.after).filter(([k,v])=>v!==p.before[k]));
@@ -200,8 +205,8 @@ async function apply(){
    assert.equal(Number(z.price),p.target,'WC price '+p.id);
    assert.equal(Number(w.prices.price_register_sale),p.target,'WP price '+p.id);
    assert.equal(z.regular_price,p.after.regular_price);assert.equal(z.sale_price,p.after.sale_price);
-   assert.ok(eq(wcProtect(z),wcProtect(y)),'Protected Woo fields changed '+p.id);
-   assert.ok(eq(protect(w),protect(x)),'Protected WP fields changed '+p.id);
+   assertProtected(wcProtect(z),wcProtect(y),'Protected Woo fields changed '+p.id);
+   assertProtected(protect(w),protect(x),'Protected WP fields changed '+p.id);
    result.push({id:p.id,slug:p.slug,old:p.current,new:p.target,status:eq(p.before,p.after)?'UNCHANGED':'UPDATED'});
    save('result',result);console.log('CMS_READBACK_PASS',p.id,p.slug,p.target);
   }

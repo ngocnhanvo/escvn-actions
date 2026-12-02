@@ -4,23 +4,32 @@
 - Project: ESC.vn
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
-- Trạng thái công việc đã xác minh: DONE, PostCSS CSS cache đã được bật cho production và build WordPress -> signed QA đạt 37.5 giây.
+- Trạng thái: PARTIAL — Giai đoạn 1 đã chỉnh code Astro nhưng chưa build/deploy, chưa xử lý nguồn menu/footer trong WordPress.
 
 ## Phản hồi dự định gửi
 
-Đã hoàn tất tối ưu PostCSS CSS cache và xác minh production.
+## Kết quả Giai đoạn 1 — Đã sửa mã nguồn, chưa hoàn tất triển khai
 
-Kết quả đo thực tế từ WordPress Build Website đến signed production QA: **37,5 giây**, dưới mục tiêu 38–40 giây. VPS ghi nhận site build 25 giây, release 7 giây, các giai đoạn tổng 35 giây. Đây là một lượt warm-cache thực tế, không phải bảo đảm p95 lâu dài.
+Tôi đã cập nhật trực tiếp nhánh `master` của [escvn-astro](https://github.com/ngocnhanvo/escvn-astro), gồm:
 
-- Astro `master`: `88a2fe0b5eb7e87cc1513cd29608a4e12d569a93`; cache PostCSS opt-in, kiểm tra cấu hình và fallback.
-- Build Hub: bật ESC-only PostCSS cache, controller QA và atomic activation PASS.
-- A/B và hồi quy: 4 lượt so sánh mỗi bên, baseline 17,598 giây, warm 14,275 giây; 4.305 file và SSR parity; 10 ca hồi quy bao gồm source, ENV, PostCSS config, cache hỏng, asset URL PASS.
-- [WordPress warm release #46830257889](https://github.com/ngocnhanvo/escvn-actions/actions/runs/46830257889): SUCCESS, WordPress → signed QA **37,5 giây**.
-- [Independent signed VPS audit #46830894820](https://github.com/webnvnesc/vps-buildweb/actions/runs/46830894820): SUCCESS, source SHA đúng, PostCSS HIT=2/MISS=0, Tailwind HIT=2/MISS=0, signed activation và production QA PASS, worker restarts=0.
-- Đã ghi [checkpoint #37](https://github.com/webnvnesc/vps-buildweb/commit/a53701e52ccf7a6245d435658971e164617584a4). Không thay pipeline WordPress, signed FTPS, rollback hoặc cơ chế khóa; không cần khởi chạy lại các bước đã PASS.
+| Hạng mục | Kết quả |
+|---|---|
+| Tooltip đóng menu | Đã bổ sung nhãn tiếng Anh |
+| Phân trang bài viết | Đã dịch nhãn và mô tả tổng số bài |
+| Chia sẻ bài viết | Đã dịch nhãn theo ngôn ngữ trang |
+| Giỏ hàng Member | Đã bổ sung tiếng Anh cho các nhãn, thông báo và trạng thái đơn |
+| Dữ liệu sản phẩm | Đã sửa cách đọc `product_lang` và giữ slug gốc để tránh trùng URL giữa hai ngôn ngữ |
 
-Lưu ý: tốc độ giữa các lượt build thực tế có dao động; lần build 37,5 giây chứng minh đã đạt mục tiêu trong lượt này, chưa chứng minh p95 lâu dài.
+**Đã xác minh:** 9 tệp được cập nhật và đọc lại thành công trên GitHub. Commit mới nhất: [`a227eaa`](https://github.com/ngocnhanvo/escvn-astro/commit/a227eaa5bab4964bfce0b934e63b1d5ab07cff1d).
+
+**Chưa hoàn tất:** Các mục menu/footer lấy từ WordPress vẫn cần chỉnh ở CMS. Bốn trang sản phẩm cũng cần kiểm thử với dữ liệu thực và cache sau build.
+
+Tôi chưa có bằng chứng build/deploy thành công hoặc kiểm thử production, nên **chưa coi Giai đoạn 1 là hoàn thành**.
+
+**Giới hạn hiện tại:** GitHub connector hỗ trợ cập nhật tệp, nhưng không có POST production dispatch hoặc phiên WordPress Admin; không xác định được bridge production được kích hoạt hợp lệ; không rerun workflow cũ vì không đủ chứng cứ tương đương SHA/payload. Vì vậy không tự phát hành hay báo QA PASS.
+
+SAVED: [Bản ghi kết quả](https://github.com/ngocnhanvo/escvn-actions/blob/main/chatgpt/latest-response.md).
 
 Chế độ code: auto-build
 Cổng ghi source: bypass
-Trạng thái: DONE — hoàn tất
+Trạng thái: PARTIAL — chưa hoàn tất

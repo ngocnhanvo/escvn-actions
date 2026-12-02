@@ -29,11 +29,20 @@ const eq=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
 async function exportTable(){
  await page.goto(host+'/wp-admin/admin.php?page=tablepress&action=export',{waitUntil:'domcontentloaded',timeout:60000});
  const form=page.locator('#tablepress-page-form');assert.equal(await form.count(),1);
- const nonce=await form.locator('input[name="_wpnonce"]').inputValue();
- assert.match(nonce,/^[a-z0-9]+$/i);
- const response=await ctx.request.post(host+'/wp-admin/admin-post.php',{form:{action:'tablepress_export',_wpnonce:nonce,'export[tables_list]':id,'export[format]':'json','export[csv_delimiter]':',','export[zip_file]':'false'},timeout:30000});
- assert.equal(response.status(),200,'export HTTP');
- const data=await response.json();assert.equal(String(data.id),id);
+ const nonce=await form.locator('input[name="_wpnonce"]').inputValue();assert.match(nonce,/^[a-z0-9]+$/i);
+ let result;
+ for(let attempt=1;attempt<=3;attempt++){
+  try{
+   result=await page.evaluate(async({id,nonce})=>{
+    const r=await fetch('/wp-admin/admin-post.php',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8'},body:new URLSearchParams({action:'tablepress_export',_wpnonce:nonce,'export[tables_list]':id,'export[format]':'json','export[csv_delimiter]':',','export[zip_file]':'false'}),signal:AbortSignal.timeout(30000)});
+    return {status:r.status,data:await r.json()};
+   },{id,nonce});
+   if(result.status===200)break;
+  }catch{console.log('READ_ONLY_EXPORT_RETRY '+attempt);}
+  if(attempt<3)await page.waitForTimeout(1500);
+ }
+ assert.equal(result?.status,200,'export HTTP unavailable');
+ const data=result.data;assert.equal(String(data.id),id);
  for(const k of ['data','options','visibility','name','description'])assert.ok(Object.hasOwn(data,k),'export field '+k);
  return data;
 }
@@ -86,4 +95,4 @@ async function qa(){
   console.log('PUBLIC_QA_PASS viewport='+viewport.width);
  }
 }
-try{if(process.argv[2]==='apply')await apply();else if(process.argv[2]==='qa')await qa();else throw Error('Invalid mode');}finally{await browser.close();}
+try{if(process.argv[2]==='apply')await apply();else if(process.argv[2]==='qa')await qa();else throw Error('Invalid mode');}catch(e){console.error('STOP: '+(e.code==='ERR_ASSERTION'?String(e.message).split('\n')[0]:e.name+' (details withheld to protect session credentials)'));process.exitCode=1;}finally{await browser.close();}

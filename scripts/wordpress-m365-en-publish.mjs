@@ -369,6 +369,66 @@ async function readMatchedGitHubRun(runURL, startedAt) {
   assert.ok(Number.isInteger(run.run_attempt) && run.run_attempt >= 1, 'M365_BUILD_ATTEMPT_INVALID');
   return { status: run.status, conclusion: run.conclusion, attempt: run.run_attempt };
 }
+async function prepareBuildRequest(previous, publicTarget) {
+  assert.ok(Number.isSafeInteger(previous.pending_count) && previous.pending_count >= 0,
+    'M365_BUILD_PENDING_COUNT_UNVERIFIED');
+  assert.equal(previous.build_active, false, 'M365_EXISTING_BUILD_ACTIVE_NO_DUPLICATE_TRIGGER');
+  const requireReadyGuard = previous.pending_count === 0 || guards.ready_page_sha256 !== undefined;
+  if (requireReadyGuard) {
+    assert.ok(/^[a-f0-9]{64}$/.test(guards.ready_page_sha256 || ''), 'M365_READY_PAGE_GUARD_REQUIRED');
+    assert.equal(pageHash(publicTarget), guards.ready_page_sha256, 'M365_READY_PAGE_CHANGED');
+    assert.notEqual(guards.ready_page_sha256, guards.target_page_sha256, 'M365_READY_PAGE_NOT_CHANGED');
+    assert.ok(typeof publicTarget.modified_gmt === 'string'
+      && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(publicTarget.modified_gmt),
+    'M365_PAGE_MODIFIED_TIME_UNVERIFIED');
+    const modified = Date.parse(publicTarget.modified_gmt + 'Z') / 1000;
+    assert.ok(Number.isSafeInteger(modified) && modified > 0
+      && Number.isSafeInteger(previous.started_at) && previous.started_at >= 0,
+    'M365_BUILD_COMPARISON_TIME_UNVERIFIED');
+    assert.ok(previous.started_at < modified, 'M365_LATER_BUILD_EXISTS_REVIEW_REQUIRED');
+    summary.page_modified_gmt = publicTarget.modified_gmt;
+    summary.ready_page_sha256 = guards.ready_page_sha256;
+  }
+  if (previous.pending_count > 0) {
+    summary.build_force = false;
+    summary.build_reason = 'pending_changes';
+    return {};
+  }
+  assert.equal(process.env.M365_ALLOW_UNTRACKED_CMS_BUILD, '1',
+    'M365_BUILD_NO_PENDING_CHANGES_REVIEW_REQUIRED');
+  // The existing native exception skips only the no-pending-log check. It
+  // retains the same server-side permission, lock, queue and production path.
+  const forceControl = page.locator('#vcs-force-build');
+  assert.equal(await forceControl.count(), 1, 'M365_NATIVE_BUILD_EXCEPTION_UNAVAILABLE');
+  assert.ok(await forceControl.isVisible() && await forceControl.isEnabled(),
+    'M365_NATIVE_BUILD_EXCEPTION_DISABLED');
+  const productionURL = 'https://esc.vn/microsoft-365-en';
+  const response = await publicClient.get(productionURL, {
+    timeout: 30000, maxRedirects: 0, headers: { 'Cache-Control': 'no-cache' },
+  });
+  assert.equal(response.status(), 200, 'M365_PRODUCTION_BEFORE_BUILD_UNAVAILABLE');
+  const html = await response.text();
+  assert.ok(html.includes(OLD_SUBTITLE) && !html.includes(NEW_SUBTITLE),
+    'M365_PRODUCTION_OLD_MARKER_NOT_CONFIRMED');
+  summary.production_before_build = {
+    url: productionURL, http: 200, old_subtitle_present: true, new_subtitle_present: false,
+    checked_at: new Date().toISOString(),
+  };
+  const latestPage = await readJSON(publicClient, publicPagePath(PAGE_ID));
+  assert.equal(pageHash(latestPage), guards.ready_page_sha256, 'M365_READY_PAGE_CHANGED_BEFORE_BUILD');
+  const latestState = await buildAction('vcs_check_build_status');
+  assert.ok(['idle', 'success', 'error'].includes(latestState.status) && latestState.build_active === false,
+    'M365_EXISTING_BUILD_ACTIVE_NO_DUPLICATE_TRIGGER');
+  assert.equal(latestState.started_at, previous.started_at, 'M365_BUILD_CHANGED_BEFORE_TRIGGER');
+  assert.equal(latestState.pending_count, 0, 'M365_PENDING_CHANGED_BEFORE_TRIGGER_REVIEW_REQUIRED');
+  assert.ok(await forceControl.isEnabled(), 'M365_NATIVE_BUILD_EXCEPTION_DISABLED');
+  await forceControl.check();
+  assert.ok(await forceControl.isChecked(), 'M365_NATIVE_BUILD_EXCEPTION_NOT_SELECTED');
+  summary.build_force = true;
+  summary.build_reason = 'verified_changed_cms_missing_pending_log';
+  summary.native_exception_control_verified = true;
+  return { force_build: '1' };
+}
 async function productionBuild() {
   const target = await readJSON(context.request, privatePagePath, true);
   requireIdentity(target, PAGE_ID, 'microsoft-365-en', 'en');
@@ -408,8 +468,12 @@ async function productionBuild() {
     assert.ok(/^[a-f0-9]{40}$/.test(process.env.M365_EXPECTED_ASTRO_SHA), 'M365_EXPECTED_ASTRO_SHA_INVALID');
     assert.equal(sourceSHA, process.env.M365_EXPECTED_ASTRO_SHA, 'M365_ASTRO_CHANGED_BEFORE_BUILD_REVIEW_REQUIRED');
   }
+  const triggerOptions = await prepareBuildRequest(previous, publicTarget);
+  summary.build_trigger_attempted = true;
+  summary.build_triggered = false;
+  record();
   const start = Date.now();
-  const accepted = await buildAction('vcs_trigger_build');
+  const accepted = await buildAction('vcs_trigger_build', triggerOptions);
   const direct = accepted.transport === 'direct';
   if (direct) assert.ok(/^[a-f0-9-]{36}$/i.test(accepted.request_id || ''), 'M365_DIRECT_REQUEST_ID_MISSING');
   assert.ok(Number.isInteger(accepted.started_at) && accepted.started_at > 0, 'M365_BUILD_IDENTITY_MISSING');
@@ -417,6 +481,7 @@ async function productionBuild() {
     'M365_BUILD_IDENTITY_OUTSIDE_TRIGGER_WINDOW');
   const identity = accepted.started_at;
   summary.phase = 'build_triggered';
+  summary.build_triggered = true;
   summary.build_transport = direct ? 'direct' : 'github';
   summary.build_started_at = identity;
   if (direct) summary.build_request_sha256 = sha(accepted.request_id);

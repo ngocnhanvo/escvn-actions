@@ -109,6 +109,8 @@ jobs:
           WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
           WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
           SOURCE_REPO_PAT: ${{ secrets.SOURCE_REPO_PAT }}
+          M365_ALLOW_UNTRACKED_CMS_BUILD: "1"
+          M365_EXPECTED_ASTRO_SHA: 5e1adeaeab666d3743429a1792c7b5c346b544ec
           M365_PUBLIC_STATUS_DIR: artifacts/m365-en
         run: node scripts/wordpress-m365-en-publish.mjs --mode build --guards scripts/data/m365-en-guards.json --copy scripts/data/m365-en-copy.json
       - name: Read the official build state without triggering a build

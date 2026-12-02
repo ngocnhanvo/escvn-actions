@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "request_id": "m365-en-20261202-rest-validation",
+  "request_id": "m365-en-20261202-content-fields",
   "mode": "apply",
   "copy_sha256": "8d535b504c0be57e42680b9625c9f5108ffec8ebae8e3be33bbfcb239823b404",
   "guards_sha256": "a6bc9a1ec2fffa76ccb0260e8c843122509f27d394c36ca880dd560bbd422693"

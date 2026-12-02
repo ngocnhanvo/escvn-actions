@@ -231,7 +231,7 @@ class ProductWordPress(sync.WordPress):
                     "PRODUCT_WRITE_OUTSIDE_EN_SCOPE")
             require(set(body) <= {"title", "excerpt", "slug", "status", "acf"},
                     "PRODUCT_WRITE_FIELDS_OUTSIDE_TRANSLATION_SCOPE")
-            require(set(body.get("acf", {})) <= {"product_lang", "origin_product_id", "unit"},
+            require(set(body.get("acf", {})) <= {"unit"},
                     "PRODUCT_ACF_WRITE_OUTSIDE_TRANSLATION_SCOPE")
         elif query.get("action") == ["duplicate_product"]:
             require(not self.inspect_only, "INSPECT_MODE_CANNOT_DUPLICATE")
@@ -607,13 +607,13 @@ def main():
                         "NEW_NATIVE_COPY_TRANSLATION_IDENTITY_MISMATCH")
                 assert_commerce_preserved(commerce[source_id], wp.commerce(target_id))
             if item["action"] != "unchanged":
-                # Attach locale identity in the first content write. A later retry
-                # resolves this genuine draft through its stored ACF relation.
+                # Native duplication already established the verified EN identity.
+                # Translate content and unit only; preserve the stored relation.
                 current["phase"] = "translation_draft_save_pending"
                 operation_checkpoint()
                 wp.update_translation(target_id, {"title": entry["title"], "slug": entry["slug"],
                     "excerpt": entry["excerpt"], "status": "draft",
-                    "acf": {"product_lang": "en", "origin_product_id": source_id, "unit": "en_nam"}})
+                    "acf": {"unit": "en_nam"}})
                 current["phase"] = "translation_draft_saved"
                 operation_checkpoint()
                 assert_translation(sources[source_id], wp.private_product(target_id), entry, "draft")

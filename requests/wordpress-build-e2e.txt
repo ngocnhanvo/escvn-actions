@@ -1,10 +1,10 @@
-request=esc-direct-prefetch-release-20261202
+request=esc-compiler-overlay-release-20261202
 source=ngocnhanvo/escvn-astro
 branch=master
-source_sha=1e85becefb99b236ea2b6ee138a0eb199ee1356b
-php_sha=e6aad3c3de9afbd1d973778c9a26f551a87c6ebc
+source_sha=10273cdfee19c6857347ef86794bc7a64eda3ef7
 mode=wordpress-authenticated-build
-reason=publish-tested-wordpress-prefetch-and-measure-signed-production-qa
-evidence=webnvnesc/vps-buildweb/actions/runs/46701541054
-source_test=webnvnesc/vps-buildweb/actions/runs/46702310766
+reason=publish-validated-astro-build-speedup-and-measure-prod
+evidence=webnvnesc/vps-buildweb/actions/runs/46777938164
+source_test=webnvnesc/vps-buildweb/actions/runs/46778713089
 expected_assets=797
+checks=WordPress,VPS,signed-FTPS,live-smoke

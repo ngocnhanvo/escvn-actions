@@ -1,11 +1,11 @@
-request=esc-tailwind-transform-cache-production-20261202
+request=esc-css-base-cache-warm-production-qa-20261202
 source=ngocnhanvo/escvn-astro
 branch=master
 source_sha=9165efa8426aa98784ae90b278ee6d026d802c6a
 mode=wordpress-authenticated-build
-reason=deploy-verified-persistent-Tailwind-transform-cache-optimization
-benchmark=webnvnesc/vps-buildweb/actions/runs/46803844171
-source_test=webnvnesc/vps-buildweb/actions/runs/46804647819
+reason=verify-warm-persistent-base-css-transform-cache-and-real-wordpress-to-qa-timing
+cold_release=webnvnesc/vps-buildweb/actions/runs/46805406662
+tested_candidate=webnvnesc/vps-buildweb/actions/runs/46804647819
 controller_refresh=webnvnesc/vps-buildweb/actions/runs/46805044072
-expected_assets=797
-checks=WordPress,VPS,source-sha,compiled-css,SSR,signed-FTPS,live-smoke
+expected=ESC_CSS_CACHE_MATCHED_2_OR_MORE,ESC_CSS_CACHE_HIT_2_OR_MORE,ESC_CSS_CACHE_MISS_0,source-sha,release-qa
+checks=WordPress,VPS,source-sha,SSR,TablePress,signed-FTPS,live-smoke

@@ -42,6 +42,9 @@ SOURCE_IDS = (1005, 1006, 1007, 1008)
 # Provenance: native Woo Duplicate response recorded in Actions run 46795871230.
 # This entry grants read-only diagnosis, never automatic adoption or a new copy.
 INSPECT_PAIRS = {1005: 55832}
+# Provenance: all four translations passed in Actions run 46798041773.
+# These IDs authorize public read-only verification, never creation or adoption.
+VERIFIED_PAIRS = {1005: 55832, 1006: 55833, 1007: 55834, 1008: 55835}
 METADATA_FIELDS = "id,slug,status,title,excerpt,acf,price,featured_media"
 PRODUCT_KEYS = (
     "id", "slug", "status", "modified_gmt", "title", "content", "excerpt", "acf",
@@ -456,7 +459,7 @@ def inspect_projection(source, target, source_commerce, target_commerce):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mode", choices=("plan", "apply", "inspect"), default="plan")
+    parser.add_argument("--mode", choices=("plan", "apply", "inspect", "verify"), default="plan")
     parser.add_argument("--copy", type=Path, default=Path("scripts/data/m365-en-copy.json"))
     parser.add_argument("--guards", type=Path, default=Path("scripts/data/m365-en-guards.json"))
     parser.add_argument("--expected-copy-sha256")
@@ -497,6 +500,39 @@ def main():
                 "INVALID_TRANSLATED_COPY")
         require(not re.search(r"<\s*(?:script|iframe|img)\b|\bon\w+\s*=|javascript\s*:", entry["excerpt"], re.I),
                 "ACTIVE_OR_IMAGE_CONTENT_OUTSIDE_COPY_SCOPE")
+
+    if args.mode == "verify":
+        require(tuple(VERIFIED_PAIRS) == SOURCE_IDS, "VERIFIED_PRODUCT_SCOPE_MISMATCH")
+        public.allowed_ids.update(VERIFIED_PAIRS.values())
+        outputs = []
+        verified = []
+        for entry in entries:
+            source_id = entry["source_id"]
+            target_id = VERIFIED_PAIRS[source_id]
+            target = public.product(target_id)
+            assert_translation(sources[source_id], target, entry, "publish")
+            outputs.append(product_projection(target))
+            verified.append({"source_id": source_id, "target_id": target_id})
+            print(f"PRODUCT_PUBLIC_VERIFIED: source={source_id} target={target_id}", flush=True)
+        for source_id in SOURCE_IDS:
+            require(product_hash(public.product(source_id)) == hashes[source_id],
+                    "VI_SOURCE_CHANGED_AT_PUBLIC_VERIFICATION")
+        result = {"status": "PASS", "mode": "verify", "verified": len(verified),
+                  "changed": 0, "created": 0, "writes": 0, "authenticated_reads": 0,
+                  "source_verified_before": len(sources), "source_verified_after": len(SOURCE_IDS),
+                  "temporary_created": 0, "cleanup_remaining": 0,
+                  "copy_sha256": copy_digest, "guards_sha256": guards_digest,
+                  "products": verified, "vi_unchanged": True,
+                  "public_commerce_and_images_preserved": True}
+        sync.write_json(args.out_dir / "public-source.json", {
+            "provenance": "Unauthenticated WordPress context=view product projections",
+            "products": [product_projection(sources[x]) for x in SOURCE_IDS]}, [])
+        sync.write_json(args.out_dir / "public-products.json", {
+            "provenance": "Unauthenticated WordPress context=view product projections",
+            "products": outputs}, [])
+        sync.write_json(args.out_dir / "result.json", result, [])
+        print("PRODUCT_TRANSLATIONS_PASS: verified=4 writes=0 authentication=none; VI unchanged; public media and commerce preserved")
+        return 0
 
     wp = ProductWordPress()
     wp.login()

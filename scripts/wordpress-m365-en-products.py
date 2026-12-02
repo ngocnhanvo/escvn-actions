@@ -37,6 +37,7 @@ def load_helper():
 sync = load_helper()
 require = sync.require
 SOURCE_IDS = (1005, 1006, 1007, 1008)
+METADATA_FIELDS = "id,slug,status,title,excerpt,acf,price,featured_media"
 PRODUCT_KEYS = (
     "id", "slug", "status", "modified_gmt", "title", "content", "excerpt", "acf",
     "featured_media", "featured_media_url", "price", "prices", "product_cat",
@@ -87,20 +88,12 @@ class NativeControls(HTMLParser):
     def __init__(self, document, source_id):
         super().__init__(convert_charrefs=True)
         self.source_id = source_id
-        self.inside_selector = False
-        self.selectors = 0
-        self.en_options = []
         self.duplicate_urls = []
         self.feed(document)
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
-        if tag == "select" and attrs.get("id") == f"esc-ml-language-{self.source_id}":
-            self.inside_selector = True
-            self.selectors += 1
-        elif tag == "option" and self.inside_selector and attrs.get("data-lang") == "en":
-            self.en_options.append(attrs)
-        elif tag == "a" and attrs.get("href"):
+        if tag == "a" and attrs.get("href"):
             parsed = urllib.parse.urlsplit(sync.safe_url(attrs["href"])) if "action=duplicate_product" in attrs["href"] else None
             if parsed is not None:
                 query = urllib.parse.parse_qs(parsed.query)
@@ -113,27 +106,20 @@ class NativeControls(HTMLParser):
                             "NATIVE_DUPLICATE_NONCE_UNAVAILABLE")
                     self.duplicate_urls.append(sync.safe_url(attrs["href"]))
 
-    def handle_endtag(self, tag):
-        if tag == "select":
-            self.inside_selector = False
 
-    def translation(self):
-        require(self.selectors == 1 and len(self.en_options) == 1,
-                "NATIVE_LANGUAGE_SELECTOR_UNAVAILABLE")
-        option = self.en_options[0]
-        parsed = urllib.parse.urlsplit(sync.safe_url(option.get("value", "")))
-        query = urllib.parse.parse_qs(parsed.query)
-        if option.get("data-mode") == "create":
-            require(parsed.path == "/wp-admin/post-new.php"
-                    and query == {"post_type": ["product"], "esc_ml_origin": [str(self.source_id)], "esc_ml_lang": ["en"]},
-                    "NATIVE_CREATE_TRANSLATION_SCOPE_MISMATCH")
-            return None
-        require(option.get("data-mode") == "edit" and parsed.path == "/wp-admin/post.php"
-                and query.get("action") == ["edit"] and len(query.get("post", [])) == 1,
-                "NATIVE_EDIT_TRANSLATION_SCOPE_MISMATCH")
-        target_id = int(query["post"][0])
-        require(target_id > 0 and target_id not in SOURCE_IDS, "TRANSLATION_ID_INVALID")
-        return target_id
+class MetadataCounts(urllib.request.BaseHandler):
+    """Capture only REST pagination counts from the ordinary authenticated client."""
+
+    def __init__(self, owner):
+        self.owner = owner
+
+    def http_response(self, request, response):
+        if urllib.parse.urlsplit(request.full_url).path == "/wp-json/wp/v2/product":
+            self.owner.metadata_counts = (response.headers.get("X-WP-Total"),
+                                          response.headers.get("X-WP-TotalPages"))
+        return response
+
+    https_response = http_response
 
 
 class ProductWordPress(sync.WordPress):
@@ -142,6 +128,8 @@ class ProductWordPress(sync.WordPress):
         self.target_ids = set()
         self.native_duplicate_urls = set()
         self.native_duplicate_active = False
+        self.metadata_counts = (None, None)
+        self.opener.add_handler(MetadataCounts(self))
 
     def request(self, path, *, form=None, body=None, authenticated=False, allow_missing=False):
         url = sync.safe_url(path)
@@ -180,8 +168,13 @@ class ProductWordPress(sync.WordPress):
                             and int(query["post"][0]) in set(SOURCE_IDS) | self.target_ids,
                             "EDITOR_READ_OUTSIDE_SOURCE_SCOPE")
                 elif parsed.path == "/wp-json/wp/v2/product":
-                    require(query.get("search") == ["Microsoft 365"] and query.get("status") == ["any"]
-                            and query.get("context") == ["edit"] and authenticated,
+                    require(set(query) == {"status", "context", "per_page", "page", "orderby", "order", "_fields"}
+                            and query.get("status") == ["any"] and query.get("context") == ["edit"]
+                            and query.get("_fields") == [METADATA_FIELDS]
+                            and query.get("per_page") == ["100"] and query.get("orderby") == ["id"]
+                            and query.get("order") == ["asc"] and len(query.get("page", [])) == 1
+                            and query["page"][0].isdigit() and 1 <= int(query["page"][0]) <= 100
+                            and authenticated,
                             "PRODUCT_COLLECTION_READ_OUTSIDE_SCOPE")
         return super().request(path, form=form, body=body, authenticated=authenticated,
                                allow_missing=allow_missing)
@@ -198,17 +191,29 @@ class ProductWordPress(sync.WordPress):
                 "COMMERCE_BACKUP_UNAVAILABLE")
         return value
 
-    def native_translation(self, source_id):
-        document = self.get_html(f"/wp-admin/edit.php?post_type=product&p={source_id}")
-        target_id = NativeControls(document, source_id).translation()
+    def native_translation(self, source_id, *, records=None):
+        """Resolve the real translation relation from complete authenticated metadata.
+
+        Admin presentation can differ by the deployed MU-plugin version. The
+        registered product REST endpoint and stored ACF relation are authoritative.
+        """
+        require(source_id in SOURCE_IDS, "TRANSLATION_LOOKUP_OUTSIDE_SOURCE_SCOPE")
+        records = self.matching_records() if records is None else records
+        matches = [row for row in records if origin_id(row) == source_id and sync.language(row) == "en"]
+        require(len(matches) <= 1,
+                f"DUPLICATE_EN_TRANSLATIONS:source={source_id}:count={len(matches)}")
+        target_id = matches[0]["id"] if matches else None
         if target_id:
+            require(isinstance(target_id, int) and target_id > 0 and target_id not in SOURCE_IDS,
+                    "TRANSLATION_ID_INVALID")
             self.target_ids.add(target_id)
         return target_id
 
     def prepare_duplicate(self, source_id):
         document = self.get_html(f"/wp-admin/post.php?post={source_id}&action=edit")
         urls = set(NativeControls(document, source_id).duplicate_urls)
-        require(len(urls) == 1, "NATIVE_DUPLICATE_CONTROL_UNAVAILABLE")
+        require(len(urls) == 1,
+                f"NATIVE_DUPLICATE_CONTROL_UNAVAILABLE:source={source_id}:matching_controls={len(urls)}")
         url = urls.pop()
         self.native_duplicate_urls.add(url)
         self.private_values.append(urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)["_wpnonce"][0])
@@ -241,15 +246,41 @@ class ProductWordPress(sync.WordPress):
         return value
 
     def matching_records(self):
+        """Read all statuses with a limited projection; never log the record bodies."""
         result = []
-        for page in range(1, 11):
-            rows = self.get_json("/wp-json/wp/v2/product?search=Microsoft%20365&status=any"
-                                 f"&context=edit&per_page=100&page={page}", authenticated=True)
-            require(isinstance(rows, list), "PRODUCT_STATUS_SEARCH_UNAVAILABLE")
+        expected_total = None
+        expected_pages = None
+        seen = set()
+        for page in range(1, 101):
+            self.metadata_counts = (None, None)
+            rows = self.get_json("/wp-json/wp/v2/product?status=any&context=edit"
+                                 f"&per_page=100&page={page}&orderby=id&order=asc&_fields={METADATA_FIELDS}",
+                                 authenticated=True)
+            require(isinstance(rows, list) and len(rows) <= 100, "PRODUCT_METADATA_COLLECTION_UNAVAILABLE")
+            total_text, pages_text = self.metadata_counts
+            require(isinstance(total_text, str) and total_text.isdigit()
+                    and isinstance(pages_text, str) and pages_text.isdigit(),
+                    "PRODUCT_METADATA_PAGINATION_COUNTS_UNAVAILABLE")
+            total, pages = int(total_text), int(pages_text)
+            require(4 <= total <= 10000 and 1 <= pages <= 100 and pages == (total + 99) // 100,
+                    "PRODUCT_METADATA_PAGINATION_COUNTS_INVALID")
+            if page == 1:
+                expected_total, expected_pages = total, pages
+            require((total, pages) == (expected_total, expected_pages), "PRODUCT_METADATA_CHANGED_DURING_SCAN")
+            ids = [row.get("id") for row in rows if isinstance(row, dict)]
+            require(len(ids) == len(rows) and all(isinstance(x, int) and x > 0 for x in ids)
+                    and ids == sorted(set(ids)) and not (set(ids) & seen)
+                    and (not result or not ids or ids[0] > result[-1]["id"]),
+                    "PRODUCT_METADATA_ORDER_OR_IDENTITY_MISMATCH")
+            require(len(rows) == min(100, total - (page - 1) * 100), "PRODUCT_METADATA_PAGE_INCOMPLETE")
+            seen.update(ids)
             result.extend(rows)
-            if len(rows) < 100:
+            if page == pages:
+                require(len(result) == total and set(SOURCE_IDS).issubset(seen),
+                        "PRODUCT_METADATA_COLLECTION_INCOMPLETE")
+                print(f"PRODUCT_METADATA_SCAN_READY: records={len(result)} pages={pages}")
                 return result
-        raise sync.SyncError("PRODUCT_STATUS_SEARCH_LIMIT")
+        raise sync.SyncError("PRODUCT_METADATA_SCAN_LIMIT")
 
 
 class PublicProducts(sync.WordPress):
@@ -357,8 +388,8 @@ def main():
             and args.out_dir.resolve() != private_dir.resolve(), "PRIVATE_BACKUP_MUST_NOT_BE_PUBLIC_ARTIFACT")
     private = {source_id: wp.private_product(source_id) for source_id in SOURCE_IDS}
     commerce = {source_id: wp.commerce(source_id) for source_id in SOURCE_IDS}
-    native = {source_id: wp.native_translation(source_id) for source_id in SOURCE_IDS}
     records = wp.matching_records()
+    native = {source_id: wp.native_translation(source_id, records=records) for source_id in SOURCE_IDS}
     before = {"sources": private, "commerce": commerce, "targets": {}}
     duplicate_links = {}
     plan = []
@@ -367,7 +398,7 @@ def main():
         target_id = native[source_id]
         linked = [r for r in records if origin_id(r) == source_id and sync.language(r) == "en"]
         require(len(linked) <= 1 and (not linked and target_id is None or len(linked) == 1 and linked[0]["id"] == target_id),
-                "NATIVE_AND_REST_TRANSLATION_IDENTITY_DISAGREE")
+                "PRODUCT_TRANSLATION_METADATA_IDENTITY_DISAGREES")
         collisions = [r for r in records if r.get("slug") == entry["slug"] and r.get("id") != target_id]
         require(not collisions, "EN_SLUG_ALREADY_USED_BY_DIFFERENT_RECORD")
         orphans = [r for r in records if r.get("id") not in SOURCE_IDS and not origin_id(r)
@@ -393,7 +424,7 @@ def main():
     sync.write_json(args.out_dir / "public-source.json", {
         "provenance": "Unauthenticated WordPress context=view product projections",
         "products": [product_projection(sources[x]) for x in SOURCE_IDS]}, wp.private_values)
-    print("PRODUCT_PLAN_READY: 4 sources; native identity and commerce backups verified")
+    print("PRODUCT_PLAN_READY: 4 sources; complete REST locale identity and commerce backups verified")
     if args.mode == "plan":
         return 0
 
@@ -436,7 +467,7 @@ def main():
                 assert_commerce_preserved(commerce[source_id], wp.commerce(target_id))
             if item["action"] != "unchanged":
                 # Attach locale identity in the first content write. A later retry
-                # resolves this genuine draft through the native language selector.
+                # resolves this genuine draft through its stored ACF relation.
                 current["phase"] = "translation_draft_save_pending"
                 operation_checkpoint()
                 wp.update_translation(target_id, {"title": entry["title"], "slug": entry["slug"],
@@ -457,7 +488,7 @@ def main():
             target_public = public.product(target_id)
             assert_translation(sources[source_id], target_public, entry, "publish")
             assert_commerce_preserved(commerce[source_id], wp.commerce(target_id))
-            require(wp.native_translation(source_id) == target_id, "SAVED_TRANSLATION_NOT_IN_NATIVE_SELECTOR")
+            require(wp.native_translation(source_id) == target_id, "SAVED_TRANSLATION_METADATA_MISMATCH")
             require(product_hash(public.product(source_id)) == hashes[source_id], "VI_SOURCE_CHANGED_AFTER_WRITE")
             outputs.append(product_projection(target_public))
             state["completed"].append({"source_id": source_id, "target_id": target_id})

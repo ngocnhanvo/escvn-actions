@@ -138,6 +138,16 @@ try {
     validateVietnamese(vi, `${viewport.name}:vi`);
     const en = await visit(page, 'en');
     validateEnglish(en, `${viewport.name}:en`);
+    if (viewport.name === 'desktop') {
+      for (const [index, card] of en.cards.entries()) {
+        const detailURL = new URL(card.href, origin);
+        check(`product_${copy.products[index].source_id}:same_origin`, detailURL.origin === origin,
+          origin, detailURL.origin);
+        const detail = await context.request.get(detailURL.href, { timeout: 30000, maxRedirects: 0 });
+        check(`product_${copy.products[index].source_id}:detail_http`, detail.status() === 200,
+          200, detail.status());
+      }
+    }
     check(`${viewport.name}:price_and_order_parity`, equal(en.cards.map(card => card.amounts), vi.cards.map(card => card.amounts)),
       vi.cards.map(card => card.amounts), en.cards.map(card => card.amounts));
     check(`${viewport.name}:member_mapping_preserved`, equal(en.cards.map(card => card.memberId), vi.cards.map(card => card.memberId)),

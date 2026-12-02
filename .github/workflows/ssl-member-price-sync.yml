@@ -1,6 +1,11 @@
 name: Sync SSL prices from Member
 on:
   workflow_dispatch:
+    inputs:
+      build_website:
+        description: 'Also build and verify the public website'
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths: ['.github/workflows/ssl-member-price-sync.yml']
@@ -32,6 +37,7 @@ jobs:
       - name: Apply only Member prices and verify protected fields
         run: node scripts/ssl-member-price-sync.mjs apply
       - name: Trigger existing WordPress production build
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_website == true }}
         shell: bash
         run: |
           set -euo pipefail
@@ -42,6 +48,7 @@ jobs:
           date -u +%Y-%m-%dT%H:%M:%SZ > ssl-member-price-evidence/dispatch-after.txt
           node scripts/wordpress-build-trigger-e2e.mjs | tee ssl-member-price-evidence/build-trigger.log
       - name: Verify exact production build completion
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_website == true }}
         env:
           SOURCE_REPO_PAT: ${{ secrets.SOURCE_REPO_PAT }}
         run: |
@@ -86,6 +93,7 @@ jobs:
           else: raise RuntimeError('BUILD_TIMEOUT '+str(rid))
           PY
       - name: Verify public detail and category prices
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_website == true }}
         run: node scripts/ssl-member-price-sync.mjs qa
       - uses: actions/upload-artifact@v4
         if: always()

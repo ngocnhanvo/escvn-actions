@@ -37,6 +37,9 @@ def load_helper():
 sync = load_helper()
 require = sync.require
 SOURCE_IDS = (1005, 1006, 1007, 1008)
+# Provenance: native Woo Duplicate response recorded in Actions run 46795871230.
+# This entry grants read-only diagnosis, never automatic adoption or a new copy.
+INSPECT_PAIRS = {1005: 55832}
 METADATA_FIELDS = "id,slug,status,title,excerpt,acf,price,featured_media"
 PRODUCT_KEYS = (
     "id", "slug", "status", "modified_gmt", "title", "content", "excerpt", "acf",
@@ -128,6 +131,7 @@ class ProductWordPress(sync.WordPress):
         self.target_ids = set()
         self.native_duplicate_urls = set()
         self.native_duplicate_active = False
+        self.inspect_only = False
         self.metadata_counts = (None, None)
         self.opener.add_handler(MetadataCounts(self))
 
@@ -139,6 +143,7 @@ class ProductWordPress(sync.WordPress):
             require(parsed.path == "/wp-login.php" and body is None,
                     "FORM_WRITE_OUTSIDE_LOGIN_SCOPE")
         elif body is not None:
+            require(not self.inspect_only, "INSPECT_MODE_CANNOT_WRITE")
             match = re.fullmatch(r"/wp-json/wp/v2/product/(\d+)", parsed.path)
             require(match is not None and int(match[1]) in self.target_ids and not parsed.query and authenticated,
                     "PRODUCT_WRITE_OUTSIDE_EN_SCOPE")
@@ -147,6 +152,7 @@ class ProductWordPress(sync.WordPress):
             require(set(body.get("acf", {})) <= {"product_lang", "origin_product_id", "unit"},
                     "PRODUCT_ACF_WRITE_OUTSIDE_TRANSLATION_SCOPE")
         elif query.get("action") == ["duplicate_product"]:
+            require(not self.inspect_only, "INSPECT_MODE_CANNOT_DUPLICATE")
             require(url in self.native_duplicate_urls and self.native_duplicate_active,
                     "DUPLICATE_MUST_USE_OBSERVED_NATIVE_CONTROL")
         else:
@@ -337,9 +343,38 @@ def assert_translation(source, target, desired, status):
                 "SOURCE_ACF_DATA_NOT_PRESERVED:" + key)
 
 
+def inspect_projection(source, target, source_commerce, target_commerce):
+    """Only identifiers, bounded identity labels, hashes and comparison booleans."""
+    def identity(value):
+        status = value.get("status", "")
+        lang = sync.language(value)
+        title = value.get("title", {}).get("raw", value.get("title", {}).get("rendered", ""))
+        excerpt = value.get("excerpt", {}).get("raw", value.get("excerpt", {}).get("rendered", ""))
+        return {"id": value["id"],
+                "status": status if status in {"draft", "publish", "private", "pending", "future", "trash", "auto-draft"} else "unrecognized",
+                "lang": lang if lang in {"vi", "en", ""} else "unrecognized",
+                "origin_product_id": origin_id(value),
+                "name_sha256": hashlib.sha256(title.encode("utf-8")).hexdigest(),
+                "excerpt_sha256": hashlib.sha256(excerpt.encode("utf-8")).hexdigest()}
+
+    source_meta = {m.get("key"): m.get("value") for m in source_commerce.get("meta_data", [])}
+    target_meta = {m.get("key"): m.get("value") for m in target_commerce.get("meta_data", [])}
+    return {"phase": "inspected_read_only", "source": identity(source), "target": identity(target),
+            "source_is_simple": source_commerce.get("type") == "simple",
+            "target_is_simple": target_commerce.get("type") == "simple",
+            "commerce_preserved": {key: source_commerce.get(key) == target_commerce.get(key) for key in COMMERCE_KEYS},
+            "public_fields_preserved": {key: source.get(key) == target.get(key) for key in (
+                "price", "prices", "featured_media", "featured_media_url", "product_cat", "product_tag",
+                "product_categories", "attributes", "tax_data")},
+            "commerce_meta_preserved": {key: source_meta.get(key) == target_meta.get(key) for key in (
+                "member_product_id", "tld", "currency")},
+            "excerpt_text_preserved": text_html(source.get("excerpt", {}).get("rendered")) == text_html(target.get("excerpt", {}).get("rendered")),
+            "source_sku_preserved": source_commerce.get("sku") == target_commerce.get("sku")}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mode", choices=("plan", "apply"), default="plan")
+    parser.add_argument("--mode", choices=("plan", "apply", "inspect"), default="plan")
     parser.add_argument("--copy", type=Path, default=Path("scripts/data/m365-en-copy.json"))
     parser.add_argument("--guards", type=Path, default=Path("scripts/data/m365-en-guards.json"))
     parser.add_argument("--expected-copy-sha256")
@@ -347,6 +382,8 @@ def main():
     parser.add_argument("--out-dir", "--output-dir", dest="out_dir", type=Path,
                         default=Path("artifacts/m365-en/products"))
     parser.add_argument("--private-dir", type=Path)
+    parser.add_argument("--inspect-source-id", type=int)
+    parser.add_argument("--inspect-target-id", type=int)
     args = parser.parse_args()
     copy_bytes = args.copy.read_bytes()
     guards_bytes = args.guards.read_bytes()
@@ -381,6 +418,19 @@ def main():
 
     wp = ProductWordPress()
     wp.login()
+    if args.mode == "inspect":
+        require(INSPECT_PAIRS.get(args.inspect_source_id) == args.inspect_target_id
+                and args.inspect_source_id in INSPECT_PAIRS,
+                "INSPECT_PAIR_NOT_IN_LOGGED_NATIVE_PROVENANCE")
+        wp.inspect_only = True
+        wp.target_ids.add(args.inspect_target_id)
+        report = inspect_projection(wp.private_product(args.inspect_source_id),
+                                    wp.private_product(args.inspect_target_id),
+                                    wp.commerce(args.inspect_source_id),
+                                    wp.commerce(args.inspect_target_id))
+        sync.write_json(args.out_dir / "inspect-status.json", report, wp.private_values)
+        print("PRODUCT_INSPECT_RESULT: " + json.dumps(report, ensure_ascii=False, sort_keys=True), flush=True)
+        return 0
     private_dir = args.private_dir or Path(os.environ.get("RUNNER_TEMP", tempfile.gettempdir())) / "esc-m365-en/products"
     private_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     os.chmod(private_dir, 0o700)

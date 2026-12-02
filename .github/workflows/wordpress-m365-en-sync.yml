@@ -33,7 +33,7 @@ jobs:
           request = json.loads(Path('requests/m365-en-sync.json').read_text())
           assert set(request) == {'schema_version','request_id','mode','copy_sha256','guards_sha256'}
           assert request['schema_version'] == 1
-          assert request['mode'] in ('plan', 'apply')
+          assert request['mode'] in ('plan', 'apply', 'inspect')
           assert request['request_id'].startswith('m365-en-')
           for label, name in [('copy', 'm365-en-copy.json'), ('guards', 'm365-en-guards.json')]:
               payload = Path('scripts/data') / name
@@ -62,11 +62,19 @@ jobs:
           WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
         run: python3 scripts/wordpress-m365-en-table.py --mode plan --copy scripts/data/m365-en-copy.json --guards scripts/data/m365-en-guards.json --output-dir artifacts/m365-en
       - name: Verify original products and translation identities without writing
+        if: steps.config.outputs.mode != 'inspect'
         env:
           WP_ADMIN_URL: ${{ secrets.WP_ADMIN_URL }}
           WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
           WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
         run: python3 scripts/wordpress-m365-en-products.py --mode plan --copy scripts/data/m365-en-copy.json --guards scripts/data/m365-en-guards.json --output-dir artifacts/m365-en/products --private-dir "$RUNNER_TEMP/esc-m365-en/products"
+      - name: Inspect the recorded native product copy without writing
+        if: steps.config.outputs.mode == 'inspect'
+        env:
+          WP_ADMIN_URL: ${{ secrets.WP_ADMIN_URL }}
+          WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
+          WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+        run: python3 scripts/wordpress-m365-en-products.py --mode inspect --inspect-source-id 1005 --inspect-target-id 55832 --copy scripts/data/m365-en-copy.json --guards scripts/data/m365-en-guards.json --output-dir artifacts/m365-en/products --private-dir "$RUNNER_TEMP/esc-m365-en/products"
       - name: Save only the four linked English product translations
         if: steps.config.outputs.mode == 'apply'
         env:

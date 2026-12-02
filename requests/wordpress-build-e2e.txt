@@ -1,10 +1,10 @@
-request=esc-compiler-overlay-release-20261202
+request=esc-prerender-concurrency-release-20261202
 source=ngocnhanvo/escvn-astro
 branch=master
-source_sha=10273cdfee19c6857347ef86794bc7a64eda3ef7
+source_sha=ee3cd6fe133e45c150d3da959c5f3266cbcb51ed
 mode=wordpress-authenticated-build
-reason=publish-validated-astro-build-speedup-and-measure-prod
-evidence=webnvnesc/vps-buildweb/actions/runs/46777938164
-source_test=webnvnesc/vps-buildweb/actions/runs/46778713089
+reason=publish-tested-prerender-concurrency-and-measure-end-to-end
+evidence=webnvnesc/vps-buildweb/actions/runs/46781246892
+source_test=webnvnesc/vps-buildweb/actions/runs/46781960291
 expected_assets=797
 checks=WordPress,VPS,signed-FTPS,live-smoke

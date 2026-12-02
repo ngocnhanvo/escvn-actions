@@ -1,10 +1,10 @@
-request=esc-prerender-concurrency-release-20261202
+request=esc-prerender-four-release-20261202
 source=ngocnhanvo/escvn-astro
 branch=master
-source_sha=ee3cd6fe133e45c150d3da959c5f3266cbcb51ed
+source_sha=0f90ac110d19f216dfe163f98d67ee87b47754cd
 mode=wordpress-authenticated-build
-reason=publish-tested-prerender-concurrency-and-measure-end-to-end
-evidence=webnvnesc/vps-buildweb/actions/runs/46781246892
-source_test=webnvnesc/vps-buildweb/actions/runs/46781960291
+reason=measure-validated-four-task-prerender-production
+evidence=webnvnesc/vps-buildweb/actions/runs/46784531659
+source_test=webnvnesc/vps-buildweb/actions/runs/46784965392
 expected_assets=797
 checks=WordPress,VPS,signed-FTPS,live-smoke

@@ -62,7 +62,7 @@ jobs:
           WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
         run: python3 scripts/wordpress-m365-en-table.py --mode plan --copy scripts/data/m365-en-copy.json --guards scripts/data/m365-en-guards.json --output-dir artifacts/m365-en
       - name: Verify original products and translation identities without writing
-        if: steps.config.outputs.mode != 'inspect'
+        if: steps.config.outputs.mode == 'plan'
         env:
           WP_ADMIN_URL: ${{ secrets.WP_ADMIN_URL }}
           WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}

@@ -14,6 +14,7 @@ import hashlib
 import html
 from html.parser import HTMLParser
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -22,6 +23,7 @@ import sys
 import tempfile
 import urllib.parse
 import urllib.request
+import urllib.response
 
 
 def load_helper():
@@ -125,6 +127,83 @@ class MetadataCounts(urllib.request.BaseHandler):
     https_response = http_response
 
 
+def rest_error_projection(value, status, target_id, private_values):
+    """Keep REST validation diagnostics useful without retaining response bodies."""
+    def safe_message(value):
+        if not isinstance(value, str):
+            return ""
+        for secret in private_values:
+            if not secret:
+                continue
+            for representation in {secret, html.escape(secret), urllib.parse.quote(secret, safe="")}:
+                value = value.replace(representation, "[redacted]")
+        value = re.sub(r"https?://\S+", "[url]", value)
+        value = re.sub(r"(?i)\b(?:authorization|cookie|set-cookie|password|passwd|pwd|nonce|_wpnonce|token|secret|credentials)\s*[:=]\s*[^,;\s]+", "[redacted]", value)
+        value = re.sub(r"<[^>]*>", "", value)
+        return re.sub(r"\s+", " ", value).strip()[:300]
+
+    def safe_key(value):
+        value = safe_message(value)
+        return value if re.fullmatch(r"[A-Za-z0-9_.\[\]/:-]{1,100}", value) else "unrecognized"
+
+    report = {"http_status": int(status), "target_id": int(target_id),
+              "code": "non_json_error", "message": "", "param_keys": [], "detail_keys": [],
+              "validation": []}
+    if not isinstance(value, dict):
+        return report
+    report["code"] = safe_key(value.get("code", "unrecognized"))
+    report["message"] = safe_message(value.get("message", ""))
+    data = value.get("data") if isinstance(value.get("data"), dict) else {}
+    params = data.get("params") if isinstance(data.get("params"), dict) else {}
+    details = data.get("details") if isinstance(data.get("details"), dict) else {}
+    report["param_keys"] = [safe_key(k) for k in list(params)[:20]]
+    report["detail_keys"] = [safe_key(k) for k in list(details)[:20]]
+    for key, message in list(params.items())[:8]:
+        report["validation"].append({"param": safe_key(key), "message": safe_message(message)})
+    for key, detail in list(details.items())[:8]:
+        if not isinstance(detail, dict):
+            continue
+        item = {"param": safe_key(key), "code": safe_key(detail.get("code", "unrecognized")),
+                "message": safe_message(detail.get("message", ""))}
+        nested = detail.get("data") if isinstance(detail.get("data"), dict) else {}
+        if isinstance(nested.get("param"), str):
+            item["param_path"] = safe_key(nested["param"])
+        report["validation"].append(item)
+    return report
+
+
+class RestErrorDiagnostics(urllib.request.BaseHandler):
+    # Runs before urllib's HTTPErrorProcessor (1000). The original bytes are
+    # restored so the shared client still detects auth challenges and stops.
+    handler_order = 600
+
+    def __init__(self, owner):
+        self.owner = owner
+
+    def http_response(self, request, response):
+        match = re.fullmatch(r"/wp-json/wp/v2/product/(\d+)", urllib.parse.urlsplit(request.full_url).path)
+        status = response.getcode()
+        if (request.get_method() != "POST" or not match or int(match[1]) not in self.owner.target_ids
+                or not isinstance(status, int) or not 400 <= status < 500):
+            return response
+        payload = response.read(sync.MAX_RESPONSE_BYTES + 1)
+        require(len(payload) <= sync.MAX_RESPONSE_BYTES, "PRODUCT_REST_ERROR_TOO_LARGE_STOP_NO_RETRY")
+        try:
+            value = json.loads(payload)
+        except (ValueError, UnicodeDecodeError):
+            value = None
+        report = rest_error_projection(value, status, int(match[1]), self.owner.private_values)
+        self.owner.last_rest_error = report
+        print("PRODUCT_REST_ERROR: " + json.dumps(report, ensure_ascii=False, sort_keys=True), flush=True)
+        restored = urllib.response.addinfourl(io.BytesIO(payload), response.headers,
+                                             response.url, status)
+        restored.msg = getattr(response, "msg", "")
+        response.close()
+        return restored
+
+    https_response = http_response
+
+
 class ProductWordPress(sync.WordPress):
     def __init__(self):
         super().__init__()
@@ -133,7 +212,9 @@ class ProductWordPress(sync.WordPress):
         self.native_duplicate_active = False
         self.inspect_only = False
         self.metadata_counts = (None, None)
+        self.last_rest_error = None
         self.opener.add_handler(MetadataCounts(self))
+        self.opener.add_handler(RestErrorDiagnostics(self))
 
     def request(self, path, *, form=None, body=None, authenticated=False, allow_missing=False):
         url = sync.safe_url(path)
@@ -144,6 +225,7 @@ class ProductWordPress(sync.WordPress):
                     "FORM_WRITE_OUTSIDE_LOGIN_SCOPE")
         elif body is not None:
             require(not self.inspect_only, "INSPECT_MODE_CANNOT_WRITE")
+            self.last_rest_error = None
             match = re.fullmatch(r"/wp-json/wp/v2/product/(\d+)", parsed.path)
             require(match is not None and int(match[1]) in self.target_ids and not parsed.query and authenticated,
                     "PRODUCT_WRITE_OUTSIDE_EN_SCOPE")
@@ -567,6 +649,8 @@ def main():
         operation["phase"] = "failed"
         operation["failed_count"] = 1
         operation_checkpoint()
+        if wp.last_rest_error is not None:
+            sync.write_json(args.out_dir / "rest-error.json", wp.last_rest_error, wp.private_values)
         raise
     result = {"status": "PASS", "changed": changed, "created": len(created),
               "skipped_unchanged": 4 - changed, "temporary_created": 0, "cleanup_remaining": 0,

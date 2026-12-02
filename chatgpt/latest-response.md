@@ -1,16 +1,16 @@
 # Phản hồi ChatGPT mới nhất
 
-- Thời điểm: 2026-12-02 11:26 (Asia/Ho_Chi_Minh)
+- Ngày: 2026-12-02 (Asia/Ho_Chi_Minh)
 - Project: ESC.VN
-- Repository: ngocnhanvo/escvn-actions
-- Branch: main
-- Trạng thái: PARTIAL — workflow đang chạy, chưa xác nhận ghi giá hoặc build/QA.
-- Người dùng xác nhận giá Member ESC là nguồn đúng, yêu cầu chỉ sửa giá 19 gói đã đối chiếu.
-- Commit script: 54bccbb3e85de6798c74909ae803d066c4efeabf; workflow: d4104c3a80e1162816b0115f1ac90de8cc6b84ac.
-- Run: https://github.com/ngocnhanvo/escvn-actions/actions/runs/46809717898 ; job 143216571636, attempt 1.
-- Tiếp tục: đọc đúng run/job và log, không trigger trùng; xác minh CMS_PASS, build và PUBLIC_QA_PASS; nếu lỗi đọc rollback và sửa nguyên nhân. Script chỉ ghi giá WC 19 sản phẩm VI, giữ giá gạch ngang nếu còn hợp lệ, nếu giá mới bằng/cao hơn regular thì cập nhật regular và xóa sale không còn hợp lệ; giá gia hạn hiển thị dùng chung dữ liệu với giá đăng ký của simple products. Không chỉnh Member, nội dung, URL, giao diện hoặc sản phẩm khác. Không xác nhận DONE trước QA.
-
-Đã khởi chạy cập nhật 19 giá SSL theo Member ESC: 7 GeoTrust, 5 GlobalSign, 7 DigiCert. Kiểm tra cú pháp PASS; bước cập nhật WooCommerce đang chạy. Chưa xác nhận lưu giá thành công hoặc build/QA production. [Theo dõi workflow](https://github.com/ngocnhanvo/escvn-actions/actions/runs/46809717898). Không thay đổi Member ESC; chỉ tác động giá sản phẩm tiếng Việt, giữ giá gạch ngang nếu hợp lệ. Giá gia hạn hiển thị của sản phẩm simple lấy chung nguồn giá.
+- Repo: ngocnhanvo/escvn-actions, main
+- Yêu cầu: đồng bộ đúng 19 giá SSL từ Member ESC, không đổi nội dung, URL, giao diện hoặc sản phẩm khác.
+- Run cũ: https://github.com/ngocnhanvo/escvn-actions/actions/runs/46809717898 — FAIL tại Concurrent WC change 763 trước ghi giá; rollback errors=[]; build và public QA skipped.
+- Kiểm tra public RapidSSL vẫn 550.000 đồng/năm, mục tiêu Member 510.000 đồng/năm đã xác nhận trong log.
+- Sửa phép so sánh dữ liệu: canonical object keys, loại trường read-only related_ids có thể biến động, giữ bảo vệ giá và field khác, ghi tên field mismatch, đọc WP cùng endpoint trước/sau. Nguyên nhân field cụ thể của run cũ chưa có log xác nhận.
+- Commit script: ce41d978274eb5ab42f431dbb4a2aea0c52ee39c.
+- Commit workflow: 7b9dcf1142737ad3133c50c9d98de1c6a5ad0ed0 (thêm manual dispatch; push hiện hữu kích hoạt).
+- Run mới: https://github.com/ngocnhanvo/escvn-actions/actions/runs/46810570729 ; job 143219433301, in_progress lúc kiểm tra. Không tạo run trùng.
+- Tiếp tục: đọc log đúng run, kiểm tra CMS_PASS count=19, build đúng production, PUBLIC_QA_PASS. Nếu fail, đọc tên field/rollback, sửa nguyên nhân xác minh được. Chưa xác nhận cập nhật giá hoặc build thành công.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

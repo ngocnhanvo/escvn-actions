@@ -9,9 +9,15 @@ const origin = 'https://esc.vn';
 const routes = { vi: '/microsoft-365', en: '/microsoft-365-en' };
 const copy = JSON.parse(await readFile(new URL('./data/m365-en-copy.json', import.meta.url), 'utf8'));
 const oracle = JSON.parse(await readFile(new URL('./data/m365-en-source-oracle.json', import.meta.url), 'utf8'));
+const requestedViewports = process.env.QA_VIEWPORTS ?? 'desktop,mobile';
+if (!['desktop,mobile', 'desktop', 'mobile'].includes(requestedViewports)) {
+  throw new Error('QA_VIEWPORTS must be exactly desktop,mobile, desktop, or mobile');
+}
+const selectedViewports = requestedViewports.split(',');
 const output = path.resolve(process.env.QA_OUTPUT_DIR || 'artifacts/m365-en-public-qa');
 await mkdir(output, { recursive: true });
-const evidence = { stage: 'PUBLIC_QA', status: 'running', viewports: [], checks: [], screenshots: [] };
+const evidence = { stage: 'PUBLIC_QA', status: 'running', requestedViewports: selectedViewports,
+  viewports: [], checks: [], screenshots: [], readiness: [], networkImageFailures: [] };
 const normalize = value => String(value ?? '').replace(/\s+/gu, ' ').trim();
 const equal = (left, right) => JSON.stringify(left) === JSON.stringify(right);
 
@@ -98,22 +104,133 @@ async function readSurface(page) {
   });
 }
 
+async function imageDiagnostics(page) {
+  return page.evaluate(() => ({
+    url: location.href,
+    viewport: { width: innerWidth, height: innerHeight, scrollX, scrollY },
+    document: { scrollWidth: document.documentElement.scrollWidth, scrollHeight: document.documentElement.scrollHeight,
+      scrollBehavior: getComputedStyle(document.documentElement).scrollBehavior },
+    images: [...document.images].map((image, index) => {
+      const rect = image.getBoundingClientRect();
+      const style = getComputedStyle(image);
+      const ancestors = [];
+      for (let node = image.parentElement; node; node = node.parentElement) {
+        const value = getComputedStyle(node).contentVisibility;
+        if (value !== 'visible') ancestors.push({ tag: node.tagName, id: node.id, contentVisibility: value });
+      }
+      return { index, id: image.id, src: image.getAttribute('src') || '', srcset: image.getAttribute('srcset') || '',
+        currentSrc: image.currentSrc, loading: image.loading, decoding: image.decoding,
+        complete: image.complete, naturalWidth: image.naturalWidth, naturalHeight: image.naturalHeight,
+        checkVisibility: image.checkVisibility
+          ? image.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, contentVisibilityAuto: false })
+          : Boolean(image.getClientRects().length),
+        checkVisibilityIncludingAuto: image.checkVisibility
+          ? image.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, contentVisibilityAuto: true })
+          : Boolean(image.getClientRects().length),
+        rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height, top: rect.top, bottom: rect.bottom },
+        style: { display: style.display, visibility: style.visibility, opacity: style.opacity,
+          contentVisibility: style.contentVisibility }, contentVisibilityAncestors: ancestors };
+    }),
+  }));
+}
+
+async function activateLazyRegions(page) {
+  // Ordinary scrolling activates content-visibility:auto. Never change site CSS,
+  // loading attributes, src/srcset, or image content to make the check pass.
+  const regions = page.locator('footer, .esc-section-item');
+  const count = await regions.count();
+  if (count > 40) throw new Error('QA_READINESS_REGION_LIMIT_EXCEEDED');
+  for (let index = 0; index < count; index++) {
+    await regions.nth(index).evaluate(async element => {
+      for (let node = element; node; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse'
+          || style.contentVisibility === 'hidden') return;
+      }
+      element.scrollIntoView({ behavior: 'instant', block: 'start', inline: 'nearest' });
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
+  }
+}
+
 async function settle(page) {
+  evidence.currentSurface = { url: page.url(), viewport: page.viewportSize(), phase: 'readiness' };
+  const deadline = Date.now() + 60_000;
   await page.waitForSelector('main .article-content a[data-esc-buy-now]', { timeout: 30_000 });
   await page.evaluate(async () => {
     await Promise.race([document.fonts.ready, new Promise(resolve => setTimeout(resolve, 10_000))]);
-    for (let y = 0; y < Math.min(document.documentElement.scrollHeight, 15_000); y += window.innerHeight) {
-      window.scrollTo(0, y);
-      await new Promise(resolve => setTimeout(resolve, 80));
-    }
-    window.scrollTo(0, 0);
   });
-  await page.waitForFunction(() => [...document.images].every(image => {
-    const visible = image.checkVisibility
-      ? image.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })
-      : Boolean(image.getClientRects().length);
-    return !visible || (image.complete && image.naturalWidth > 0);
-  }), null, { timeout: 15_000 });
+  await activateLazyRegions(page);
+  const imageCount = await page.locator('img').count();
+  if (imageCount > 100) throw new Error('QA_READINESS_IMAGE_LIMIT_EXCEEDED');
+  const imageResults = [];
+  for (let index = 0; index < imageCount; index++) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) throw new Error('QA_IMAGE_READINESS_DEADLINE_EXCEEDED');
+    const result = await page.evaluate(({ index, timeout }) => {
+      const image = document.images[index];
+      if (!image) return { index, status: 'missing' };
+      const diagnostic = () => {
+        const rect = image.getBoundingClientRect();
+        return { index, src: image.getAttribute('src') || '', srcset: image.getAttribute('srcset') || '',
+          currentSrc: image.currentSrc, complete: image.complete, naturalWidth: image.naturalWidth,
+          checkVisibility: image.checkVisibility
+            ? image.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, contentVisibilityAuto: false })
+            : Boolean(image.getClientRects().length),
+          rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height } };
+      };
+      // Offscreen auto-content must be visited. Truly hidden menu/chat images
+      // remain hidden; the QA never opens them or alters presentation styles.
+      for (let node = image; node; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse'
+          || style.contentVisibility === 'hidden' || Number(style.opacity) === 0) {
+          return { ...diagnostic(), status: 'css_hidden' };
+        }
+      }
+      return new Promise(resolve => {
+        let finished = false;
+        const finish = status => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(timer);
+          image.removeEventListener('load', loaded);
+          image.removeEventListener('error', failed);
+          resolve({ ...diagnostic(), status });
+        };
+        const loaded = () => finish(image.complete && image.naturalWidth > 0 ? 'loaded' : 'broken');
+        const failed = () => finish('broken');
+        const timer = setTimeout(() => finish('timeout'), timeout);
+        image.addEventListener('load', loaded);
+        image.addEventListener('error', failed);
+        image.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'nearest' });
+        // Keep the viewport here until this image's original request finishes.
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (image.complete && image.naturalWidth > 0) finish('loaded');
+          else if (image.complete && image.currentSrc) finish('broken');
+        }));
+      });
+    }, { index, timeout: Math.min(15_000, remaining) });
+    imageResults.push(result);
+    if (!['loaded', 'css_hidden'].includes(result.status)) {
+      evidence.readiness.push({ url: page.url(), viewport: page.viewportSize(), images: imageResults });
+      throw new Error(`QA_IMAGE_${result.status.toUpperCase()} ${JSON.stringify(result)}`);
+    }
+  }
+  evidence.readiness.push({ url: page.url(), viewport: page.viewportSize(), images: imageResults });
+  await page.evaluate(async () => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+  // Preserve the original integrity criterion after restoring the viewport.
+  // A network error/zero-width image fails; there are no page or image retries.
+  const final = await imageDiagnostics(page);
+  const broken = final.images.filter(image => image.checkVisibility && (!image.complete || image.naturalWidth === 0));
+  if (broken.length) {
+    evidence.failureSurface = final;
+    throw new Error(`QA_IMAGE_INTEGRITY_FAILED ${JSON.stringify(broken)}`);
+  }
+  evidence.currentSurface.phase = 'assertions';
 }
 
 async function visit(page, locale) {
@@ -126,13 +243,26 @@ async function visit(page, locale) {
 const browser = await chromium.launch({ headless: true });
 let currentPage;
 try {
-  for (const viewport of [{ name: 'desktop', width: 1440, height: 1000 }, { name: 'mobile', width: 390, height: 844 }]) {
+  for (const viewport of [{ name: 'desktop', width: 1440, height: 1000 }, { name: 'mobile', width: 390, height: 844 }]
+    .filter(viewport => selectedViewports.includes(viewport.name))) {
     const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height }, serviceWorkers: 'block' });
     // This QA must not submit forms, carts, analytics writes, or other mutations.
     await context.route('**/*', route => ['GET', 'HEAD', 'OPTIONS'].includes(route.request().method())
       ? route.continue() : route.abort('blockedbyclient'));
     const page = await context.newPage();
     page.setDefaultTimeout(30_000);
+    context.on('response', response => {
+      if (response.request().resourceType() === 'image' && response.status() >= 400) {
+        evidence.networkImageFailures.push({ viewport: viewport.name, page: page.url(),
+          kind: 'http', url: response.url(), status: response.status() });
+      }
+    });
+    context.on('requestfailed', request => {
+      if (request.resourceType() === 'image') {
+        evidence.networkImageFailures.push({ viewport: viewport.name, page: page.url(),
+          kind: 'transport', url: request.url(), error: request.failure()?.errorText || 'unknown' });
+      }
+    });
     currentPage = page;
     const vi = await visit(page, 'vi');
     validateVietnamese(vi, `${viewport.name}:vi`);
@@ -161,7 +291,11 @@ try {
       check(`${viewport.name}:${locale}:language_destinations`, equal(surface.languageLinks, routes), routes, surface.languageLinks);
     }
     const screenshot = `microsoft-365-en-${viewport.name}.png`;
+    // Keep the lazy footer rendered during the full-page capture. This is an
+    // ordinary scroll, not a content-visibility/style override.
+    await activateLazyRegions(page);
     await page.screenshot({ path: path.join(output, screenshot), fullPage: true, animations: 'disabled' });
+    await page.evaluate(() => window.scrollTo({ top: 0, left: 0, behavior: 'instant' }));
     evidence.screenshots.push(screenshot);
     if (viewport.name === 'desktop') {
       await page.locator('a.btn-lang-switch[data-lang="vi"]').first().click();
@@ -179,10 +313,15 @@ try {
     currentPage = undefined;
   }
   evidence.status = 'QA_PASS';
-  console.log(`QA_PASS Microsoft 365 EN: ${evidence.checks.length} checks, desktop/mobile, 4 products, 33 feature paragraphs, original images preserved`);
+  console.log(`QA_PASS Microsoft 365 EN: ${evidence.checks.length} checks, viewports=${selectedViewports.join(',')}, 4 products, 33 feature paragraphs, original images preserved`);
 } catch (error) {
   evidence.status = 'QA_FAILED';
   evidence.error = normalize(error.message);
+  if (currentPage && !currentPage.isClosed()) {
+    evidence.currentSurface = { url: currentPage.url(), viewport: currentPage.viewportSize(),
+      phase: evidence.currentSurface?.phase || 'unknown' };
+    evidence.failureSurface = await imageDiagnostics(currentPage).catch(diagnosticError => ({ error: normalize(diagnosticError.message) }));
+  }
   if (currentPage && !currentPage.isClosed() && new URL(currentPage.url()).origin === origin) {
     await currentPage.screenshot({ path: path.join(output, 'failure-public.png'), fullPage: true, animations: 'disabled' }).catch(() => {});
   }

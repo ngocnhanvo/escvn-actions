@@ -33,7 +33,7 @@ jobs:
           request = json.loads(Path('requests/m365-en-sync.json').read_text())
           assert set(request) == {'schema_version','request_id','mode','copy_sha256','guards_sha256'}
           assert request['schema_version'] == 1
-          assert request['mode'] in ('plan', 'apply', 'inspect', 'finish', 'build-plan', 'recover')
+          assert request['mode'] in ('plan', 'apply', 'inspect', 'finish', 'build-plan', 'recover', 'qa')
           assert request['request_id'].startswith('m365-en-')
           for label, name in [('copy', 'm365-en-copy.json'), ('guards', 'm365-en-guards.json')]:
               payload = Path('scripts/data') / name
@@ -57,6 +57,7 @@ jobs:
       - name: Install matching Playwright driver
         run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0
       - name: Verify source table and native table permissions without writing
+        if: steps.config.outputs.mode != 'qa'
         env:
           WP_ADMIN_URL: ${{ secrets.WP_ADMIN_URL }}
           WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
@@ -86,7 +87,7 @@ jobs:
           M365_GUARDS_SHA256: ${{ steps.config.outputs.guards_sha256 }}
         run: python3 scripts/wordpress-m365-en-products.py --mode apply --copy scripts/data/m365-en-copy.json --guards scripts/data/m365-en-guards.json --output-dir artifacts/m365-en/products --private-dir "$RUNNER_TEMP/esc-m365-en/products" --expected-copy-sha256 "$M365_COPY_SHA256" --expected-guards-sha256 "$M365_GUARDS_SHA256"
       - name: Verify the four published translations without authentication or writes
-        if: steps.config.outputs.mode == 'finish' || steps.config.outputs.mode == 'build-plan' || steps.config.outputs.mode == 'recover'
+        if: steps.config.outputs.mode == 'finish' || steps.config.outputs.mode == 'build-plan' || steps.config.outputs.mode == 'recover' || steps.config.outputs.mode == 'qa'
         run: python3 scripts/wordpress-m365-en-products.py --mode verify --copy scripts/data/m365-en-copy.json --guards scripts/data/m365-en-guards.json --output-dir artifacts/m365-en/products
       - name: Create the English table with original product references and image
         if: steps.config.outputs.mode == 'apply' || steps.config.outputs.mode == 'finish'
@@ -160,9 +161,10 @@ jobs:
           M365_PUBLIC_STATUS_DIR: artifacts/m365-en
         run: node scripts/wordpress-m365-en-publish.mjs --mode build-plan --guards scripts/data/m365-en-guards.json --copy scripts/data/m365-en-copy.json
       - name: Verify public English and Vietnamese content on desktop and mobile
-        if: steps.config.outputs.mode == 'apply' || steps.config.outputs.mode == 'finish' || steps.config.outputs.mode == 'recover'
+        if: steps.config.outputs.mode == 'apply' || steps.config.outputs.mode == 'finish' || steps.config.outputs.mode == 'recover' || steps.config.outputs.mode == 'qa'
         env:
           QA_OUTPUT_DIR: artifacts/m365-en/public-qa
+          QA_VIEWPORTS: ${{ steps.config.outputs.mode == 'qa' && 'mobile' || 'desktop,mobile' }}
         run: node scripts/m365-en-public-qa.mjs
       - name: Confirm helper cleanup even after an interrupted or failed recovery
         if: always() && steps.config.outputs.mode == 'recover'

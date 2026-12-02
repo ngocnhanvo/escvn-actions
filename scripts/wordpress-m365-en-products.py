@@ -513,7 +513,16 @@ def main():
                 state.pop("pending_native_duplicate", None)
                 sync.write_json(private_dir / "state.json", state, wp.private_values)
                 target = wp.private_product(target_id)
-                require(target.get("status") == "draft" and not origin_id(target), "NEW_NATIVE_COPY_NOT_DRAFT")
+                target_status = target.get("status", "")
+                target_lang = sync.language(target)
+                target_origin = origin_id(target)
+                safe_status = target_status if target_status in {"draft", "publish", "private", "pending", "future", "trash", "auto-draft"} else "unrecognized"
+                safe_lang = target_lang if target_lang in {"vi", "en", ""} else "unrecognized"
+                print(f"PRODUCT_NATIVE_COPY_IDENTITY: source={source_id} target={target_id} status={safe_status} lang={safe_lang} origin={target_origin}", flush=True)
+                # The deployed theme's woocommerce_product_duplicate hook creates
+                # the real EN relation before redirecting to the native draft.
+                require(target_status == "draft" and target_lang == "en" and target_origin == source_id,
+                        "NEW_NATIVE_COPY_TRANSLATION_IDENTITY_MISMATCH")
                 assert_commerce_preserved(commerce[source_id], wp.commerce(target_id))
             if item["action"] != "unchanged":
                 # Attach locale identity in the first content write. A later retry

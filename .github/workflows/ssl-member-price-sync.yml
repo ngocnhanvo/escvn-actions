@@ -1,5 +1,6 @@
 name: Sync SSL prices from Member
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths: ['.github/workflows/ssl-member-price-sync.yml']

@@ -1,10 +1,11 @@
-request=esc-css-freshness-production-release-20261202
+request=esc-postcss-cache-production-release-20261202
 source=ngocnhanvo/escvn-astro
 branch=master
-source_sha=5e0e78c54a813c047b728d98a3e7ed5b31bf0a85
+source_sha=88a2fe0b5eb7e87cc1513cd29608a4e12d569a93
 mode=wordpress-authenticated-build
-reason=publish-verified-css-cache-source-env-config-invalidation-and-dirty-source-bypass
-isolated_freshness_qa=webnvnesc/vps-buildweb/actions/runs/46817719149
-isolated_build_ab=webnvnesc/vps-buildweb/actions/runs/46817874176
-expected_first_new_commit=cache-cold,matched-2,miss-2,hit-0,valid-signed-release,source-sha
+reason=publish-production-verified-global-postcss-ast-cache-with-twobase-cache-and-native-fallback
+isolated_postcss_qa=webnvnesc/vps-buildweb/actions/runs/46827990663
+controller_qa=webnvnesc/vps-buildweb/actions/runs/46829297435
+controller_activation=webnvnesc/vps-buildweb/actions/runs/46829397559
+expected=base-css-cache,warm-or-cold-postcss-cache,authenticated-release,signed-activation,source-sha
 checks=WordPress,VPS,SSR,TablePress,Member,SEO,signed-FTPS,live-smoke

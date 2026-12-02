@@ -1,10 +1,10 @@
-request=esc-prerender-two-final-release-20261202
+request=esc-compile-prefetch-production-20261202
 source=ngocnhanvo/escvn-astro
 branch=master
-source_sha=b5d3f2ee38ef81c7ac87bfa1d1b27c4ed4e64c59
+source_sha=5e1adeaeab666d3743429a1792c7b5c346b544ec
 mode=wordpress-authenticated-build
-reason=restore-verified-two-task-production-baseline
-evidence=webnvnesc/vps-buildweb/actions/runs/46781246892
-source_test=webnvnesc/vps-buildweb/actions/runs/46785516460
+reason=publish-verified-compile-phase-WordPress-delta-prefetch
+benchmark=webnvnesc/vps-buildweb/actions/runs/46794749107
+source_test=webnvnesc/vps-buildweb/actions/runs/46795921691
 expected_assets=797
-checks=WordPress,VPS,signed-FTPS,live-smoke
+checks=WordPress,VPS,signed-FTPS,live-smoke,sha

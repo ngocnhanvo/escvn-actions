@@ -1,6 +1,6 @@
-request=ssl-selector-3-scope-public-qa-20261203
+request=ssl-selector-card-badge-removal-live-20261203
 url=https://esc.vn/chungchiso-ssl
-astro_sha=e9557d10dabdb833e7aaa6aafc35525cfbc27a14
-cms_labels_run=47067466872
-build_request_run=47067736228
-expected=33-cards-7-scenarios-desktop-mobile-labels-count-spacing
+astro_sha=80e02d89808fbbbc26614f12551b4a4c25ff2960
+build_run=47068851395
+source_verify_run=47068832337
+expected=33-products-7-scenarios-desktop-mobile-no-validation-label-on-cards

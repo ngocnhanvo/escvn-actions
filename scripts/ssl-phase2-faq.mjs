@@ -68,10 +68,19 @@ function updateValue(s,replacements,table,question){
  }
  return out;
 }
+async function safeRead(fn,label){
+ for(let attempt=0;attempt<4;attempt++){
+  try{return await fn();}catch(e){
+   if(attempt===3||!/ECONNRESET|socket hang up|ETIMEDOUT|net::ERR_/i.test(String(e)))throw e;
+   console.log('READ_RETRY '+label+' attempt='+(attempt+1));
+   await new Promise(resolve=>setTimeout(resolve,900*(attempt+1)));
+  }
+ }
+}
 async function apply(){
  const {ctx,page}=await auth(),plan=[],saved=[];
  const open=async id=>{
-  const r=await page.goto(host+'/wp-admin/admin.php?page=tablepress&action=edit&table_id='+id,{waitUntil:'domcontentloaded',timeout:40000});
+  const r=await safeRead(()=>page.goto(host+'/wp-admin/admin.php?page=tablepress&action=edit&table_id='+id,{waitUntil:'domcontentloaded',timeout:40000}),'admin '+id);
   assert.equal(r.status(),200,'Editor HTTP '+id);
   await page.waitForFunction(()=>!!(window.tp?.table?.data&&window.tp?.table?.options&&window.tp?.table?.visibility&&window.tp?.nonces?.edit_table),{timeout:20000});
   const data=await page.evaluate(()=>{
@@ -85,7 +94,7 @@ async function apply(){
  };
  const fetchTable=async id=>{
   const prefix=id.split('_')[0];
-  const r=await ctx.request.get(host+'/wp-json/tablepress/v1/tables/prefix/'+prefix+'?per_page=30',{timeout:30000});
+  const r=await safeRead(()=>ctx.request.get(host+'/wp-json/tablepress/v1/tables/prefix/'+prefix+'?per_page=30',{timeout:30000}),'REST '+id);
   assert.equal(r.status(),200);
   const rows=await r.json();const matches=rows.filter(x=>x.id===id);
   assert.equal(matches.length,1,'Missing REST table '+id);return matches[0];

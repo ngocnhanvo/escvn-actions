@@ -1,10 +1,10 @@
-request=esc-ssl-selector-20261203
+request=esc-ssl-selector-builder-20261203
 source=ngocnhanvo/escvn-astro
 branch=master
-source_sha=024c93b54a01ae676739a554d3fc89e1c866ea67
+source_sha=48bbf48d79f171b43d1cf03afe649aa0c0ec847b
 mode=wordpress-authenticated-build
-reason=publish-ssl-selector-with-native-esc-table-component
-source_test=ngocnhanvo/escvn-actions/actions/runs/47054015484
+reason=final-visual-builder-selector-interaction-and-row-field-mapping
+source_test=ngocnhanvo/escvn-actions/actions/runs/47055968707
 cms_source=ngocnhanvo/escvn-actions/actions/runs/47054520510
-expected=existing-vps-production-build-signed-activation-and-selector-parity-qa
+expected=existing-vps-production-build-signed-activation-and-full-public-plus-builder-qa
 checks=WordPress,VPS,SSR,ESC-Table,Member,SEO,signed-FTPS,live-smoke

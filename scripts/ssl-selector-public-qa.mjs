@@ -6,15 +6,28 @@ const SITE = "https://esc.vn";
 const API = "https://admin.esc.vn";
 const OUT = "ssl-selector-qa-evidence";
 mkdirSync(OUT,{recursive:true});
+const dv = {
+  single:["763","761","777","772","752","953"],
+  wildcard:["762","984","778","947","944","954"],
+  multi:["945"]
+};
+const validated = {
+  single:["760","1353","1366","1367","773","951","758","1355","1425","1368","774","948","756"],
+  wildcard:["759","1354","769","952"],
+  multi:["950","949","955"]
+};
 const expected = [
-  {name:"personal_single_dv",buyer:"personal",scope:"single",security:"basic",ids:["763","761","777","772","752","953"]},
-  {name:"business_single_advanced",buyer:"business",scope:"single",security:"advanced",ids:["760","1353","1366","1367","773","951","758","1355","1425","1368","774","948","756"]},
-  {name:"personal_wildcard_dv",buyer:"personal",scope:"wildcard",security:"basic",ids:["762","984","778","947","944","954"]},
-  {name:"business_wildcard_advanced",buyer:"business",scope:"wildcard",security:"advanced",ids:["759","1354","769","952"]},
-  {name:"business_multi_advanced",buyer:"business",scope:"multi",security:"advanced",ids:["950","949","955"]},
-  {name:"personal_multi_dv",buyer:"personal",scope:"multi",security:"basic",ids:["945"]},
-  {name:"individual_ov_ev",buyer:"personal",scope:"single",security:"advanced",ids:[]}
-];
+  {name:"domain_wildcard_advanced_regression",buyer:"personal",scope:"wildcard",security:"advanced",ids:dv.wildcard},
+  ...["personal","business"].flatMap(buyer=>
+    ["single","wildcard","multi"].flatMap(scope=>
+      ["basic","advanced"].map(security=>({
+        name:[buyer,scope,security].join("_"),buyer,scope,security,
+        ids:buyer==="personal"?dv[scope]:[...dv[scope],...validated[scope]]
+      }))
+    )
+  )
+].filter((sample,index,array)=>array.findIndex(x=>x.buyer===sample.buyer&&x.scope===sample.scope&&x.security===sample.security)===index);
+
 const ids=[...new Set(expected.flatMap(x=>x.ids))];
 assert.equal(ids.length,33);
 const products=new Map();
@@ -91,7 +104,25 @@ try {
      imgs:[...n.querySelectorAll("img")].map(i=>({src:i.currentSrc||i.src,naturalWidth:i.naturalWidth,complete:i.complete}))
     })));
     assert.deepEqual(all.map(x=>x.id).sort(),[...sample.ids].sort(),"MATCHED_IDS "+sample.name);
-    assert.deepEqual(all.map(x=>price(products.get(x.id))),[...all.map(x=>price(products.get(x.id)))].sort((a,b)=>a-b),"PRICE_ORDER "+sample.name);
+    // Security is a preference ranking, not an exclusion. The domain-only
+    // audience always sees DV; organizations see DV, OV and EV for each scope.
+    const cardsWithValidation=await selector.locator("[data-ssl-selector-card]:visible").evaluateAll(nodes=>nodes.map(node=>({
+      id:node.getAttribute("data-esc-ssl-product-id"),
+      verification:node.getAttribute("data-ssl-verification")
+    })));
+    const preferred=(validation)=>sample.security==="basic"?validation==="DV":validation==="OV"||validation==="EV";
+    for(let i=0;i<cardsWithValidation.length;i++){
+      const item=cardsWithValidation[i];
+      if(sample.buyer==="personal")assert.equal(item.verification,"DV","DOMAIN_DV_ONLY "+sample.name);
+      if(i>0){
+        const previous=cardsWithValidation[i-1];
+        const previousRank=Number(!preferred(previous.verification)),rank=Number(!preferred(item.verification));
+        assert.ok(previousRank<=rank,"VALIDATION_PREFERENCE_ORDER "+sample.name);
+        if(previousRank===rank)assert.ok(price(products.get(previous.id))<=price(products.get(item.id)),"PRICE_WITHIN_GROUP "+sample.name);
+      }
+    }
+    assert.equal(await selector.locator("[data-ssl-selector-empty]").isVisible(),false,"NONEMPTY_MATCHES "+sample.name);
+    assert.equal(await selector.locator("[data-ssl-personal-advanced]").count(),0,"OBSOLETE_DOMAIN_WARNING_REMOVED");
     for(const card of all) {
      const p=products.get(card.id);
      assert.equal(card.href,"/san-pham/"+p.slug,"PRODUCT_LINK "+sample.name);
@@ -103,10 +134,8 @@ try {
      assert.equal(card.buy,Boolean(member),"BUY_GUARD "+card.id);
      for(const img of card.imgs) if(img.complete)assert.ok(img.naturalWidth>0,"BROKEN_IMAGE "+card.id+" "+img.src);
     }
-    if(sample.ids.length===0)assert.equal(await selector.locator("[data-ssl-selector-empty]").isVisible(),true,"EMPTY_STATE");
-    if(sample.name==="individual_ov_ev")assert.equal(await selector.locator("[data-ssl-personal-advanced]").isVisible(),true,"PERSONAL_NOTICE");
-    if(sample.name==="business_multi_advanced")assert.equal(await selector.locator("[data-ssl-multi-notice]").isVisible(),true,"MULTI_NOTICE");
-    if(["personal_single_dv","business_single_advanced","business_wildcard_advanced"].includes(sample.name)){
+    if(sample.scope==="multi")assert.equal(await selector.locator("[data-ssl-multi-notice]").isVisible(),true,"MULTI_NOTICE");
+    if(["domain_wildcard_advanced_regression","personal_single_basic","business_single_advanced","business_wildcard_advanced"].includes(sample.name)){
       await page.screenshot({path:OUT+"/"+sample.name+"-"+width+".png",fullPage:true,timeout:25000});
     }
     const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+3);

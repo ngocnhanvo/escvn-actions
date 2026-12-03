@@ -73,7 +73,14 @@ try{
  }
  await selector.locator('[data-ssl-selector-form] button[type="submit"]').click();
  await selector.locator('[data-ssl-selector-results]').waitFor({state:"visible",timeout:12000});
- assert.equal(Number(await selector.locator("[data-ssl-result-count]").innerText()),13,"BUILDER_SAFE_FILTER");
+ assert.equal(Number(await selector.locator("[data-ssl-result-count]").innerText()),19,"BUILDER_SAFE_FILTER");
+ await selector.locator("[data-ssl-selector-change]").click();
+ for(const [name,value] of [["buyer","personal"],["scope","wildcard"],["security","advanced"]]) {
+  await selector.locator('input[name="'+name+'"][value="'+value+'"]').check();
+ }
+ await selector.locator('[data-ssl-selector-form] button[type="submit"]').click();
+ assert.equal(Number(await selector.locator("[data-ssl-result-count]").innerText()),6,"BUILDER_DOMAIN_WILDCARD_ADVANCED_DV");
+ assert.equal(await selector.locator("[data-ssl-personal-advanced]").count(),0,"BUILDER_OBSOLETE_NOTICE_REMOVED");
  await selector.locator("[data-ssl-selector-change]").click();
  assert.equal(await selector.locator("[data-ssl-selector-form]").isVisible(),true,"BUILDER_SAFE_CHANGE");
  await selector.locator('h2[data-esc-builder-cell-field="label"]').first().click();

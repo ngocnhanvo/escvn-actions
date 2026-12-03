@@ -1,9 +1,7 @@
-request=ssl-selector-builder-save-restore-20261203
-mode=save-restore
+request=ssl-selector-builder-3-scope-qa-20261203
 page_id=47118
 table_id=tongquanssl_01
-astro_sha=08ae03ca204b260ff0903c1b0a53e0ecd882e9f2
-build_run=47057253027
-read_only_qa=47057519746
+astro_sha=e9557d10dabdb833e7aaa6aafc35525cfbc27a14
+build_request_run=47067736228
 write_scope=one-label-title-then-restore-original
-expected=2-wordpress-saves-readback-zero-cleanup
+expected=builder-form-3-scopes-and-save-readback-zero-cleanup

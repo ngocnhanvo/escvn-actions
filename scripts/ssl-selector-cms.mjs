@@ -151,6 +151,7 @@ async function nativeInsert(){
  await chosen.waitFor({state:"visible",timeout:30000});
  assert.equal(await chosen.count(),1,"NATIVE_INSERT_CODE_PICKER_NOT_UNIQUE");
  await chosen.click();
+ await page.waitForFunction(id=>window.tinymce?.get("content")?.getContent({format:"html"})?.includes("tablepress-img-"+id),TABLE_ID,{timeout:35000});
  const html=await page.evaluate(()=>window.tinymce.get("content").getContent({format:"html"}));
  const hits=html.match(nativeWrapperPattern(TABLE_ID))||[];
  assert.ok(hits.length>=1,"NATIVE_GENERATED_WRAPPER_NOT_FOUND");

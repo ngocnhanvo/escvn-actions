@@ -1,4 +1,4 @@
-name: Apply SSL FAQ with safe reads
+name: Apply SSL FAQ verified readback
 on:
   push:
     branches: [main]

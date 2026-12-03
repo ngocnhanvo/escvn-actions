@@ -1,7 +1,7 @@
-request=ssl-selector-builder-diagnostic-20261203
+request=ssl-selector-builder-fixed-client-qa-20261203
 mode=read
 page_id=47118
 table_id=tongquanssl_01
-astro_sha=48bbf48d79f171b43d1cf03afe649aa0c0ec847b
-build_run=47056158191
-checks=31-labels-33-products-safe-controls-canonical-cell
+astro_sha=08ae03ca204b260ff0903c1b0a53e0ecd882e9f2
+build_run=47057253027
+checks=31-labels-33-products-interaction-canonical-cell

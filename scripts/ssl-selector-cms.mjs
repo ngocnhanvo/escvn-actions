@@ -179,7 +179,17 @@ async function apply(){
  const isLinked=raw.includes("[table id="+TABLE_ID+" /]");
  if(existing){
   verifyTable(existing);
-  if(isLinked){console.log("SSL_SELECTOR_CMS_ALREADY_PUBLISHED_PASS edited=0 skipped_unchanged=1");return;}
+  if(isLinked){
+   const marker=(needle)=>raw.indexOf(needle);
+   const intro=marker("CHỨNG CHỈ SỐ SSL"),what=marker("SSL LÀ GÌ"),widget=marker("[table id="+TABLE_ID+" /]");
+   const around=(at,before=700,after=1000)=>at<0?"NOT_FOUND":raw.slice(Math.max(0,at-before),Math.min(raw.length,at+after));
+   console.log("SSL_SELECTOR_ORDER_INSPECTION "+JSON.stringify({
+     pageId:PAGE_ID,length:raw.length,intro,what,widget,
+     introHtml:around(intro,500,1300),whatHtml:around(what,1300,800),widgetHtml:around(widget,500,500)
+   }));
+   console.log("SSL_SELECTOR_CMS_ALREADY_PUBLISHED_PASS edited=0 skipped_unchanged=1");
+   return;
+  }
  } else {
   assert.equal(isLinked,false,"SHORTCODE_WITHOUT_TABLE");
   await importTable();

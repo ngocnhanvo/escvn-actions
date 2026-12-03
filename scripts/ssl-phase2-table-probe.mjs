@@ -30,6 +30,15 @@ try{
  const html=await p.content();
  const snippets=[...html.matchAll(/(?:_ajax_nonce|tablepress_edit_nonce|edit_nonce|new_edit_nonce|tablepressNonce)/ig)].slice(0,12).map(m=>html.slice(Math.max(0,m.index-90),m.index+110).replace(/value=["'][^"']{8,50}["']/g,'value=[REDACTED]'));
  console.log('NONCE_FIELD_CONTEXTS',JSON.stringify(snippets));
+
+ for(const id of ['tongquanssl_00','dvssl_02','ovssl_02','evssl_02']){
+  await p.goto(host+'/wp-admin/admin.php?page=tablepress&action=edit&table_id='+id,{waitUntil:'domcontentloaded',timeout:40000});
+  await p.waitForFunction(()=>window.tp?.table?.data&&window.tp?.table?.id,{timeout:20000});
+  const info=await p.evaluate(()=>({id:window.tp.table.id,rows:window.tp.table.data.length,first:window.tp.table.data.slice(0,2).map(r=>r.map(x=>String(x).slice(0,150))),meta:window.tp.table.meta,columns:window.tp.table.data[0]?.length}));
+  const rest=await ctx.request.get(host+'/wp-json/tablepress/v1/tables/prefix/'+id.split('_')[0]+'?per_page=30',{timeout:30000});
+  const list=await rest.json();const item=list.find(t=>t.id===id);
+  console.log('TABLE_SHAPE',JSON.stringify({id,admin:info,restRows:item?.items?.length,restFirst:item?.items?.slice(0,2).map(v=>({question:String(v.question).slice(0,150),answer:String(v.answer).slice(0,150)})),fields:item?.fields}));
+ }
  console.log('TABLE_EDITOR_READ_ONLY_PASS writes=0');
  await ctx.close();
 }finally{await browser.close();}

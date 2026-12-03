@@ -1,10 +1,9 @@
-request=esc-ssl-selector-3-questions-20261203
+request=esc-ssl-card-badge-removal-20261203
 source=ngocnhanvo/escvn-astro
 branch=master
-source_sha=e9557d10dabdb833e7aaa6aafc35525cfbc27a14
+source_sha=80e02d89808fbbbc26614f12551b4a4c25ff2960
 mode=wordpress-authenticated-build
-reason=simplify-ssl-selector-questions-and-count-spacing
-source_test=ngocnhanvo/escvn-actions/actions/runs/47067020690
-cms_labels=ngocnhanvo/escvn-actions/actions/runs/47067466872
+reason=remove-DV-OV-EV-level-text-from-SSL-result-cards
+source_verify_request=33cca9eaa816ac12680568e3be52b3beb27bbfb1
 expected=existing-vps-production-build-signed-activation-and-public-qa
-checks=WordPress,VPS,SSR,ESC-Table,Member,SEO,signed-FTPS,live-smoke
+checks=WordPress,VPS,SSR,ESC-Table,Member,SEO,signed-activation,live-smoke

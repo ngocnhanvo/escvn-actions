@@ -1,8 +1,10 @@
-request=esc-ssl-selector-relocate-20261203
+request=esc-ssl-selector-3-questions-20261203
 source=ngocnhanvo/escvn-astro
 branch=master
-source_sha=08ae03ca204b260ff0903c1b0a53e0ecd882e9f2
+source_sha=e9557d10dabdb833e7aaa6aafc35525cfbc27a14
 mode=wordpress-authenticated-build
-reason=publish-ssl-selector-below-intro
-cms_update_run=47061640385
+reason=simplify-ssl-selector-questions-and-count-spacing
+source_test=ngocnhanvo/escvn-actions/actions/runs/47067020690
+cms_labels=ngocnhanvo/escvn-actions/actions/runs/47067466872
 expected=existing-vps-production-build-signed-activation-and-public-qa
+checks=WordPress,VPS,SSR,ESC-Table,Member,SEO,signed-FTPS,live-smoke

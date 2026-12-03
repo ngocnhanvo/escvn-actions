@@ -1,7 +1,8 @@
-request=ssl-selector-builder-3-scope-qa-20261203
+request=ssl-audience-builder-qa-20261203
+mode=save-restore
 page_id=47118
 table_id=tongquanssl_01
-astro_sha=e9557d10dabdb833e7aaa6aafc35525cfbc27a14
-build_request_run=47067736228
-write_scope=one-label-title-then-restore-original
-expected=builder-form-3-scopes-and-save-readback-zero-cleanup
+astro_sha=7f5db96b07d42c466790200d88087565822b1d0d
+build_run=47071170869
+public_qa_run=47071470139
+expected=business-single-19-domain-wildcard-advanced-6-preview-save-readback-restore

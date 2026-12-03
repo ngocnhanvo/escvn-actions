@@ -23,10 +23,14 @@ try{
   console.log('MEMBER_PRICE_SOURCE_LINES '+JSON.stringify({code:info.member,windows:occurrences.map(i=>lines.slice(i,i+15))}));
   const prices=occurrences.map(i=>{
    const window=lines.slice(i+1,i+20);
-   const found=window.filter(x=>/^\d[\d.]+\s*vnđ\/năm$/i.test(x));
+   const nextProduct=window.indexOf('Chọn chứng chỉ này');
+   const section=nextProduct>=0?window.slice(0,nextProduct):window.slice(0,9);
+   const found=section.filter(x=>/^\d[\d.]+\s*vnđ\/năm$/i.test(x));
    return found.length===1?Number(found[0].replace(/[^0-9]/g,'')):null;
   });
   const old=await wp(info.old),current=await wp(info.current);
+  assert.equal(occurrences.length,1,'Unique Member plan '+info.member);
+  assert.equal(prices[0],current.price,'Current ESC price differs Member plan '+info.member);
   const match=old.member_id===info.memberId&&current.member_id===info.memberId;
   assert.ok(match,'Member ID mapping changed '+info.member);
   const record={label:info.member,member_id:info.memberId,member_occurrences:occurrences.length,member_prices:prices,old,current,

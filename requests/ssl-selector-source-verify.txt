@@ -1,5 +1,5 @@
-request=ssl-selector-card-badge-removal-20261203
+request=ssl-selector-audience-validation-20261203
 source=ngocnhanvo/escvn-astro
 branch=master
-sha=80e02d89808fbbbc26614f12551b4a4c25ff2960
-checks=full-vitest-types-and-regression
+sha=7f5db96b07d42c466790200d88087565822b1d0d
+checks=full-vitest-types-12-combinations

@@ -2,7 +2,7 @@ name: Compare legacy Sectigo prices
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/ssl-phase3-legacy-prices.yml']
+    paths: ['.github/workflows/ssl-phase3-legacy-prices.yml', 'scripts/ssl-phase3-legacy-price-audit.mjs']
 permissions:
   contents: read
 jobs:

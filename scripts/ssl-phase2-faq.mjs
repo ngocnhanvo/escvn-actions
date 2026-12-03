@@ -181,7 +181,7 @@ async function qa(){
   const p=await ctx.newPage({viewport:{width,height:900}});
   for(const [path,needle] of checks){
    const r=await p.goto(pub+path,{waitUntil:'domcontentloaded',timeout:45000});assert.equal(r.status(),200);
-   const body=await p.locator('body').innerText();
+   const body=await p.locator('body').textContent();
    assert.ok(body.toLocaleLowerCase('vi').includes(needle.toLocaleLowerCase('vi')),'FAQ public missing '+path+' '+width);
    console.log('FAQ_PUBLIC_PASS '+width+' '+path);
   }

@@ -6,6 +6,7 @@ on:
       - '.github/workflows/ssl-phase4-contract.yml'
       - 'scripts/ssl-phase4-contract-qa.mjs'
       - 'scripts/data/member-products.json'
+      - 'requests/ssl-phase4-selector-regression.txt'
   workflow_dispatch:
   schedule:
     - cron: '0 1 * * 1' # 08:00 Monday Vietnam

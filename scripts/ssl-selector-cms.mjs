@@ -151,9 +151,22 @@ async function nativeInsert(){
  await chosen.waitFor({state:"visible",timeout:30000});
  assert.equal(await chosen.count(),1,"NATIVE_INSERT_CODE_PICKER_NOT_UNIQUE");
  await chosen.click();
- await page.waitForFunction(id=>window.tinymce.get("content").getBody()
-   .querySelectorAll('.tablepress-preview-wrap[data-table-id="'+id+'"]').length===1,TABLE_ID,{timeout:25000});
+ const ready=await page.waitForFunction(id=>window.tinymce.get("content").getBody()
+   .querySelectorAll('.tablepress-preview-wrap[data-table-id="'+id+'"]').length===1,TABLE_ID,{timeout:15000})
+   .then(()=>true).catch(()=>false);
  const html=await page.evaluate(()=>window.tinymce.get("content").getContent({format:"html"}));
+ if(!ready){
+  const diagnostic=await page.evaluate(id=>{
+   const ed=window.tinymce.get("content");
+   const text=ed.getContent({format:"html"});
+   const i=text.indexOf(id);
+   return {present:i>=0,around:i>=0?text.slice(Math.max(0,i-300),i+450):"",
+    wrapperCount:ed.getBody().querySelectorAll(".tablepress-preview-wrap").length,
+    editorReady:ed.initialized, insertedTableCount:ed.getBody().querySelectorAll('[data-table-id="'+id+'"]').length};
+  },TABLE_ID);
+  console.log("SSL_SELECTOR_NATIVE_DIAGNOSTIC "+JSON.stringify(diagnostic));
+  throw new Error("SSL_SELECTOR_NATIVE_INSERT_NOT_RENDERED");
+ }
  const hits=html.match(nativeWrapperPattern(TABLE_ID))||[];
  assert.equal(hits.length,1,"NATIVE_GENERATED_WRAPPER_NOT_UNIQUE");
  let wrapper=hits[0].replace(/(\/wp-json\/api\/image\/tablepress\?id=[a-z0-9_%\-]+)&(?:amp;)?page_id=\d+/gi,"$1");

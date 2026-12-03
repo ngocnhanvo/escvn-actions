@@ -68,7 +68,7 @@ try{
   moduleScripts:[...document.querySelectorAll('script[src]')].map(x=>x.getAttribute('src')).filter(x=>/ssl|table|script|page/i.test(x||"")).slice(-20)}));
  console.log("SSL_SELECTOR_BUILDER_OPEN_DIAGNOSTIC "+JSON.stringify(debug));
  assert.equal(await selector.locator("[data-ssl-selector-form]").isVisible(),true,"BUILDER_SAFE_OPEN");
- for(const [name,value] of [["buyer","business"],["domains","one"],["subdomains","none"],["security","advanced"]]) {
+ for(const [name,value] of [["buyer","business"],["scope","single"],["security","advanced"]]) {
   await selector.locator('input[name="'+name+'"][value="'+value+'"]').check();
  }
  await selector.locator('[data-ssl-selector-form] button[type="submit"]').click();

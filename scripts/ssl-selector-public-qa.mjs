@@ -7,15 +7,13 @@ const API = "https://admin.esc.vn";
 const OUT = "ssl-selector-qa-evidence";
 mkdirSync(OUT,{recursive:true});
 const expected = [
-  {name:"personal_single_dv",buyer:"personal",domains:"one",subdomains:"none",security:"basic",ids:["763","761","777","772","752","953"]},
-  {name:"business_single_advanced",buyer:"business",domains:"one",subdomains:"none",security:"advanced",ids:["760","1353","1366","1367","773","951","758","1355","1425","1368","774","948","756"]},
-  {name:"personal_wildcard_dv",buyer:"personal",domains:"one",subdomains:"many",security:"basic",ids:["762","984","778","947","944","954"]},
-  {name:"business_wildcard_advanced",buyer:"business",domains:"one",subdomains:"many",security:"advanced",ids:["759","1354","769","952"]},
-  {name:"business_multi_advanced",buyer:"business",domains:"many",subdomains:"none",security:"advanced",ids:["950","949","955"]},
-  {name:"personal_multi_dv",buyer:"personal",domains:"many",subdomains:"none",security:"basic",ids:["945"]},
-  {name:"single_sub_only",buyer:"personal",domains:"one",subdomains:"one",security:"basic",ids:["763","761","777","772","752","953"]},
-  {name:"unsupported_multi_wildcard",buyer:"business",domains:"many",subdomains:"many",security:"advanced",ids:[]},
-  {name:"individual_ov_ev",buyer:"personal",domains:"one",subdomains:"none",security:"advanced",ids:[]}
+  {name:"personal_single_dv",buyer:"personal",scope:"single",security:"basic",ids:["763","761","777","772","752","953"]},
+  {name:"business_single_advanced",buyer:"business",scope:"single",security:"advanced",ids:["760","1353","1366","1367","773","951","758","1355","1425","1368","774","948","756"]},
+  {name:"personal_wildcard_dv",buyer:"personal",scope:"wildcard",security:"basic",ids:["762","984","778","947","944","954"]},
+  {name:"business_wildcard_advanced",buyer:"business",scope:"wildcard",security:"advanced",ids:["759","1354","769","952"]},
+  {name:"business_multi_advanced",buyer:"business",scope:"multi",security:"advanced",ids:["950","949","955"]},
+  {name:"personal_multi_dv",buyer:"personal",scope:"multi",security:"basic",ids:["945"]},
+  {name:"individual_ov_ev",buyer:"personal",scope:"single",security:"advanced",ids:[]}
 ];
 const ids=[...new Set(expected.flatMap(x=>x.ids))];
 assert.equal(ids.length,33);
@@ -45,18 +43,29 @@ try {
    assert.equal(await selector.locator("[data-ssl-selector-card]").count(),33,"ALL_SSL_PRODUCT_RECORDS");
    assert.equal(await selector.locator("[data-ssl-selector-form]").isVisible(),false);
    assert.equal(await selector.locator("[data-ssl-selector-results]").isVisible(),false);
+   assert.equal(await selector.locator("fieldset").count(),3,"EXACTLY_THREE_QUESTIONS");
+   assert.equal(await selector.locator('input[name="scope"]').count(),3,"THREE_SCOPE_CHOICES");
+   assert.equal(await selector.locator('input[name="domains"],input[name="subdomains"]').count(),0,"NO_NESTED_DOMAIN_GROUPS");
+   assert.equal(await selector.locator('[data-esc-builder-cell-field="label"][data-esc-builder-cell-row="17"]').count(),0,"TECHNICAL_SECURITY_NOTE_HIDDEN");
+   assert.deepEqual(await selector.locator('input[name="scope"]').evaluateAll(nodes=>nodes.map(n=>n.value)),["single","wildcard","multi"],"SCOPE_ORDER");
    await selector.locator("[data-ssl-selector-open]").click();
    assert.equal(await selector.locator("[data-ssl-selector-form]").isVisible(),true);
    for(let index=0;index<expected.length;index++){
     const sample=expected[index];
     if(index>0) await selector.locator("[data-ssl-selector-change]").click();
     for(const [key,value] of Object.entries(sample)) {
-     if(["buyer","domains","subdomains","security"].includes(key))
+     if(["buyer","scope","security"].includes(key))
       await selector.locator('input[name="'+key+'"][value="'+value+'"]').check();
     }
     await selector.locator('[data-ssl-selector-form] button[type="submit"]').click();
     await selector.locator("[data-ssl-selector-results]").waitFor({state:"visible",timeout:12000});
     const actualCount=Number(await selector.locator("[data-ssl-result-count]").innerText());
+    const countSpacing=await selector.locator("[data-ssl-result-count]").evaluate(n=>{
+      const parent=n.parentElement;
+      return parent?{display:getComputedStyle(parent).display,gap:parseFloat(getComputedStyle(parent).columnGap||"0")}:null;
+    });
+    assert.equal(countSpacing?.display,"flex","RESULT_COUNT_FLEX");
+    assert.ok((countSpacing?.gap||0)>=4,"RESULT_COUNT_SPACING");
     assert.equal(actualCount,sample.ids.length,"MATCH_COUNT "+sample.name);
     const shown=await selector.locator("[data-ssl-selector-card]:visible").evaluateAll(nodes=>nodes.map(n=>({
      id:n.getAttribute("data-esc-ssl-product-id"),
@@ -95,7 +104,6 @@ try {
     }
     if(sample.ids.length===0)assert.equal(await selector.locator("[data-ssl-selector-empty]").isVisible(),true,"EMPTY_STATE");
     if(sample.name==="individual_ov_ev")assert.equal(await selector.locator("[data-ssl-personal-advanced]").isVisible(),true,"PERSONAL_NOTICE");
-    if(sample.name==="single_sub_only")assert.equal(await selector.locator("[data-ssl-single-notice]").isVisible(),true,"SINGLE_SUB_NOTICE");
     if(sample.name==="business_multi_advanced")assert.equal(await selector.locator("[data-ssl-multi-notice]").isVisible(),true,"MULTI_NOTICE");
     if(["personal_single_dv","business_single_advanced","business_wildcard_advanced"].includes(sample.name)){
       await page.screenshot({path:OUT+"/"+sample.name+"-"+width+".png",fullPage:true,timeout:25000});

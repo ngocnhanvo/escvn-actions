@@ -42,7 +42,7 @@ jobs:
           from pathlib import Path
           import re
           report=re.sub(r'\x1b\[[0-9;]*m', '', Path('astro-check.log').read_text(errors='replace'))
-          paths=('src/astro/tablepress/Tongquanssl_01.astro','src/lib/ssl/sslSelector.ts','src/lib/ssl/sslSelector.test.ts','src/astro/pages/PublicPage.astro')
+          paths=('src/astro/tablepress/Tongquanssl_01.astro','src/lib/ssl/sslSelector.ts','src/lib/ssl/sslSelector.test.ts','src/astro/pages/PublicPage.astro','src/pages/esc-builder/preview/[pageId].astro')
           problems=[]
           for line in report.splitlines():
             if ' - error ' in line and any(path in line for path in paths):

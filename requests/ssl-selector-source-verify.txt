@@ -1,5 +1,5 @@
-request=ssl-selector-audience-validation-20261203
+request=restore-ssl-security-feature-20261203
 source=ngocnhanvo/escvn-astro
 branch=master
-sha=7f5db96b07d42c466790200d88087565822b1d0d
-checks=full-vitest-types-12-combinations
+sha=51d8c897dfef69eb582a6aa2e33c12e90cce0c51
+checks=full-vitest-types-preserve-product-rows

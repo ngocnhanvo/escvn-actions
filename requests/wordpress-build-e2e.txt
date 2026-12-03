@@ -1,9 +1,10 @@
-request=esc-ssl-wildcard-phrase-20261203
+request=esc-ssl-selector-20261203
 source=ngocnhanvo/escvn-astro
 branch=master
-source_sha=eb04254efb4fda4293290f9a66a0ab111147142b
+source_sha=024c93b54a01ae676739a554d3fc89e1c866ea67
 mode=wordpress-authenticated-build
-reason=update-six-ssl-wildcard-product-content-and-excerpts-in-wordpress
-source_test=ngocnhanvo/escvn-actions/actions/runs/47033582427
-expected=existing-vps-production-build-signed-activation-and-wording-parity-qa
+reason=publish-ssl-selector-with-native-esc-table-component
+source_test=ngocnhanvo/escvn-actions/actions/runs/47054015484
+cms_source=ngocnhanvo/escvn-actions/actions/runs/47054520510
+expected=existing-vps-production-build-signed-activation-and-selector-parity-qa
 checks=WordPress,VPS,SSR,ESC-Table,Member,SEO,signed-FTPS,live-smoke

@@ -1,0 +1,3 @@
+request=ssl-selector-builder-parity-source-qa-20261203
+sha=e109b3d3c38100a73e104af6773a8a776888298e
+checks=266-tests-astro-check-builder-mapping-source

@@ -1,10 +1,9 @@
-request=esc-postcss-warm-production-benchmark-20261202
+request=esc-ssl-phase3-member-consultation-20261203
 source=ngocnhanvo/escvn-astro
 branch=master
-source_sha=88a2fe0b5eb7e87cc1513cd29608a4e12d569a93
+source_sha=1647961eb800e8c7dba916678dcfbba065765779
 mode=wordpress-authenticated-build
-reason=verify-postcss-css-cache-warm-hit-and-measure-wordpress-to-signed-qa
-initial_production_run=ngocnhanvo/escvn-actions/actions/runs/46829521700
-initial_signed_audit=webnvnesc/vps-buildweb/actions/runs/46830104048
-expected=postcss-hit-2-miss-0,tailwind-hit-2,source-sha,signed-activation,qa-pass
-checks=WordPress,VPS,SSR,TablePress,Member,SEO,signed-FTPS,live-smoke
+reason=phase3-ssl-unmapped-member-products-show-consultation-instead-of-broken-registration
+source_test=ngocnhanvo/escvn-actions/actions/runs/47023995661
+expected=existing-vps-production-build-signed-activation-and-public-member-cta-smoke
+checks=WordPress,VPS,SSR,ESC-Table,Member,SEO,signed-FTPS,live-smoke

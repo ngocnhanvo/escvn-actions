@@ -20,6 +20,7 @@ try{
  const out=[];
  for(const info of pairs){
   const occurrences=lines.map((s,i)=>s===info.member?i:-1).filter(i=>i>=0);
+  console.log('MEMBER_PRICE_SOURCE_LINES '+JSON.stringify({code:info.member,windows:occurrences.map(i=>lines.slice(i,i+15))}));
   const prices=occurrences.map(i=>{
    const window=lines.slice(i+1,i+20);
    const found=window.filter(x=>/^\d[\d.]+\s*vnđ\/năm$/i.test(x));

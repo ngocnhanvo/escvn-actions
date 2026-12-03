@@ -1,9 +1,9 @@
-request=esc-ssl-phase3-member-consultation-20261203
+request=esc-ssl-phase4-source-contract-20261203
 source=ngocnhanvo/escvn-astro
 branch=master
-source_sha=1647961eb800e8c7dba916678dcfbba065765779
+source_sha=eb04254efb4fda4293290f9a66a0ab111147142b
 mode=wordpress-authenticated-build
-reason=phase3-ssl-unmapped-member-products-show-consultation-instead-of-broken-registration
-source_test=ngocnhanvo/escvn-actions/actions/runs/47023995661
-expected=existing-vps-production-build-signed-activation-and-public-member-cta-smoke
+reason=standardize-ssl-member-cta-across-10-esc-tables-and-verify-single-product-source
+source_test=ngocnhanvo/escvn-actions/actions/runs/47026440789
+expected=existing-vps-production-build-signed-activation-and-ssl-contract-public-qa
 checks=WordPress,VPS,SSR,ESC-Table,Member,SEO,signed-FTPS,live-smoke

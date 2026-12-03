@@ -59,6 +59,7 @@ try{
  const selector=section.locator("[data-ssl-selector]");
  assert.equal(await selector.count(),1,"SELECTOR_COMPONENT_NOT_RENDERED");
  assert.equal(await selector.locator("[data-ssl-selector-card]").count(),33,"BUILDER_SOURCE_PRODUCTS");
+ await preview.locator('[data-ssl-selector][data-ssl-selector-initialized="1"]').waitFor({state:"attached",timeout:30000});
  await selector.locator("[data-ssl-selector-open]").click();
  const debug=await selector.evaluate(root=>({formHidden:root.querySelector("[data-ssl-selector-form]")?.hidden,
   openHidden:root.querySelector("[data-ssl-selector-open]")?.hidden,

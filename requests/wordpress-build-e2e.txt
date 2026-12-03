@@ -1,9 +1,9 @@
-request=esc-ssl-audience-validation-20261203
+request=esc-ssl-security-feature-restore-20261203
 source=ngocnhanvo/escvn-astro
 branch=master
-source_sha=7f5db96b07d42c466790200d88087565822b1d0d
+source_sha=51d8c897dfef69eb582a6aa2e33c12e90cce0c51
 mode=wordpress-authenticated-build
-reason=fix-ssl-domain-only-DV-and-organization-DV-OV-EV-results
-source_test_run=47070958748
+reason=restore-woocommerce-security-feature-in-ssl-cards
+source_test=47080571253
 expected=existing-vps-production-build-and-public-qa
 checks=WordPress,VPS,SSL-Selector,Member,SEO,signed-activation,live-smoke

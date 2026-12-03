@@ -60,6 +60,12 @@ try{
  assert.equal(await selector.count(),1,"SELECTOR_COMPONENT_NOT_RENDERED");
  assert.equal(await selector.locator("[data-ssl-selector-card]").count(),33,"BUILDER_SOURCE_PRODUCTS");
  await selector.locator("[data-ssl-selector-open]").click();
+ const debug=await selector.evaluate(root=>({formHidden:root.querySelector("[data-ssl-selector-form]")?.hidden,
+  openHidden:root.querySelector("[data-ssl-selector-open]")?.hidden,
+  openExpanded:root.querySelector("[data-ssl-selector-open]")?.getAttribute("aria-expanded"),
+  previewOptIn:root.querySelector("[data-ssl-selector-open]")?.getAttribute("data-esc-builder-preview-action"),
+  moduleScripts:[...document.querySelectorAll('script[src]')].map(x=>x.getAttribute('src')).filter(x=>/ssl|table|script|page/i.test(x||"")).slice(-20)}));
+ console.log("SSL_SELECTOR_BUILDER_OPEN_DIAGNOSTIC "+JSON.stringify(debug));
  assert.equal(await selector.locator("[data-ssl-selector-form]").isVisible(),true,"BUILDER_SAFE_OPEN");
  for(const [name,value] of [["buyer","business"],["domains","one"],["subdomains","none"],["security","advanced"]]) {
   await selector.locator('input[name="'+name+'"][value="'+value+'"]').check();

@@ -41,6 +41,7 @@ try {
    const selector=page.locator("[data-ssl-selector]");
    assert.equal(await selector.count(),1,"SELECTOR_NOT_UNIQUE");
    assert.equal(await selector.locator("[data-ssl-selector-card]").count(),33,"ALL_SSL_PRODUCT_RECORDS");
+   assert.equal(await selector.locator('[data-ssl-selector-card] > div > p.text-center.text-xs.font-bold').count(),0,"CARD_VALIDATION_BADGE_REMOVED");
    assert.equal(await selector.locator("[data-ssl-selector-form]").isVisible(),false);
    assert.equal(await selector.locator("[data-ssl-selector-results]").isVisible(),false);
    assert.equal(await selector.locator("fieldset").count(),3,"EXACTLY_THREE_QUESTIONS");

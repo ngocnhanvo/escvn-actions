@@ -28,7 +28,7 @@ jobs:
       - name: Verify Visual Builder preview and label field
         run: |
           node --check scripts/ssl-selector-builder-qa.mjs
-          node scripts/ssl-selector-builder-qa.mjs read
+          node scripts/ssl-selector-builder-qa.mjs save
       - if: always()
         uses: actions/upload-artifact@v4
         with:

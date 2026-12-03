@@ -81,7 +81,7 @@ async function edit(change,from,to){
  const source=await invoke("editable-text",{table_id:TABLE});
  assert.equal(source.table_id,TABLE,"BUILDER_TABLE_CHANGED");
  assert.match(source.version,/^[a-f0-9]{64}$/i,"BUILDER_VERSION_INVALID");
- const row=source.rows?.find(x=>x.row===change.row&&x.field==="label"&&x.key===change.key);
+ const row=source.rows?.find(x=>x.row===change.row&&x.field==="label");
  assert.ok(row,"BUILDER_ROW_MISSING_"+change.key);
  assert.equal(row.title,from,"BUILDER_VALUE_CONCURRENT_CHANGE_"+change.key);
  assert.equal(row.editable,true,"BUILDER_ROW_READONLY_"+change.key);

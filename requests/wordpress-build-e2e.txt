@@ -1,10 +1,8 @@
-request=esc-ssl-selector-builder-dynamic-fix-20261203
+request=esc-ssl-selector-relocate-20261203
 source=ngocnhanvo/escvn-astro
 branch=master
 source_sha=08ae03ca204b260ff0903c1b0a53e0ecd882e9f2
 mode=wordpress-authenticated-build
-reason=load-shared-ssl-selector-browser-script-in-visual-builder
-source_test=ngocnhanvo/escvn-actions/actions/runs/47057051036
-cms_source=ngocnhanvo/escvn-actions/actions/runs/47054520510
-expected=existing-vps-production-build-signed-activation-and-public-plus-builder-qa
-checks=WordPress,VPS,SSR,ESC-Table,Member,SEO,signed-FTPS,live-smoke
+reason=publish-ssl-selector-below-intro
+cms_update_run=47061640385
+expected=existing-vps-production-build-signed-activation-and-public-qa

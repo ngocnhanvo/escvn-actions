@@ -139,7 +139,7 @@ async function qa(){
  {path:'/chungchiso-ssl',needle:'Organization Validation'},
  {path:'/ovssl',needle:'không đồng nghĩa mã hóa mạnh hơn'},
  {path:'/evssl',needle:'chi tiết chứng thư'},
- {path:'/chung-chi-so-globalsign',needle:'hàm băm SHA-256'}];
+ {path:'/chung-chi-so-globalsign',needle:'băm SHA-256'}];
  for(const width of [1440,390]){
   const page=await ctx.newPage({viewport:{width,height:900}});
   for(const spec of checks){

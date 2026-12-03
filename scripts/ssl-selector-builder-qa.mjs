@@ -95,7 +95,6 @@ try{
   await saveValue(original); changed=false;
   assert.equal(await sourceRow(),original,"BUILDER_RESTORE_READBACK");
  }
- await wp.screenshot({path:OUT+"/builder-parent.png",fullPage:true,timeout:30000});
  await selector.screenshot({path:OUT+"/builder-selector.png",timeout:30000});
  const summary={page:PAGE,table:TABLE,mode,labels:31,products:33,inspectorRow:"0:label",previewInteraction:"PASS",
   save:mode==="save"?"PASS":"NOT_TESTED",cmsWrites:mode==="save"?2:0,cleanupRemaining:0};

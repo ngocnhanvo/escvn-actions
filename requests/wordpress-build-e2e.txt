@@ -1,9 +1,9 @@
-request=esc-ssl-phase4-source-contract-20261203
+request=esc-ssl-wildcard-phrase-20261203
 source=ngocnhanvo/escvn-astro
 branch=master
 source_sha=eb04254efb4fda4293290f9a66a0ab111147142b
 mode=wordpress-authenticated-build
-reason=standardize-ssl-member-cta-across-10-esc-tables-and-verify-single-product-source
-source_test=ngocnhanvo/escvn-actions/actions/runs/47026440789
-expected=existing-vps-production-build-signed-activation-and-ssl-contract-public-qa
+reason=update-six-ssl-wildcard-product-content-and-excerpts-in-wordpress
+source_test=ngocnhanvo/escvn-actions/actions/runs/47033582427
+expected=existing-vps-production-build-signed-activation-and-wording-parity-qa
 checks=WordPress,VPS,SSR,ESC-Table,Member,SEO,signed-FTPS,live-smoke

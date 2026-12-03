@@ -106,15 +106,15 @@ async function apply(){
  try{
   for(const [id,changes] of Object.entries(edits)){
    const raw=await open(id),rest=await fetchTable(id),after=structuredClone(raw.data);
-   assert.equal(rest.items.length,after.length-1,'Row count mismatch '+id);
-   assert.equal(after[0][0],'question','Header question '+id);assert.equal(after[0][1],'answer','Header answer '+id);
+   assert.equal(rest.items.length,after.length-2,'Row count mismatch '+id);
+   assert.equal(after[0][0],'question','Header question '+id);assert.equal(after[0][1],'answer','Header answer '+id);assert.equal(after[1][0],'Hỏi','Label question '+id);assert.equal(after[1][1],'trả lời','Label answer '+id);
    const changedIndexes=[];
    for(const [question,replacements] of changes){
     const matches=after.map((row,i)=>({row,i})).filter(x=>x.row[0]===question);
     assert.equal(matches.length,1,'Unique question '+id+' '+question);
-    const {row,i}=matches[0];assert.ok(i>0&&i-1<rest.items.length);
-    assert.equal(row[1],rest.items[i-1].answer,'Admin REST disagree '+id+' row '+i);
-    assert.equal(rest.items[i-1].question,question,'Question mismatch '+id);
+    const {row,i}=matches[0];assert.ok(i>1&&i-2<rest.items.length);
+    assert.equal(row[1],rest.items[i-2].answer,'Admin REST disagree '+id+' row '+i);
+    assert.equal(rest.items[i-2].question,question,'Question mismatch '+id);
     row[1]=updateValue(row[1],replacements,id,question);
     changedIndexes.push(i);
    }
@@ -133,7 +133,7 @@ async function apply(){
    assert.ok(same(fresh.data,t.after)&&same(fresh.options,t.options)&&same(fresh.visibility,t.visibility),'Table readback or protected fields '+t.id);
    const verify=await fetchTable(t.id);
    assert.equal(verify.items.length,t.restBefore.items.length);
-   for(const i of t.changedIndexes){assert.equal(verify.items[i-1].answer,t.after[i][1],'REST updated FAQ '+t.id+' '+i);}
+   for(const i of t.changedIndexes){assert.equal(verify.items[i-2].answer,t.after[i][1],'REST updated FAQ '+t.id+' '+i);}
    console.log('FAQ_CMS_READBACK_PASS '+t.id+' questions='+t.changedIndexes.length);
   }
   writeFileSync(dir+'/changed.txt',String(saved.length));

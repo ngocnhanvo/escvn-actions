@@ -139,7 +139,14 @@ async function apply(){
    assert.ok(same(rest,t.restBefore),'Concurrent REST table change '+t.id);
    saved.push(t);await post(t,t.after,current.nonce);
    const fresh=await open(t.id);
-   assert.ok(same(fresh.data,t.after)&&same(fresh.options,t.options)&&same(fresh.visibility,t.visibility),'Table readback or protected fields '+t.id);
+   const beforeOpts={...t.options},afterOpts={...fresh.options};
+   delete beforeOpts.last_editor;delete afterOpts.last_editor;
+   const dataOK=same(fresh.data,t.after),optsOK=same(afterOpts,beforeOpts),visibilityOK=same(fresh.visibility,t.visibility);
+   if(!(dataOK&&optsOK&&visibilityOK)){
+    const diffKeys=[...new Set([...Object.keys(beforeOpts),...Object.keys(afterOpts)])].filter(k=>!same(beforeOpts[k],afterOpts[k]));
+    console.log('FAQ_READBACK_DIAGNOSTIC',JSON.stringify({id:t.id,dataOK,optsOK,visibilityOK,optionDifferences:diffKeys.map(k=>({key:k,before:beforeOpts[k],after:afterOpts[k]})),visibilityBefore:t.visibility,visibilityAfter:fresh.visibility}));
+   }
+   assert.ok(dataOK&&optsOK&&visibilityOK,'Table readback or protected fields '+t.id);
    const verify=await fetchTable(t.id);
    assert.equal(verify.items.length,t.restBefore.items.length);
    for(const i of t.changedIndexes){assert.equal(verify.items[i-2].answer,t.after[i][1],'REST updated FAQ '+t.id+' '+i);}

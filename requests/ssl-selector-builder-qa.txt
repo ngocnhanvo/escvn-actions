@@ -1,4 +1,4 @@
-request=ssl-selector-builder-qa-20261203
+request=ssl-selector-builder-diagnostic-20261203
 mode=read
 page_id=47118
 table_id=tongquanssl_01

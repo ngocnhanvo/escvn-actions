@@ -1,7 +1,9 @@
-request=ssl-selector-builder-fixed-client-qa-20261203
-mode=read
+request=ssl-selector-builder-save-restore-20261203
+mode=save-restore
 page_id=47118
 table_id=tongquanssl_01
 astro_sha=08ae03ca204b260ff0903c1b0a53e0ecd882e9f2
 build_run=47057253027
-checks=31-labels-33-products-interaction-canonical-cell
+read_only_qa=47057519746
+write_scope=one-label-title-then-restore-original
+expected=2-wordpress-saves-readback-zero-cleanup

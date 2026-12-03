@@ -1,6 +1,6 @@
-request=ssl-selector-final-public-qa-20261203
+request=ssl-selector-shared-client-public-qa-20261203
 url=https://esc.vn/chungchiso-ssl
-astro_sha=48bbf48d79f171b43d1cf03afe649aa0c0ec847b
+astro_sha=08ae03ca204b260ff0903c1b0a53e0ecd882e9f2
 cms_run=47054520510
-build_run=47056158191
+build_run=47057253027
 expected=33-cards-9-scenarios-desktop-and-mobile-member-parity

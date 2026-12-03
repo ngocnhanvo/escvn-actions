@@ -29,7 +29,7 @@ try{
   assert.equal(await product.getAttribute('data-member-product-id'),'');
   assert.equal(await product.getAttribute('data-member-service-type'),'ssl');
   assert.equal(await p.locator('#main-action-btn').count(),0,'Unmapped product should not present Add to cart');
-  const contact=p.getByRole('link',{name:/Liên hệ tư vấn|Contact for advice/});
+  const contact=p.locator('#data-content-wrapper').getByRole('link',{name:/Liên hệ tư vấn|Contact for advice/});
   assert.equal(await contact.count(),1);
   const href=await contact.getAttribute('href');
   assert.ok(href&&href.startsWith('/')&&!href.includes('san-pham/'),'Contact link must be an internal real page');

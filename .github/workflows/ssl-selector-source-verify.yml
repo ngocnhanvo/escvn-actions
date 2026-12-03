@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/ssl-selector-source-verify.yml'
+      - 'requests/ssl-selector-source-verify.txt'
   workflow_dispatch:
 permissions:
   contents: read

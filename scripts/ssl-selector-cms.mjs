@@ -188,6 +188,13 @@ async function apply(){
    const introIndex=raw.indexOf('id="esc-chung-chi-so-ssl"');
    const whatIndex=raw.indexOf('id="esc-ssl-la-gi-vi-sao-bat-buoc"');
    assert.ok(introIndex>=0&&whatIndex>introIndex,"SSL_SECTION_ORDER_INVALID");
+   const currentSelectorIndex=raw.indexOf(wrapper);
+   const whatMarkerIndex=raw.indexOf(insertion);
+   if(currentSelectorIndex>introIndex&&currentSelectorIndex<whatMarkerIndex&&
+      /^\s*$/.test(raw.slice(currentSelectorIndex+wrapper.length,whatMarkerIndex))){
+    console.log("SSL_SELECTOR_POSITION_ALREADY_CORRECT_PASS edited=0 skipped_unchanged=1");
+    return;
+   }
    const without=raw.replace(wrapper,"");
    const desired=without.replace(insertion,wrapper+"\n"+insertion);
    const inserted=desired.indexOf(wrapper);

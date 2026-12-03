@@ -180,14 +180,37 @@ async function apply(){
  if(existing){
   verifyTable(existing);
   if(isLinked){
-   const marker=(needle)=>raw.indexOf(needle);
-   const intro=marker("CHỨNG CHỈ SỐ SSL"),what=marker("SSL LÀ GÌ"),widget=marker("[table id="+TABLE_ID+" /]");
-   const around=(at,before=700,after=1000)=>at<0?"NOT_FOUND":raw.slice(Math.max(0,at-before),Math.min(raw.length,at+after));
-   console.log("SSL_SELECTOR_ORDER_INSPECTION "+JSON.stringify({
-     pageId:PAGE_ID,length:raw.length,intro,what,widget,
-     introHtml:around(intro,500,1300),whatHtml:around(what,1300,800),widgetHtml:around(widget,500,500)
+   const wrapperHits=raw.match(nativeWrapperPattern(TABLE_ID))||[];
+   assert.equal(wrapperHits.length,1,"SELECTOR_NATIVE_WRAPPER_NOT_UNIQUE");
+   const wrapper=wrapperHits[0];
+   const insertion='<!-- What is SSL Section -->';
+   assert.equal(raw.split(insertion).length,2,"SSL_WHAT_SECTION_ANCHOR_NOT_UNIQUE");
+   const introIndex=raw.indexOf('id="esc-chung-chi-so-ssl"');
+   const whatIndex=raw.indexOf('id="esc-ssl-la-gi-vi-sao-bat-buoc"');
+   assert.ok(introIndex>=0&&whatIndex>introIndex,"SSL_SECTION_ORDER_INVALID");
+   const without=raw.replace(wrapper,"");
+   const desired=without.replace(insertion,wrapper+"\n"+insertion);
+   const inserted=desired.indexOf(wrapper);
+   const atWhat=desired.indexOf(insertion);
+   assert.ok(inserted>introIndex&&inserted<atWhat,"SELECTOR_OUTSIDE_INTRO_WHAT_GAP");
+   assert.equal(desired.replace(wrapper+"\n",""),without,"UNRELATED_PAGE_CONTENT_CHANGED");
+   assert.equal((desired.match(nativeWrapperPattern(TABLE_ID))||[]).length,1,"SELECTOR_COUNT_CHANGED");
+   if(desired===raw){console.log("SSL_SELECTOR_POSITION_ALREADY_CORRECT_PASS edited=0 skipped_unchanged=1");return;}
+   write("rollback",{page_id:PAGE_ID,table_id:TABLE_ID,page_raw_before:raw});
+   const latest=await get(pagePath,true);identity(latest);
+   assert.equal(latest.content.raw,raw,"PAGE_CONCURRENT_CHANGE");
+   const update=await context.request.post(ORIGIN+"/wp-json/wp/v2/pages/"+PAGE_ID,{
+    headers:{"X-WP-Nonce":nonce},data:{content:desired},timeout:50000,maxRedirects:0
+   });
+   assert.equal(update.status(),200,"PAGE_UPDATE_UNCERTAIN_STOP_NO_RETRY");
+   const after=await get(pagePath,true);identity(after);
+   assert.equal(after.content.raw,desired,"PAGE_CONTENT_READBACK_MISMATCH");
+   assert.deepEqual(after.acf,before.acf,"PAGE_ACF_CHANGED");
+   assert.ok(same((await tables()).find(x=>x.id===TABLE_ID)?.items,existing.items),"TABLE_MUTATED");
+   console.log("SSL_SELECTOR_POSITION_PASS "+JSON.stringify({
+    page:PAGE_ID,table:TABLE_ID,introIndex,selectorIndex:inserted,whatIndex:desired.indexOf('id="esc-ssl-la-gi-vi-sao-bat-buoc"'),
+    edited:1,skipped_unchanged:0,temporaryCreated:0,cleanupRemaining:0
    }));
-   console.log("SSL_SELECTOR_CMS_ALREADY_PUBLISHED_PASS edited=0 skipped_unchanged=1");
    return;
   }
  } else {

@@ -20,7 +20,7 @@ assert.equal(new URL(process.env.WP_ADMIN_URL||"https://invalid").origin,ORIGIN,
 assert.ok(process.env.WP_ADMIN_USERNAME&&process.env.WP_ADMIN_PASSWORD,"WP_CREDENTIALS_REQUIRED");
 mkdirSync(OUTPUT,{recursive:true});
 const browser=await chromium.launch({headless:true});
-let context,page;
+let context,page,nonce="";
 const write=(name,data)=>writeFileSync(OUTPUT+"/"+name+".json",JSON.stringify(data,null,2)+"\n");
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function table(){
@@ -59,44 +59,43 @@ async function login(){
   await Promise.all([page.waitForURL(u=>u.pathname.startsWith("/wp-admin"),{timeout:40000}),page.locator("#wp-submit").click()]);
  }
  assert.ok(page.url().startsWith(ORIGIN+"/wp-admin/"),"WP_AUTH_FAILED");
+ const n=await context.request.get(ORIGIN+"/wp-admin/admin-ajax.php?action=rest-nonce",{timeout:30000});
+ assert.equal(n.status(),200,"REST_NONCE_STATUS");
+ nonce=(await n.text()).trim();
+ assert.match(nonce,/^[a-z0-9]{8,20}$/i,"REST_NONCE_UNAVAILABLE");
+ await page.goto(ORIGIN+"/wp-admin/edit.php?post_type=page&page=esc-visual-builder&esc_vb_page="+PAGE,{waitUntil:"domcontentloaded",timeout:60000});
+ await page.waitForFunction(()=>typeof window.escVBGetTicket==="function",null,{timeout:25000});
+}
+async function invoke(route,data){
+ const ticket=await page.evaluate(()=>window.escVBGetTicket(false));
+ assert.match(ticket,/^[a-f0-9]{64}$/i,"BUILDER_TICKET_UNAVAILABLE");
+ const response=await context.request.post(ORIGIN+"/wp-json/esc-builder/v1/"+route,{
+   headers:{"X-WP-Nonce":nonce},
+   data:{...data,page_id:PAGE,ticket},timeout:36000
+ });
+ const result=await response.json().catch(()=>({}));
+ assert.equal(response.status(),200,"BUILDER_"+route+"_HTTP_"+response.status()+" code="+String(result?.code||""));
+ return result;
 }
 async function edit(change,from,to){
-  await page.goto(ORIGIN+"/wp-admin/edit.php?post_type=page&page=esc-visual-builder&esc_vb_page="+PAGE,{waitUntil:"domcontentloaded",timeout:65000});
-  const preview=page.frameLocator("#esc-vb-frame");
-  const selector=preview.locator('[data-tablepress-preview="'+TABLE+'"] [data-ssl-selector]');
-  await selector.waitFor({state:"visible",timeout:75000});
-  await preview.locator('[data-ssl-selector][data-ssl-selector-initialized="1"]').waitFor({state:"attached",timeout:30000});
-  await selector.locator("[data-ssl-selector-open]").click();
-  if(change.key==="personal_advanced"){
-    await selector.locator('input[name="buyer"][value="personal"]').check();
-    if(await selector.locator('input[name="scope"]').count()){
-      await selector.locator('input[name="scope"][value="single"]').check();
-    } else {
-      await selector.locator('input[name="domains"][value="one"]').check();
-      await selector.locator('input[name="subdomains"][value="none"]').check();
-    }
-    await selector.locator('input[name="security"][value="advanced"]').check();
-    await selector.locator('[data-ssl-selector-form] button[type="submit"]').click();
-    await selector.locator("[data-ssl-personal-advanced]").waitFor({state:"visible",timeout:18000});
-  }
-  const field=selector.locator('[data-esc-builder-cell-row="'+change.row+'"][data-esc-builder-cell-field="label"]').first();
-  await field.waitFor({state:"visible",timeout:22000});
-  assert.equal((await field.textContent())?.trim(),from,"PREVIEW_LABEL_CHANGED_"+change.key);
-  await field.click();
-  const editor=page.locator("#esc-vb-edit-title");
-  await editor.waitFor({state:"visible",timeout:22000});
-  await page.waitForFunction(({row,from})=>{
-    const input=document.querySelector("#esc-vb-edit-title");
-    const source=document.querySelector("#esc-vb-edit-row");
-    return !!input&&!input.disabled&&input.value===from&&source?.value===row+":label";
-  },{row:change.row,from},{timeout:22000,polling:300});
-  await editor.fill(to);
-  const save=page.locator("#esc-vb-edit-save");
-  await save.waitFor({state:"visible",timeout:12000});
-  await page.waitForFunction(()=>!document.querySelector("#esc-vb-edit-save")?.disabled,null,{timeout:14000});
-  await save.click();
-  await poll(change.key,to);
-  console.log("SSL_LABEL_READBACK_PASS "+JSON.stringify({key:change.key,row:change.row}));
+ const source=await invoke("editable-text",{table_id:TABLE});
+ assert.equal(source.table_id,TABLE,"BUILDER_TABLE_CHANGED");
+ assert.match(source.version,/^[a-f0-9]{64}$/i,"BUILDER_VERSION_INVALID");
+ const row=source.rows?.find(x=>x.row===change.row&&x.field==="label"&&x.key===change.key);
+ assert.ok(row,"BUILDER_ROW_MISSING_"+change.key);
+ assert.equal(row.title,from,"BUILDER_VALUE_CONCURRENT_CHANGE_"+change.key);
+ assert.equal(row.editable,true,"BUILDER_ROW_READONLY_"+change.key);
+ assert.match(row.hash,/^[a-f0-9]{64}$/i,"BUILDER_HASH_INVALID");
+ const saved=await invoke("save-text",{
+   table_id:TABLE,row:change.row,field:"label",title:to,
+   original_hash:row.hash,expected_version:source.version
+ });
+ assert.equal(saved.saved,true,"BUILDER_SAVE_NOT_ACCEPTED_"+change.key);
+ assert.equal(saved.table_id,TABLE,"BUILDER_SAVED_TABLE_CHANGED");
+ assert.equal(saved.field,"label","BUILDER_SAVED_FIELD_CHANGED");
+ assert.equal(saved.row,change.row,"BUILDER_SAVED_ROW_CHANGED");
+ await poll(change.key,to);
+ console.log("SSL_LABEL_READBACK_PASS "+JSON.stringify({key:change.key,row:change.row}));
 }
 async function run(){
  await login();

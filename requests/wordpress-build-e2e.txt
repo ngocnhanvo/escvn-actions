@@ -1,9 +1,9 @@
-request=esc-ssl-card-badge-removal-20261203
+request=esc-ssl-audience-validation-20261203
 source=ngocnhanvo/escvn-astro
 branch=master
-source_sha=80e02d89808fbbbc26614f12551b4a4c25ff2960
+source_sha=7f5db96b07d42c466790200d88087565822b1d0d
 mode=wordpress-authenticated-build
-reason=remove-DV-OV-EV-level-text-from-SSL-result-cards
-source_verify_request=33cca9eaa816ac12680568e3be52b3beb27bbfb1
-expected=existing-vps-production-build-signed-activation-and-public-qa
-checks=WordPress,VPS,SSR,ESC-Table,Member,SEO,signed-activation,live-smoke
+reason=fix-ssl-domain-only-DV-and-organization-DV-OV-EV-results
+source_test_run=47070958748
+expected=existing-vps-production-build-and-public-qa
+checks=WordPress,VPS,SSL-Selector,Member,SEO,signed-activation,live-smoke

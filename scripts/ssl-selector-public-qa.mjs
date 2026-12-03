@@ -39,6 +39,11 @@ for(let i=0;i<ids.length;i+=6) {
  for(const p of batch) {assert.equal(p.status,"publish");products.set(String(p.id),p);}
 }
 assert.equal(products.size,33,"PRODUCT_SOURCE_COUNT");
+const securityLabel=/(?:Độ bảo mật|Mức độ bảo mật)\s*:/i;
+const sourceExcerpt=p=>String(typeof p.excerpt==="string"?p.excerpt:p.excerpt?.rendered||"").replace(/<[^>]*>/g," ").replace(/&nbsp;|&#160;/gi," ");
+const sourceSecurityIds=new Set([...products.values()].filter(p=>securityLabel.test(sourceExcerpt(p))).map(p=>String(p.id)));
+assert.ok(sourceSecurityIds.size>0,"SECURITY_FEATURE_SOURCE_MISSING");
+const checkedSecurityIds=new Set();
 function price(p){return Number(p.price);}
 const browser=await chromium.launch({headless:true});
 const findings=[];
@@ -101,6 +106,7 @@ try {
      href:n.querySelector("a[data-nav-link]")?.getAttribute("href")||"",
      member:n.querySelector("a[data-nav-link]")?.getAttribute("data-esc-member-id")||"",
      buy:n.querySelector("a[data-nav-link]")?.hasAttribute("data-esc-buy-now")||false,
+     features:n.querySelector(".mb-8.space-y-4")?.textContent?.replace(/\s+/g," ").trim()||"",
      imgs:[...n.querySelectorAll("img")].map(i=>({src:i.currentSrc||i.src,naturalWidth:i.naturalWidth,complete:i.complete}))
     })));
     assert.deepEqual(all.map(x=>x.id).sort(),[...sample.ids].sort(),"MATCHED_IDS "+sample.name);
@@ -132,6 +138,10 @@ try {
      const member=String(p.acf?.member_product_id||"");
      assert.equal(card.member,member,"MEMBER_PARITY "+card.id);
      assert.equal(card.buy,Boolean(member),"BUY_GUARD "+card.id);
+     if(sourceSecurityIds.has(card.id)){
+       assert.match(card.features,securityLabel,"SOURCE_SECURITY_FEATURE_HIDDEN "+card.id+" "+sample.name);
+       checkedSecurityIds.add(card.id);
+     }
      for(const img of card.imgs) if(img.complete)assert.ok(img.naturalWidth>0,"BROKEN_IMAGE "+card.id+" "+img.src);
     }
     if(sample.scope==="multi")assert.equal(await selector.locator("[data-ssl-multi-notice]").isVisible(),true,"MULTI_NOTICE");
@@ -146,7 +156,8 @@ try {
    assert.equal(pageErrors.length,0,"PAGE_ERRORS "+pageErrors.join(" | "));
   } finally {await context.close();}
  }
- const summary={sourceProducts:products.size,caseChecks:findings.length,widths:[1366,390],cmsWrites:0,cartMutations:0,ordersCreated:0,failures:0};
+ assert.deepEqual([...checkedSecurityIds].sort(),[...sourceSecurityIds].sort(),"ALL_SOURCE_SECURITY_FEATURES_RENDERED");
+ const summary={sourceProducts:products.size,sourceSecurityFeatures:sourceSecurityIds.size,verifiedSecurityFeatures:checkedSecurityIds.size,caseChecks:findings.length,widths:[1366,390],cmsWrites:0,cartMutations:0,ordersCreated:0,failures:0};
  writeFileSync(OUT+"/report.json",JSON.stringify({summary,findings},null,2));
  console.log("SSL_SELECTOR_PUBLIC_QA_PASS "+JSON.stringify(summary));
 } finally {await browser.close();}

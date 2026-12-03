@@ -1,3 +1,5 @@
-request=ssl-selector-builder-final-source-qa-20261203
-sha=48bbf48d79f171b43d1cf03afe649aa0c0ec847b
-checks=full-vitest-types-builder-preview
+request=ssl-selector-questions-20261203
+source=ngocnhanvo/escvn-astro
+branch=master
+sha=e9557d10dabdb833e7aaa6aafc35525cfbc27a14
+checks=full-vitest-types-ssl-forms

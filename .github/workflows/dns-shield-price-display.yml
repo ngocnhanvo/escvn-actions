@@ -70,7 +70,7 @@ jobs:
              const latest=await read();assert.equal(latest.modified,p.modified);assert.equal(latest.content.raw,p.content.raw);
              const r=await request(path,{content:desired});assert.equal(r.status,200,'Content update failed');evidence.changed=1;save();
            }
-           const checked=await read();assert.equal(checked.content.raw,desired,'Content readback mismatch');assert.equal(checked.content.raw.replaceAll(oldPrice,''),base,'Unexpected content diff');assert.deepEqual(checked.acf,p.acf);assert.equal(checked.title.raw,p.title.raw);assert.equal(checked.status,p.status);assert.equal(checked.slug,p.slug);assert.deepEqual(checked.excerpt,p.excerpt);
+           const checked=await read();assert.equal(checked.content.raw,desired,'Content readback mismatch');assert.equal(checked.content.raw.replaceAll(oldPrice,''),base,'Unexpected content diff');assert.deepEqual(checked.acf,p.acf);assert.equal(checked.title.raw,p.title.raw);assert.equal(checked.status,p.status);assert.equal(checked.slug,p.slug);assert.equal(checked.excerpt.raw,p.excerpt.raw);assert.equal(checked.excerpt.protected,p.excerpt.protected);
            evidence.checks={readback:'PASS',unchangedOtherContent:true,unchangedACF:true,unchangedPriceCalculation:true,locations:2};evidence.status='CMS_UPDATED';save();console.log('PRICE_CMS '+JSON.stringify(evidence));
           }catch(e){evidence.status='PARTIAL';evidence.error=String(e.message).slice(0,350);save();console.log('PRICE_CMS '+JSON.stringify(evidence));throw new Error(evidence.error);}
           finally{await browser.close();}

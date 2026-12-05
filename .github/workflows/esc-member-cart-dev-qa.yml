@@ -20,7 +20,7 @@ jobs:
       options: --ipc=host
     timeout-minutes: 30
     env:
-      EXPECTED_SHA: 1d1a300c0d7a4616e2ba54a7808efbb2ade82c39
+      EXPECTED_SHA: ad1bc73219965afc56ed19525e4f7f4ccd0cadc8
       PUBLIC_MEMBER_CART_ENABLED: 'true'
       PUBLIC_MEMBER_CART_BASE: https://id.esc.vn
     steps:
@@ -138,17 +138,17 @@ jobs:
             ]);
             record('CART_ICON_OPENS_MEMBER_CHECKOUT',page.url()===expectedCart);
 
-            // Browser must forward malformed business data; Member API owns rejection.
+            // Missing Member Product ID keeps the historical client fallback.
             await page.goto(base+'/google-workspace',{waitUntil:'domcontentloaded'});
             const missing=page.locator('a[data-esc-buy-now]').first();
             await missing.evaluate(el=>el.setAttribute('data-esc-member-id',''));
             const writeBaseline=writes.length;
             await missing.click();
             await page.locator('[data-esc-buy-error]').first().waitFor({state:'visible',timeout:10000});
-            record('MISSING_ID_REACHES_MEMBER_API',writes.length===writeBaseline+1&&writes.at(-1)?.product_id==='');
-            record('MEMBER_API_ERROR_SHOWN',/Member API từ chối/.test(await page.locator('[data-esc-buy-error]').first().textContent()||''));
+            record('MISSING_ID_BLOCKS_WRITE',writes.length===writeBaseline&&page.url().includes('/google-workspace'));
+            record('MISSING_ID_FALLBACK_SHOWN',/Member Product ID/.test(await page.locator('[data-esc-buy-error]').first().textContent()||''));
 
-            // Selected cycle is forwarded; Member API decides whether it is supported.
+            // Selected cycle is still forwarded; Member API decides whether it is supported.
             await missing.evaluate(el=>{
               el.setAttribute('data-esc-member-id','131600');
               const b=document.createElement('button');b.dataset.cycleBtn='24';b.className='active';

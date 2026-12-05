@@ -1,19 +1,20 @@
 # Phản hồi ChatGPT mới nhất — ESC.VN
-- Ngày: 2026-12-05 15:46 (Asia/Ho_Chi_Minh)
+- Ngày: 2026-12-06 01:10 (Asia/Ho_Chi_Minh)
 - Project: ESC.VN
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
-- Trạng thái: DIAGNOSIS_DONE
+- Trạng thái: DONE
 
-Kiểm tra rồi ông: thông báo này **do ESC.vn tự tạo ở frontend**, không phải lỗi Member trả về.
+Đã hoàn tất đồng bộ công nghệ build dùng chung giữa ESC và PSE và đã chạy production thật.
 
-- Nằm trong `ngocnhanvo/escvn-astro@master`, file `src/lib/memberCart/registerNow.ts`.
-- `registrationSelection()` đọc chu kỳ đang chọn; nếu `cycle !== 12` thì tự `throw new Error("Chu kỳ ... chưa được Member hỗ trợ...")`.
-- Lệnh này chạy **trước** `addMemberService(...)`, nên lúc hiện thông báo đó thì request tới Member `/api/cart/add.php` **chưa được gọi**.
-- Test `registerNow.test.ts` còn cố ý xác nhận chu kỳ 24/36 tháng phải bị chặn.
+- Astro `c82c654c2538d4567afab7e2982f783376cc88c4`: Page processed-cache + combined snapshot, Redirect snapshot/registry, Menu cache, Product/Category prefetch, hardlink ảnh và concurrency 3.
+- PHP `26bd3ddee5d2e561a2f1c4073ae9b37884105505`: runtime snapshot/lightweight profile/context loader đã deploy và byte-verified.
+- Build Hub dùng chung `NODE_COMPILE_CACHE` + `ASTRO_SHARED_BUILD_TECH`, compile prefetch, CSS/PostCSS cache và parallel release transfer.
+- Build QA `47551859833`: PASS, Astro 15s; Pages 0.00s; Redirect/Product ~0.19s; TablePress 0.736s; 2.295 hardlink, 0 copy.
+- Production WordPress direct `47551746766`: PASS signed deploy + live smoke, 37.2s so với 45s trước đó, giảm khoảng 17%.
 
-Vì vậy đây là **rule của ESC**, không phải bằng chứng rằng Member thật sự không hỗ trợ 36 tháng. Muốn biết Member có hỗ trợ 24/36 tháng hay không thì cần kiểm tra API Member riêng.
+Phần còn khác giữa hai dự án chỉ là contract nội dung/nghiệp vụ riêng, không phải lớp công nghệ build dùng chung.
 
 Chế độ code: auto-build
-Cổng ghi source: bypass
+Cổng ghi source: source-commit-actions (chưa có giá trị)
 Trạng thái: DONE — hoàn tất

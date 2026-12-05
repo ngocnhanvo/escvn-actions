@@ -88,7 +88,7 @@ jobs:
              const field=page.locator('#content');await field.waitFor({state:'attached',timeout:20000});
              await page.waitForFunction(()=>typeof window.tablepress_open_shortcode_thickbox==='function'&&typeof window.send_to_editor==='function',undefined,{timeout:20000});
              // Use WordPress's own editor switcher, including when the metabox is collapsed.
-             await page.evaluate(()=>{if(window.switchEditors?.go)window.switchEditors.go('content','html');const ed=window.tinymce?.get('content');if(ed&&!ed.isHidden())ed.hide();window.wpActiveEditor='content';});
+             await page.evaluate(()=>{const ed=window.tinymce?.get('content');if(ed?.initialized&&!ed.isHidden())ed.hide();window.wpActiveEditor='content';});
              await field.evaluate((el,{base,pos})=>{el.value=base;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));el.focus();el.setSelectionRange(pos,pos);window.wpActiveEditor='content';},{base,pos:pre.length+1});
              const insert=page.locator('#qt_content_tablepress_quicktags_button');
              if(await insert.isVisible().catch(()=>false))await insert.click();else await page.evaluate(()=>window.tablepress_open_shortcode_thickbox());

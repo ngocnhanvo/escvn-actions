@@ -4,58 +4,32 @@
 - Project: ESC.VN
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
-- Trạng thái: STEP3_TABLE_PASS; chờ chủ sở hữu nghiệm thu Bước 3.
+- Trạng thái: CARD_QA_PASS; chờ nghiệm thu Bước 4.
 
-## Phản hồi dự định gửi
+## Bước 4 — Xây dựng component DNS Shield
 
-## Bước 3 — Tạo ESC Table `dnsshield_00`
+**Đã hoàn thành — CARD_QA_PASS.** Tôi xác minh source và GitHub Actions thực tế: component đã được commit trên master và kiểm thử thành công, nên không tạo lại hoặc ghi đè source.
 
-Đã xác minh Bước 2 thành công và triển khai workflow tạo ESC Table theo cấu hình đã duyệt.
-
-### 1. Cấu hình ESC Table
-
-| Thuộc tính | Giá trị |
-|---|---|
-| Table ID | `dnsshield_00` |
-| Tên bảng | ESC DNS SHIELD |
-| Nguồn dữ liệu `meta.api` | `Product` |
-| WooCommerce Product ID | `55892` |
-| Member Product ID | `800100` |
-| Số sản phẩm tham chiếu | 1 |
-| Giá gốc | ~~499.000đ~~ |
-| Giá khuyến mãi | **199.000đ/tên miền/năm** |
-
-### 2. Mapping dữ liệu
-
-| Trường ESC Table | Nguồn dữ liệu |
-|---|---|
-| `key` | `55892` |
-| `api-title` | `itemName.vi` |
-| `api-price_original` | `itemPriceRegister.vi` |
-| `api-price1` | `itemPriceRegisterSale.vi` |
-| `api-features` | `itemDescriptionShort.vi` |
-
-Giá và thông tin sản phẩm được tham chiếu từ WooCommerce, không lưu cứng trong ESC Table. Tôi đã đối chiếu cơ chế mapping với mã nguồn `getData.ts` và `mapProducts.ts` của ESC.VN.
-
-### 3. Kết quả kiểm thử thực tế
+- Repository: ngocnhanvo/escvn-astro, branch master.
+- Component: [src/astro/tablepress/Dnsshield_00.astro](https://github.com/ngocnhanvo/escvn-astro/blob/master/src/astro/tablepress/Dnsshield_00.astro).
+- Nguồn: ESC Table dnsshield_00, meta.api = Product, WooCommerce ID 55892, Member Product ID 800100.
+- Giao diện theo mẫu SSL: giá gốc gạch ngang 499.000đ, giá bán 199.000đ/tên miền/năm, chưa VAT; 6 tính năng, icon xanh, nút Đăng ký ngay trỏ đến Member ESC. Giá và tính năng lấy từ WooCommerce; không khai báo font-family.
 
 | Hạng mục | Kết quả |
 |---|---|
-| Tạo ESC Table trong WordPress | PASS |
-| REST readback đúng ID và mapping | PASS |
-| Kiểm tra bảng trùng | PASS — chỉ 1 bảng |
-| Bảo toàn dữ liệu WooCommerce | PASS |
-| Bảo toàn nội dung trang DNS Shield | PASS |
-| GitHub Actions CI | PASS |
-| Dữ liệu tạm còn sót | 0 |
+| REST và mapping Product | PASS |
+| Render Astro độc lập | PASS |
+| Giá gốc, giá bán, thay đổi giá | PASS |
+| Nút đăng ký và 6 tính năng | PASS |
+| Desktop / Mobile | PASS |
+| Marker Preview và tọa độ nguồn | PASS |
+| Thiếu sản phẩm, sai locale hoặc nguồn | PASS |
+| GitHub Actions | PASS |
 
-- [Xem ESC Table trong WordPress](https://admin.esc.vn/wp-admin/admin.php?page=tablepress&action=edit&table_id=dnsshield_00)
-- [Kết quả GitHub Actions](https://github.com/ngocnhanvo/escvn-actions/actions/runs/47467917919)
-- [Commit kiểm thử cuối](https://github.com/ngocnhanvo/escvn-actions/commit/7eb255bc4b11c2ce10ca6421b37e2882f0a263a8)
+- [Commit 35a9a53](https://github.com/ngocnhanvo/escvn-astro/commit/35a9a5356c0736809721add429fdb4e83d5c142e)
+- [Kết quả kiểm thử và ảnh desktop/mobile](https://github.com/ngocnhanvo/escvn-actions/actions/runs/47468747292)
 
-Lưu ý: sản phẩm hiện có trạng thái publish, khác với draft ghi nhận ở Bước 2. Tôi giữ nguyên trạng thái thực tế, không chỉnh sửa sản phẩm. Kiểm thử loại trừ related_ids do WooCommerce tự tính; cấu hình columns vẫn là 4 mặc định. Chưa chèn bảng vào trang, chưa tạo component Astro, chưa build production hoặc kiểm thử hiển thị.
-
-Bước 3 đã hoàn thành. Tôi dừng tại đây để bạn nghiệm thu trước khi thực hiện Bước 4 — xây dựng component Dnsshield_00.astro.
+Giới hạn: QA chạy component độc lập với dữ liệu REST thật, chưa kiểm thử Save/hoán đổi trong Visual Builder thật, chưa chèn ESC Table vào trang, chưa build/deploy production. Các phần còn lại của trang và công cụ chọn số tên miền chưa bị chỉnh sửa. Dừng tại Bước 4 để nghiệm thu trước Bước 5 — tích hợp vào trang.
 
 SAVED: [Bản ghi kết quả](https://github.com/ngocnhanvo/escvn-actions/blob/main/chatgpt/latest-response.md).
 

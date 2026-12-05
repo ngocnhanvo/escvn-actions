@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-astro
-          ref: 35a9a5356c0736809721add429fdb4e83d5c142e
+          ref: 4f6baefbd199d89a0af64f8771b39b01af6450cf
           token: ${{ secrets.SOURCE_REPO_PAT }}
           persist-credentials: false
           path: source
@@ -65,7 +65,7 @@ jobs:
           if(mode==="invalid-source")data.meta.api="";
           if(mode==="preview")(Astro.locals as any).escBuilderPreview=true;
           ---
-          <!doctype html><html lang="vi"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/></head><body class="font-paragraph"><main><Card data={data} page={{lang:mode==="other-locale"?"en":"vi"}}/></main></body></html>
+          <!doctype html><html lang="vi"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/></head><body class="font-paragraph"><main class="esc-dns-shield"><style is:inline>.esc-dns-shield a{color:inherit;text-decoration:none}</style><Card data={data} page={{lang:mode==="other-locale"?"en":"vi"}}/></main></body></html>
           ASTRO
           cat > dns-card-qa.config.mjs <<'CONFIG'
           import {defineConfig} from 'astro/config';
@@ -102,6 +102,9 @@ jobs:
             assert.equal(await page.locator('[data-esc-source-table]').getAttribute('data-esc-source-table'),'dnsshield_00');
             assert.equal(await card.locator('h3').innerText(),'DNS SHIELD');
             assert.equal(await card.locator('li').count(),6);
+            assert.equal(await card.locator('[data-dns-shield-image] img,[data-dns-shield-image] svg[role=img]').count(),1);
+            assert.equal(await card.locator('[data-dns-shield-image]').evaluate(e=>e.getBoundingClientRect().top > e.previousElementSibling.getBoundingClientRect().top),true);
+            assert.equal(await card.locator('a').evaluate(e=>getComputedStyle(e).color),'rgb(255, 255, 255)');
             assert.match(await card.locator('li').nth(2).innerText(),/Hạn chế công khai IP gốc/);
             const a=card.locator('a');assert.equal(await a.innerText(),'Đăng ký ngay');assert.equal(await a.getAttribute('href'),'https://member.esc.vn/member/dns_shield.php?zone=santenmien.ap.vn');
             assert.equal(await card.locator('[data-esc-buy-now]').count(),0);

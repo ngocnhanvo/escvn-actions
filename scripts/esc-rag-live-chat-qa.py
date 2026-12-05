@@ -64,6 +64,26 @@ def main():
             print('ESC_RAG_NEW_DOMAIN_LIVE_QA_REPLY=' + re.sub(r'\s+', ' ', fresh_text)[:800], flush=True)
             raise RuntimeError('New domain announcement was not retrieved with citation')
         print('ESC_RAG_NEW_DOMAIN_LIVE_QA=PASS', flush=True)
+        # Conversation QA: the second turn is intentionally ambiguous and must
+        # recover .ad.vn from the immediately preceding user turn. The answer
+        # must remain grounded in public ESC sources, not just conversation text.
+        load(CHAT_URL, 'POST', {
+            'message':'Tôi đang hỏi riêng về đuôi .ad.vn và các khoản phí đã công bố.',
+            'sessionId': SESSION,
+        })
+        follow = load(CHAT_URL, 'POST', {
+            'message':'vậy vì sao lại có hai khoản và tôi nên hiểu chúng thế nào?',
+            'sessionId': SESSION,
+        })
+        follow_text = str(follow.get('reply', '')) if isinstance(follow, dict) else ''
+        follow_fees = '50.000' in follow_text and '100.000' in follow_text
+        follow_source = 'https://esc.vn/' in follow_text or '](https://esc.vn/' in follow_text
+        follow_meaning = bool(re.search(r'đăng ký|duy trì|lần|năm', follow_text, re.I))
+        print(f'ESC_RAG_CONVERSATION_QA fees={int(follow_fees)} source={int(follow_source)} meaning={int(follow_meaning)}', flush=True)
+        if not (follow_fees and follow_source and follow_meaning):
+            print('ESC_RAG_CONVERSATION_REPLY=' + re.sub(r'\s+', ' ', follow_text)[:900], flush=True)
+            raise RuntimeError('Conversation follow-up lost the prior subject or source grounding')
+        print('ESC_RAG_CONVERSATION_QA=PASS', flush=True)
     finally:
         cleanup()
 

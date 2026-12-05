@@ -1,2 +1,2 @@
-source_sha=d39355ed740b21c315c41e97cb6fed7c673ee179
-purpose=Verify new TablePress index and new domain news response with source-backed price tolerance
+source_sha=582f5e8a53abde732aee75095560176c830d6805
+purpose=Verify production RAG preserves sources across an ambiguous multi-turn .ad.vn follow-up after conversation-aware retrieval deploy

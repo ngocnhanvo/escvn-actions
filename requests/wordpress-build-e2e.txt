@@ -1,8 +1,4 @@
-request=esc-pse-build-tech-parity-20261206
-source=ngocnhanvo/escvn-astro
-branch=master
-source_sha=c82c654c2538d4567afab7e2982f783376cc88c4
-mode=wordpress-authenticated-force-build
-reason=verify-shared-pse-build-technology-page-redirect-menu-snapshots-hardlink-prefetch-parallel-release
-expected=existing-vps-production-build-signed-activation-and-live-smoke
-checks=WordPress,VPS,PageSnapshot,RedirectSnapshot,MenuCache,ProductCategoryPrefetch,Hardlink,SharedNodeCache,ParallelRelease,SEO,SignedActivation,LiveSmoke
+ESC_WORDPRESS_BUILD_E2E
+reason=deploy shared PSE build technology
+astro_sha=c82c654c2538d4567afab7e2982f783376cc88c4
+force=1

@@ -1,2 +1,2 @@
-source_sha=e61760d00f508fb65153241a3b60b2ffa2ccf97c
-reason=Deploy focused domain-news retrieval for short chat questions with grounded links
+source_sha=582f5e8a53abde732aee75095560176c830d6805
+reason=Deploy conversation-aware RAG for follow-up questions and analytical support while preserving source grounding

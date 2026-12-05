@@ -89,7 +89,7 @@ jobs:
            }
            const t=await get(tablePath(TABLE));verify(t);
            const finalList=await get(prefix);assert.deepEqual(finalList.map(x=>x.id),[TABLE]);
-           const p2=await get(ppath),wc2=await get(wcpath);assert.deepEqual(p2,p,'Product changed');assert.deepEqual(wc2,wc,'WC product changed');
+           const p2=await get(ppath),wc2=await get(wcpath);assert.deepEqual(p2,p,'Product changed');const stableWC=x=>{const {related_ids,...stable}=x;return stable;};assert.deepEqual(stableWC(wc2),stableWC(wc),'WC product changed (excluding computed related_ids)');ev.checks.relatedIdsComputed=true;
            const after=await get('/wp-json/wp/v2/pages?slug=dns-shield&context=edit&status=publish,draft&per_page=20&_fields=id,slug,status,modified_gmt,content,acf');assert.deepEqual(after,before,'Page changed');
            ev.checks.table={id:t.id,meta:t.meta,fields:t.fields,items:t.items,settings:t.settings};ev.checks.productUnchanged=true;ev.checks.pageUnchanged=true;ev.checks.unique=true;ev.cleanup_remaining=0;ev.status='STEP3_TABLE_PASS';save();console.log('DNS_TABLE_RESULT '+JSON.stringify(ev));
           }catch(e){ev.status='PARTIAL';ev.error=String(e.message).slice(0,400);save();console.log('DNS_TABLE_RESULT '+JSON.stringify(ev));throw new Error(ev.error);}

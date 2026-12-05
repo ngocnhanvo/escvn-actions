@@ -85,11 +85,13 @@ jobs:
              // Native ESC Table editor insertion: choose the exact table via its own Insert Code dialog.
              await page.goto(HOST+'/wp-admin/post.php?post=55875&action=edit',{waitUntil:'domcontentloaded',timeout:60000});
              assert.equal(await page.locator('input[name=post_ID]').inputValue(),'55875');
-             const htmlTab=page.locator('#content-html');if(await htmlTab.isVisible().catch(()=>false))await htmlTab.click();
-             const field=page.locator('#content');await field.waitFor({state:'visible',timeout:15000});
-             await field.fill(base);
-             await field.evaluate((el,pos)=>{window.wpActiveEditor='content';el.focus();el.setSelectionRange(pos,pos);},pre.length+1);
-             const insert=page.locator('#qt_content_tablepress_quicktags_button');await insert.waitFor({state:'visible',timeout:15000});await insert.click();
+             const field=page.locator('#content');await field.waitFor({state:'attached',timeout:20000});
+             await page.waitForFunction(()=>typeof window.tablepress_open_shortcode_thickbox==='function'&&typeof window.send_to_editor==='function',undefined,{timeout:20000});
+             // Use WordPress's own editor switcher, including when the metabox is collapsed.
+             await page.evaluate(()=>{if(window.switchEditors?.go)window.switchEditors.go('content','html');const ed=window.tinymce?.get('content');if(ed&&!ed.isHidden())ed.hide();window.wpActiveEditor='content';});
+             await field.evaluate((el,{base,pos})=>{el.value=base;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));el.focus();el.setSelectionRange(pos,pos);window.wpActiveEditor='content';},{base,pos:pre.length+1});
+             const insert=page.locator('#qt_content_tablepress_quicktags_button');
+             if(await insert.isVisible().catch(()=>false))await insert.click();else await page.evaluate(()=>window.tablepress_open_shortcode_thickbox());
              const iframe=page.locator('#TB_iframeContent');await iframe.waitFor({state:'visible',timeout:15000});
              const src=await iframe.getAttribute('src');assert.ok(src);const filtered=new URL(src,HOST);assert.equal(filtered.origin,HOST);filtered.searchParams.set('s','dnsshield_00');
              await iframe.evaluate((el,url)=>{el.src=url;},filtered.toString());

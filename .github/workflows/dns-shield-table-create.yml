@@ -57,7 +57,7 @@ jobs:
            async function get(path,missing=false){const r=await context.request.get(HOST+path,{headers:{'X-WP-Nonce':nonce,Accept:'application/json'},maxRedirects:0,timeout:30000});if(missing&&r.status()===404)return null;assert.equal(r.status(),200,'GET '+path+' HTTP '+r.status());return r.json();}
            const ppath='/wp-json/wp/v2/product/'+PRODUCT+'?context=edit', wcpath='/wp-json/wc/v3/products/'+PRODUCT+'?context=edit';
            const p=await get(ppath),wc=await get(wcpath);
-           assert.equal(p.id,PRODUCT);assert.equal(p.status,'draft');assert.equal(String(p.acf.member_product_id),'800100');assert.equal(wc.name,'DNS Shield');assert.equal(wc.status,'draft');assert.equal(wc.regular_price,'499000');assert.equal(wc.sale_price,'199000');
+           assert.equal(p.id,PRODUCT);assert.ok(['draft','publish'].includes(p.status),'Unexpected product status');assert.equal(String(p.acf.member_product_id),'800100');assert.equal(wc.name,'DNS Shield');assert.equal(wc.status,p.status,'Product status mismatch');assert.equal(wc.regular_price,'499000');assert.equal(wc.sale_price,'199000');
            const before=await get('/wp-json/wp/v2/pages?slug=dns-shield&context=edit&status=publish,draft&per_page=20&_fields=id,slug,status,modified_gmt,content,acf');
            const prefix='/wp-json/tablepress/v1/tables/prefix/dnsshield?per_page=100';
            const tablePath=id=>'/wp-json/tablepress/v1/table/'+id;

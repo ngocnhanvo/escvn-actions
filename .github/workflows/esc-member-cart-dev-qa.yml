@@ -20,7 +20,7 @@ jobs:
       options: --ipc=host
     timeout-minutes: 30
     env:
-      EXPECTED_SHA: f7add464342779561dd1fc31cab4fe3ff29f5aa7
+      EXPECTED_SHA: d7beb3d85b26a648449e758b74c3ffddb50f502b
       PUBLIC_MEMBER_CART_ENABLED: 'true'
       PUBLIC_MEMBER_CART_BASE: https://id.esc.vn
     steps:
@@ -151,12 +151,13 @@ jobs:
             // Selected cycle is still forwarded; Member API decides whether it is supported.
             await missing.evaluate(el=>{
               el.setAttribute('data-esc-member-id','131600');
+              el.setAttribute('data-esc-unit','Năm');
               const b=document.createElement('button');b.dataset.cycleBtn='24';b.className='active';
               el.closest('section')?.prepend(b);
             });
             await missing.click();
             await page.locator('[data-esc-buy-status]').last().waitFor({state:'visible',timeout:10000});
-            record('SELECTED_TERM_REACHES_MEMBER_API',writes.at(-1)?.product_id==='131600'&&writes.at(-1)?.cycle==='24');
+            record('YEAR_UNIT_REACHES_MEMBER_API_AS_YEARS',writes.at(-1)?.product_id==='131600'&&writes.at(-1)?.years==='2'&&!('cycle' in writes.at(-1)));
 
             const memberAccount='https://id.esc.vn/member/baogia.php';
             await page.route(memberAccount,route=>route.fulfill({

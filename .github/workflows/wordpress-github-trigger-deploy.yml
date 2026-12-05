@@ -161,6 +161,8 @@ jobs:
           set net:reconnect-interval-base 3
           set ssl:verify-certificate no
 
+          mkdir -p "$REMOTE_WP_ROOT/wp-content/plugins/github-trigger/menus"
+
           put "source/wp-content/plugins/github-trigger/vcs-build-trigger.php" -o "$REMOTE_WP_ROOT/wp-content/plugins/github-trigger/vcs-build-trigger.php"
           put "source/wp-content/plugins/github-trigger/vcs-build-trigger.js" -o "$REMOTE_WP_ROOT/wp-content/plugins/github-trigger/vcs-build-trigger.js"
           put "source/wp-content/plugins/github-trigger/pages/endpoint.php" -o "$REMOTE_WP_ROOT/wp-content/plugins/github-trigger/pages/endpoint.php"

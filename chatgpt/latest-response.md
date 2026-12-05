@@ -4,32 +4,33 @@
 - Project: ESC.VN
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
-- Trạng thái: CARD_QA_PASS; chờ nghiệm thu Bước 4.
+- Trạng thái: STEP5_CMS_PASS — chờ nghiệm thu Bước 5.
 
-## Bước 4 — Xây dựng component DNS Shield
+## Bước 5 — Tích hợp ESC Table vào trang DNS Shield
 
-**Đã hoàn thành — CARD_QA_PASS.** Tôi xác minh source và GitHub Actions thực tế: component đã được commit trên master và kiểm thử thành công, nên không tạo lại hoặc ghi đè source.
+**Đã hoàn thành Bước 5 — STEP5_CMS_PASS.**
 
-- Repository: ngocnhanvo/escvn-astro, branch master.
-- Component: [src/astro/tablepress/Dnsshield_00.astro](https://github.com/ngocnhanvo/escvn-astro/blob/master/src/astro/tablepress/Dnsshield_00.astro).
-- Nguồn: ESC Table dnsshield_00, meta.api = Product, WooCommerce ID 55892, Member Product ID 800100.
-- Giao diện theo mẫu SSL: giá gốc gạch ngang 499.000đ, giá bán 199.000đ/tên miền/năm, chưa VAT; 6 tính năng, icon xanh, nút Đăng ký ngay trỏ đến Member ESC. Giá và tính năng lấy từ WooCommerce; không khai báo font-family.
+Đã tích hợp ESC Table dnsshield_00 vào WordPress Page ID 55875, slug dns-shield, đúng khu vực Bảng giá DNS Shield. Chỉ còn một khối native; đã loại bỏ thẻ giá HTML cũ. Giữ bộ chọn số tên miền, cập nhật nguồn đơn giá của bộ tính từ component Dnsshield_00.astro; giữ ghi chú dịch vụ cạnh bộ tính.
 
 | Hạng mục | Kết quả |
 |---|---|
-| REST và mapping Product | PASS |
-| Render Astro độc lập | PASS |
-| Giá gốc, giá bán, thay đổi giá | PASS |
-| Nút đăng ký và 6 tính năng | PASS |
-| Desktop / Mobile | PASS |
-| Marker Preview và tọa độ nguồn | PASS |
-| Thiếu sản phẩm, sai locale hoặc nguồn | PASS |
-| GitHub Actions | PASS |
+| Insert Code native | PASS |
+| Một ESC Table, đúng vị trí | PASS |
+| Xóa thẻ HTML cũ | PASS |
+| Giữ bộ tính số tên miền, nguồn giá mới | PASS (CMS) |
+| Breadcrumb, 8 FAQ, form | PASS (CMS) |
+| ACF, SEO, URL | Giữ nguyên |
+| REST readback chính xác | PASS |
+| CI kiến trúc | PASS |
 
-- [Commit 35a9a53](https://github.com/ngocnhanvo/escvn-astro/commit/35a9a5356c0736809721add429fdb4e83d5c142e)
-- [Kết quả kiểm thử và ảnh desktop/mobile](https://github.com/ngocnhanvo/escvn-actions/actions/runs/47468747292)
+Các lượt đầu gặp lỗi editor và sai vị trí/nội dung breadcrumb sau lưu. Đã khắc phục bằng revision 55877, khôi phục phần giá gốc đã duyệt và nội dung cũ, di chuyển khối native đã tạo bằng Insert Code bằng thao tác lưu content-only. Workflow cuối xác nhận exactReadback=true, breadcrumb đầy đủ và đúng vị trí bảng giá. Không tạo thêm Page, sản phẩm hoặc ESC Table.
 
-Giới hạn: QA chạy component độc lập với dữ liệu REST thật, chưa kiểm thử Save/hoán đổi trong Visual Builder thật, chưa chèn ESC Table vào trang, chưa build/deploy production. Các phần còn lại của trang và công cụ chọn số tên miền chưa bị chỉnh sửa. Dừng tại Bước 4 để nghiệm thu trước Bước 5 — tích hợp vào trang.
+- [Trang quản trị WordPress](https://admin.esc.vn/wp-admin/post.php?post=55875&action=edit)
+- [Workflow tích hợp và readback PASS](https://github.com/ngocnhanvo/escvn-actions/actions/runs/47472498292)
+- [CI kiến trúc](https://github.com/ngocnhanvo/escvn-actions/actions/runs/47472498295)
+- [Commit a170ed7](https://github.com/ngocnhanvo/escvn-actions/commit/a170ed78888a01d84ce65a540c9863f8409ccc44)
+
+Chưa chạy kiểm thử toàn trang Astro/Visual Builder (Bước 6), chưa build production (Bước 7). Không xác nhận giao diện mới đã hiển thị trên esc.vn. Dừng chờ nghiệm thu Bước 5.
 
 SAVED: [Bản ghi kết quả](https://github.com/ngocnhanvo/escvn-actions/blob/main/chatgpt/latest-response.md).
 

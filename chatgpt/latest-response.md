@@ -1,19 +1,22 @@
 # Phản hồi ChatGPT mới nhất — ESC.VN
-- Ngày: 2026-12-06 01:10 (Asia/Ho_Chi_Minh)
+- Ngày: 2026-12-06 02:04 (Asia/Ho_Chi_Minh)
 - Project: ESC.VN
-- Repository: ngocnhanvo/escvn-actions
-- Branch: main
+- Repository: ngocnhanvo/escvn-php + ngocnhanvo/escvn-actions
+- Branch: `master` + `main`
 - Trạng thái: DONE
 
-Đã hoàn tất đồng bộ công nghệ build dùng chung giữa ESC và PSE và đã chạy production thật.
+Đã hoàn tất nâng cấp Chatbox Agent/RAG ESC từ tra cứu đơn lẻ sang hội thoại nhiều lượt và truy hồi nội dung chuyên sâu, vẫn giữ kiến trúc local BM25 không embedding/vector DB.
 
-- Astro `c82c654c2538d4567afab7e2982f783376cc88c4`: Page processed-cache + combined snapshot, Redirect snapshot/registry, Menu cache, Product/Category prefetch, hardlink ảnh và concurrency 3.
-- PHP `26bd3ddee5d2e561a2f1c4073ae9b37884105505`: runtime snapshot/lightweight profile/context loader đã deploy và byte-verified.
-- Build Hub dùng chung `NODE_COMPILE_CACHE` + `ASTRO_SHARED_BUILD_TECH`, compile prefetch, CSS/PostCSS cache và parallel release transfer.
-- Build QA `47551859833`: PASS, Astro 15s; Pages 0.00s; Redirect/Product ~0.19s; TablePress 0.736s; 2.295 hardlink, 0 copy.
-- Production WordPress direct `47551746766`: PASS signed deploy + live smoke, 37.2s so với 45s trước đó, giảm khoảng 17%.
+- PHP `582f5e8a53abde732aee75095560176c830d6805` (`feat(agent): make local RAG conversation-aware`): RAG nhận ngữ cảnh hội thoại, retry KnowledgeSearch rỗng bằng local RAG, bổ sung RAG cho câu hỏi phân tích/khắc phục, synthesis dùng lịch sử chỉ để hiểu tham chiếu nhưng Skill/RAG vẫn là nguồn sự thật.
+- PHP `1ad9946c9714aa5f054976f5f345818641378483` (`feat(agent): deepen local RAG retrieval`): câu hỏi phân tích lấy thêm chunk liền kề cùng nguồn để tránh trả lời đúng nhưng nông; keyword Planner chỉ dùng làm query hint khi lexical search yếu, không được dùng làm bằng chứng.
+- Regression cuối: PASS `deep adjacent context, planner rescue, contextual follow-up, analytical augmentation, domain fee table, BM25, locale, no DB, unpublish`.
+- Deploy production lần cuối `47557110541`: PASS FTPS checksum/rollback; chỉ publish `RagIndex.php` và `esc-zz-agent-rag.php`; WordPress smoke HTTP 302 PASS.
+- Index production giữ nguyên schema, không cần rebuild: `1834` documents / `6384` Vietnamese chunks.
+- Live QA production cuối `47557347488`: PASS giá có nguồn, `.on.vn/.ad.vn/.ap.vn` có nguồn, follow-up mơ hồ giữ đúng chủ đề + ý nghĩa, cleanup session PASS.
+- QA đã được sửa để phân biệt giá bán ESC hiện hành với lệ phí pháp lý tham khảo; không ép `50.000/100.000` thành giá bán hiện tại. Lượt live hiện trả giá `.ad.vn` có nguồn từ bảng giá ESC.
+- Một thử nghiệm cache index trong cùng PHP request đã bị regression chặn vì có thể giữ index cũ sau khi file đổi; tối ưu đó đã được loại bỏ trước commit cuối, không có mặt trên production.
 
-Phần còn khác giữa hai dự án chỉ là contract nội dung/nghiệp vụ riêng, không phải lớp công nghệ build dùng chung.
+Không thay đổi dữ liệu CMS, không thêm embedding/vector DB, không phát sinh truy vấn WordPress SQL trên đường search index và không cần rebuild index.
 
 Chế độ code: auto-build
 Cổng ghi source: source-commit-actions (chưa có giá trị)

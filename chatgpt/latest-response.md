@@ -4,36 +4,31 @@
 - Project: ESC.VN
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
-- Trạng thái: STEP5_CMS_PASS — chờ nghiệm thu Bước 5.
+- Trạng thái: STEP6_QA_IN_PROGRESS
 
-## Bước 5 — Tích hợp ESC Table vào trang DNS Shield
+## Bước 6 — Kiểm thử dữ liệu, giao diện và chức năng DNS Shield
 
-**Đã hoàn thành Bước 5 — STEP5_CMS_PASS.**
+Đã triển khai và kích hoạt workflow kiểm thử Bước 6. Chưa đủ bằng chứng nghiệm thu vì workflow kiểm thử tích hợp đang chạy.
 
-Đã tích hợp ESC Table dnsshield_00 vào WordPress Page ID 55875, slug dns-shield, đúng khu vực Bảng giá DNS Shield. Chỉ còn một khối native; đã loại bỏ thẻ giá HTML cũ. Giữ bộ chọn số tên miền, cập nhật nguồn đơn giá của bộ tính từ component Dnsshield_00.astro; giữ ghi chú dịch vụ cạnh bộ tính.
-
-| Hạng mục | Kết quả |
+| Hạng mục | Trạng thái |
 |---|---|
-| Insert Code native | PASS |
-| Một ESC Table, đúng vị trí | PASS |
-| Xóa thẻ HTML cũ | PASS |
-| Giữ bộ tính số tên miền, nguồn giá mới | PASS (CMS) |
-| Breadcrumb, 8 FAQ, form | PASS (CMS) |
-| ACF, SEO, URL | Giữ nguyên |
-| REST readback chính xác | PASS |
-| CI kiến trúc | PASS |
+| Bước 5: tích hợp CMS và REST readback | PASS |
+| CI kiến trúc sau commit Bước 6 | PASS |
+| Đối chiếu dữ liệu WooCommerce/ESC Table hiện tại | Chờ kết quả QA |
+| Render tích hợp HTML và ESC Table, responsive | Chờ kết quả QA |
+| Bộ tính giá, FAQ, minh họa DNS | Chờ kết quả QA |
+| Visual Builder thực tế, form và kiểm thử production | Chưa kiểm chứng |
 
-Các lượt đầu gặp lỗi editor và sai vị trí/nội dung breadcrumb sau lưu. Đã khắc phục bằng revision 55877, khôi phục phần giá gốc đã duyệt và nội dung cũ, di chuyển khối native đã tạo bằng Insert Code bằng thao tác lưu content-only. Workflow cuối xác nhận exactReadback=true, breadcrumb đầy đủ và đúng vị trí bảng giá. Không tạo thêm Page, sản phẩm hoặc ESC Table.
+- Product ID: 55892; Member Product ID: 800100; ESC Table: dnsshield_00; Page ID: 55875.
+- Giá gốc 499.000đ, giá bán 199.000đ/tên miền/năm.
+- [Workflow Bước 6](https://github.com/ngocnhanvo/escvn-actions/actions/runs/47476262083) — in_progress.
+- [CI kiến trúc](https://github.com/ngocnhanvo/escvn-actions/actions/runs/47476262072) — PASS.
+- [Commit ced5324](https://github.com/ngocnhanvo/escvn-actions/commit/ced5324c67e59f12c8f1e7f37c77cb7e90eb698a).
 
-- [Trang quản trị WordPress](https://admin.esc.vn/wp-admin/post.php?post=55875&action=edit)
-- [Workflow tích hợp và readback PASS](https://github.com/ngocnhanvo/escvn-actions/actions/runs/47472498292)
-- [CI kiến trúc](https://github.com/ngocnhanvo/escvn-actions/actions/runs/47472498295)
-- [Commit a170ed7](https://github.com/ngocnhanvo/escvn-actions/commit/a170ed78888a01d84ce65a540c9863f8409ccc44)
+Workflow sử dụng dữ liệu WordPress thật, source Astro master 35a9a5356c0736809721add429fdb4e83d5c142e, render cô lập với ExtractHTML và component thực, kiểm tra desktop/tablet/mobile và giá thay đổi giả lập. Không ghi CMS, không gửi form thật, không build production. Preview cô lập không thay thế kiểm thử Visual Builder thực tế. Phát hiện rủi ro ExtractHTML tách shortcode nằm lồng trong HTML; chưa kết luận lỗi runtime trước kết quả Chromium.
 
-Chưa chạy kiểm thử toàn trang Astro/Visual Builder (Bước 6), chưa build production (Bước 7). Không xác nhận giao diện mới đã hiển thị trên esc.vn. Dừng chờ nghiệm thu Bước 5.
-
-SAVED: [Bản ghi kết quả](https://github.com/ngocnhanvo/escvn-actions/blob/main/chatgpt/latest-response.md).
+Chưa chuyển Bước 7. Không nghiệm thu Bước 6 khi workflow chưa có kết quả.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass
-Trạng thái: DONE — hoàn tất
+Trạng thái: PARTIAL — chưa hoàn tất

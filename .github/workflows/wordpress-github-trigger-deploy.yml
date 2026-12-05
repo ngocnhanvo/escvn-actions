@@ -163,8 +163,13 @@ jobs:
           set net:reconnect-interval-base 3
           set ssl:verify-certificate no
 
+          # DirectAdmin FTP may return 550 when mkdir targets already exist.
+          # Ignore only directory creation status; every upload/readback below
+          # immediately restores fail-exit and therefore remains fail-closed.
+          set cmd:fail-exit no
           mkdir -p "$REMOTE_WP_ROOT/wp-content/plugins/github-trigger/menus"
           mkdir -p "$REMOTE_WP_ROOT/wp-content/themes/vibe-code-theme/inc"
+          set cmd:fail-exit yes
 
           put "source/wp-content/plugins/github-trigger/vcs-build-trigger.php" -o "$REMOTE_WP_ROOT/wp-content/plugins/github-trigger/vcs-build-trigger.php"
           put "source/wp-content/plugins/github-trigger/vcs-build-trigger.js" -o "$REMOTE_WP_ROOT/wp-content/plugins/github-trigger/vcs-build-trigger.js"

@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-astro
-          ref: master
+          ref: ${{ env.EXPECTED_SHA }}
           token: ${{ secrets.SOURCE_REPO_PAT }}
           persist-credentials: false
           path: source

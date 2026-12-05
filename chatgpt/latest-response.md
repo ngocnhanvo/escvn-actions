@@ -1,33 +1,23 @@
 # Phản hồi ChatGPT mới nhất — ESC.VN
-
 - Ngày: 2026-12-05 (Asia/Ho_Chi_Minh)
 - Project: ESC.VN
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
-- Trạng thái: STEP6_QA_IN_PROGRESS
+- Trạng thái: STEP6_REFINEMENT_IN_PROGRESS
 
-## Bước 6 — Kiểm thử dữ liệu, giao diện và chức năng DNS Shield
+## Điều chỉnh thẻ DNS Shield
+Đã commit component Astro Dnsshield_00.astro trên master: [4f6baef](https://github.com/ngocnhanvo/escvn-astro/commit/4f6baefbd199d89a0af64f8771b39b01af6450cf).
 
-Đã triển khai và kích hoạt workflow kiểm thử Bước 6. Chưa đủ bằng chứng nghiệm thu vì workflow kiểm thử tích hợp đang chạy.
+1. Bỏ cột Chọn số tên miền cần bảo vệ, bộ tính giá và các nội dung trong cột; bố trí card ở giữa. Workflow CMS đang chạy.
+2. Thêm ảnh dưới tên DNS Shield, ưu tiên ảnh sản phẩm WooCommerce, nếu chưa có dùng biểu tượng khiên khóa hiện hữu của trang (SVG).
+3. Đồng bộ nút Đăng ký ngay theo thẻ Kaspersky/Hosting: nền primary, chữ trắng; xử lý CSS landing page ghi đè màu chữ.
 
-| Hạng mục | Trạng thái |
-|---|---|
-| Bước 5: tích hợp CMS và REST readback | PASS |
-| CI kiến trúc sau commit Bước 6 | PASS |
-| Đối chiếu dữ liệu WooCommerce/ESC Table hiện tại | Chờ kết quả QA |
-| Render tích hợp HTML và ESC Table, responsive | Chờ kết quả QA |
-| Bộ tính giá, FAQ, minh họa DNS | Chờ kết quả QA |
-| Visual Builder thực tế, form và kiểm thử production | Chưa kiểm chứng |
+Giữ nguyên giá 499.000đ/199.000đ, 6 tính năng, Member Product ID 800100, link đăng ký và các phần khác của trang.
 
-- Product ID: 55892; Member Product ID: 800100; ESC Table: dnsshield_00; Page ID: 55875.
-- Giá gốc 499.000đ, giá bán 199.000đ/tên miền/năm.
-- [Workflow Bước 6](https://github.com/ngocnhanvo/escvn-actions/actions/runs/47476262083) — in_progress.
-- [CI kiến trúc](https://github.com/ngocnhanvo/escvn-actions/actions/runs/47476262072) — PASS.
-- [Commit ced5324](https://github.com/ngocnhanvo/escvn-actions/commit/ced5324c67e59f12c8f1e7f37c77cb7e90eb698a).
-
-Workflow sử dụng dữ liệu WordPress thật, source Astro master 35a9a5356c0736809721add429fdb4e83d5c142e, render cô lập với ExtractHTML và component thực, kiểm tra desktop/tablet/mobile và giá thay đổi giả lập. Không ghi CMS, không gửi form thật, không build production. Preview cô lập không thay thế kiểm thử Visual Builder thực tế. Phát hiện rủi ro ExtractHTML tách shortcode nằm lồng trong HTML; chưa kết luận lỗi runtime trước kết quả Chromium.
-
-Chưa chuyển Bước 7. Không nghiệm thu Bước 6 khi workflow chưa có kết quả.
+- [Workflow cập nhật WordPress](https://github.com/ngocnhanvo/escvn-actions/actions/runs/47477173426) — in_progress.
+- [Workflow kiểm thử card](https://github.com/ngocnhanvo/escvn-actions/actions/runs/47477193789) — in_progress.
+- Bước 6 cũ chưa PASS do test harness tích hợp thiếu module src/integrations/cms/cms-ecom/cart/key; chưa chứng minh lỗi trên website thực.
+- Chưa xác nhận CMS readback, browser QA, chưa build production (Bước 7).
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

@@ -1,3 +1,2 @@
-source_sha=1b37cd15e3d523833b596d38575b493b9e47e89c
-reason=deploy-cache-snapshot-menu-runtime-parity
-qa=source-commit-actions/actions/runs/47548865004
+source_sha=4e13e8ce0f390b9675bbb0fc6334629e0b0dcbbc
+reason=align ESC build snapshot/cache runtime with PSE

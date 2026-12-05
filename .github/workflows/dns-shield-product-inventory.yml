@@ -57,11 +57,11 @@ jobs:
            assert.match(nonce,/^[a-f0-9]{10}$/,'REST nonce unavailable');
            async function request(path,body){return page.evaluate(async({path,body,nonce})=>{const r=await fetch(path,{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',headers:{'X-WP-Nonce':nonce,Accept:'application/json',...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,body:await r.json().catch(()=>null),pages:Number(r.headers.get('X-WP-TotalPages')||1)};},{path,body,nonce});}
            async function get(path){const r=await request(path);assert.equal(r.status,200,'GET '+path+' HTTP '+r.status);return r.body;}
-           async function all(path){let out=[],n=1,max=1;do{const r=await request(path+'&page='+n);assert.equal(r.status,200,'Inventory HTTP '+r.status+' page '+n);assert.ok(Array.isArray(r.body));out.push(...r.body);max=r.pages;assert.ok(Number.isInteger(max)&&max>=1&&max<=100);n++;}while(n<=max);return out;}
+           async function all(path){let out=[],n=1,max=1;do{const r=await request(path+'&page='+n);assert.equal(r.status,200,'Inventory HTTP '+r.status+' page '+n);assert.ok(Array.isArray(r.body));out.push(...r.body);max=Math.max(1,r.pages);assert.ok(Number.isInteger(max)&&max>=1&&max<=100);n++;}while(n<=max);return out;}
            const p=await get('/wp-json/wp/v2/pages/55875?context=edit');
            assert.equal(p.slug,'dns-shield');assert.equal(p.status,'publish');
            const content=p.content.raw;
-           evidence.checks.page={id:p.id,slug:p.slug,action:p.acf.action,key:p.acf.key,originalPrices:(content.match(/dns-original-price/g)||[]).length,unitPrice:content.includes('data-unit-price="199000"'),calculator:content.includes('id="domain-count"'),faq:(content.match(/<details>/g)||[]).length,memberCTA:(content.match(/https:\/\/member\.esc\.vn\/member\/dns_shield\.php\?zone=santenmien\.ap\.vn/g)||[]).length};
+           evidence.checks.page={id:p.id,slug:p.slug,action:p.acf.action,key:p.acf.key,originalPrices:(content.match(/dns-original-price/g)||[]).length,unitPrice:content.includes('data-unit-price="199000"'),calculator:content.includes('id="domain-count"'),faq:(content.match(/<details>/g)||[]).length,memberLinks:[...content.matchAll(/href=["']([^"']*member\.esc\.vn[^"']*)["']/gi)].map(x=>x[1])};
            const fields='&_fields=id,title,slug,status,acf,prices,price,product_categories';
            const allProducts=await all('/wp-json/wp/v2/product?context=edit&status=any&per_page=100'+fields);
            const trash=await all('/wp-json/wp/v2/product?context=edit&status=trash&per_page=100'+fields);

@@ -87,6 +87,8 @@ jobs:
           php -l wp-content/plugins/github-trigger/redirects/endpoint.php
           php -l wp-content/plugins/github-trigger/menus/endpoint.php
           php -l wp-content/mu-plugins/disable-plugins-for-api.php
+          php -l wp-content/themes/vibe-code-theme/functions.php
+          php -l wp-content/themes/vibe-code-theme/inc/context-module-loader.php
           php -l wp-content/mu-plugins/esc-github-trigger-config.php
           php -l wp-content/mu-plugins/esc-buildhub-direct.php
           grep -Eq "define\\('ESC_DIRECT_BUILD_ENABLED', (true|false)\\)" wp-content/mu-plugins/esc-buildhub-direct.php
@@ -162,6 +164,7 @@ jobs:
           set ssl:verify-certificate no
 
           mkdir -p "$REMOTE_WP_ROOT/wp-content/plugins/github-trigger/menus"
+          mkdir -p "$REMOTE_WP_ROOT/wp-content/themes/vibe-code-theme/inc"
 
           put "source/wp-content/plugins/github-trigger/vcs-build-trigger.php" -o "$REMOTE_WP_ROOT/wp-content/plugins/github-trigger/vcs-build-trigger.php"
           put "source/wp-content/plugins/github-trigger/vcs-build-trigger.js" -o "$REMOTE_WP_ROOT/wp-content/plugins/github-trigger/vcs-build-trigger.js"
@@ -169,6 +172,8 @@ jobs:
           put "source/wp-content/plugins/github-trigger/redirects/endpoint.php" -o "$REMOTE_WP_ROOT/wp-content/plugins/github-trigger/redirects/endpoint.php"
           put "source/wp-content/plugins/github-trigger/menus/endpoint.php" -o "$REMOTE_WP_ROOT/wp-content/plugins/github-trigger/menus/endpoint.php"
           put "source/wp-content/mu-plugins/disable-plugins-for-api.php" -o "$REMOTE_WP_ROOT/wp-content/mu-plugins/disable-plugins-for-api.php"
+          put "source/wp-content/themes/vibe-code-theme/functions.php" -o "$REMOTE_WP_ROOT/wp-content/themes/vibe-code-theme/functions.php"
+          put "source/wp-content/themes/vibe-code-theme/inc/context-module-loader.php" -o "$REMOTE_WP_ROOT/wp-content/themes/vibe-code-theme/inc/context-module-loader.php"
           put "source/wp-content/mu-plugins/esc-github-trigger-config.php" -o "$REMOTE_WP_ROOT/wp-content/mu-plugins/esc-github-trigger-config.php"
           put "source/wp-content/mu-plugins/esc-buildhub-direct.php" -o "$REMOTE_WP_ROOT/wp-content/mu-plugins/esc-buildhub-direct.php"
 
@@ -178,6 +183,8 @@ jobs:
           get "$REMOTE_WP_ROOT/wp-content/plugins/github-trigger/redirects/endpoint.php" -o /tmp/redirects-endpoint.remote.php
           get "$REMOTE_WP_ROOT/wp-content/plugins/github-trigger/menus/endpoint.php" -o /tmp/menus-endpoint.remote.php
           get "$REMOTE_WP_ROOT/wp-content/mu-plugins/disable-plugins-for-api.php" -o /tmp/disable-plugins-for-api.remote.php
+          get "$REMOTE_WP_ROOT/wp-content/themes/vibe-code-theme/functions.php" -o /tmp/theme-functions.remote.php
+          get "$REMOTE_WP_ROOT/wp-content/themes/vibe-code-theme/inc/context-module-loader.php" -o /tmp/context-module-loader.remote.php
           get "$REMOTE_WP_ROOT/wp-content/mu-plugins/esc-github-trigger-config.php" -o /tmp/esc-github-trigger-config.remote.php
           get "$REMOTE_WP_ROOT/wp-content/mu-plugins/esc-buildhub-direct.php" -o /tmp/esc-buildhub-direct.remote.php
           bye
@@ -189,6 +196,8 @@ jobs:
           cmp source/wp-content/plugins/github-trigger/redirects/endpoint.php /tmp/redirects-endpoint.remote.php
           cmp source/wp-content/plugins/github-trigger/menus/endpoint.php /tmp/menus-endpoint.remote.php
           cmp source/wp-content/mu-plugins/disable-plugins-for-api.php /tmp/disable-plugins-for-api.remote.php
+          cmp source/wp-content/themes/vibe-code-theme/functions.php /tmp/theme-functions.remote.php
+          cmp source/wp-content/themes/vibe-code-theme/inc/context-module-loader.php /tmp/context-module-loader.remote.php
           cmp source/wp-content/mu-plugins/esc-github-trigger-config.php /tmp/esc-github-trigger-config.remote.php
           cmp source/wp-content/mu-plugins/esc-buildhub-direct.php /tmp/esc-buildhub-direct.remote.php
           echo "ESC GitHub trigger runtime deployed and byte-verified."

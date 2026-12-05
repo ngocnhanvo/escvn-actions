@@ -120,10 +120,10 @@ jobs:
                if(!f||!field||f.querySelector('[name=post_ID]')?.value!=='55875'||!f.querySelector('[name=_wpnonce]')?.value)throw Error('Native editor form unavailable');
                const fd=new FormData(f);fd.set('action','editpost');fd.set('content',field.value);fd.set('post_status','publish');fd.set('original_post_status','publish');fd.set('save','Update');fd.delete('publish');
                const params=new URLSearchParams();for(const [k,v] of fd.entries())if(typeof v==='string')params.append(k,v);
-               const res=await fetch(f.action,{method:'POST',credentials:'same-origin',body:params,redirect:'follow'});
+               const res=await fetch('/wp-admin/post.php',{method:'POST',credentials:'same-origin',body:params,redirect:'follow'});
                return {status:res.status,origin:new URL(res.url).origin,path:new URL(res.url).pathname};
              });
-             assert.equal(response.status,200);assert.equal(response.origin,HOST);assert.equal(response.path,'/wp-admin/post.php');
+             evidence.checks.nativeSaveResponse=response;save();assert.equal(response.status,200,'Native form save HTTP '+response.status);assert.equal(response.origin,HOST);assert.equal(response.path,'/wp-admin/post.php');
              evidence.changed=1;save();
            }else{
              assert.equal(count(raw,expected),1,'Duplicate shortcode');assert.equal([...raw.matchAll(oldCard)].length,0);assert.equal(count(raw,newRead),1);assert.equal(count(raw,newSync),1);

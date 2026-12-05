@@ -1,2 +1,2 @@
-source_sha=582f5e8a53abde732aee75095560176c830d6805
-reason=Deploy conversation-aware RAG for follow-up questions and analytical support while preserving source grounding
+source_sha=1ad9946c9714aa5f054976f5f345818641378483
+reason=Deploy deep RAG retrieval with adjacent long-document context and planner query hints while preserving source grounding

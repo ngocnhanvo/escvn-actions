@@ -1,2 +1,2 @@
-source_sha=582f5e8a53abde732aee75095560176c830d6805
-purpose=Verify current .ad.vn pricing remains source-grounded and ambiguous follow-up preserves the prior subject after conversation-aware RAG deploy
+source_sha=1ad9946c9714aa5f054976f5f345818641378483
+purpose=Verify current pricing, new-domain evidence and ambiguous follow-up remain source-grounded after deep adjacent-context and planner-hint RAG deploy

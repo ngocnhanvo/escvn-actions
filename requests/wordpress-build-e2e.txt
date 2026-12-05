@@ -1,4 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=deploy shared PSE build technology
+reason=final production validation after aligning ESC build/release tech with PSE
 astro_sha=c82c654c2538d4567afab7e2982f783376cc88c4
+controller_sha=7068f9a0c9bb33d895fb53f32c769db3f197c719
 force=1

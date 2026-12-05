@@ -1,9 +1,8 @@
-request=esc-ssl-security-feature-restore-20261203
+request=esc-pse-build-tech-parity-20261206
 source=ngocnhanvo/escvn-astro
 branch=master
-source_sha=51d8c897dfef69eb582a6aa2e33c12e90cce0c51
-mode=wordpress-authenticated-build
-reason=restore-woocommerce-security-feature-in-ssl-cards
-source_test=47080571253
-expected=existing-vps-production-build-and-public-qa
-checks=WordPress,VPS,SSL-Selector,Member,SEO,signed-activation,live-smoke
+source_sha=c82c654c2538d4567afab7e2982f783376cc88c4
+mode=wordpress-authenticated-force-build
+reason=verify-shared-pse-build-technology-page-redirect-menu-snapshots-hardlink-prefetch-parallel-release
+expected=existing-vps-production-build-signed-activation-and-live-smoke
+checks=WordPress,VPS,PageSnapshot,RedirectSnapshot,MenuCache,ProductCategoryPrefetch,Hardlink,SharedNodeCache,ParallelRelease,SEO,SignedActivation,LiveSmoke

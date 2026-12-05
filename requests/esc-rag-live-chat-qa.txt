@@ -1,2 +1,2 @@
 source_sha=582f5e8a53abde732aee75095560176c830d6805
-purpose=Verify production RAG preserves sources across an ambiguous multi-turn .ad.vn follow-up after conversation-aware retrieval deploy
+purpose=Verify current .ad.vn pricing remains source-grounded and ambiguous follow-up preserves the prior subject after conversation-aware RAG deploy

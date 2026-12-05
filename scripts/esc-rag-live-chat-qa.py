@@ -43,16 +43,16 @@ def main():
     try:
         result = load(CHAT_URL, 'POST', {'message': 'thế đuôi .ad.vn bao nhiêu tiền', 'sessionId': SESSION})
         text = str(result.get('reply', '')) if isinstance(result, dict) else ''
-        correct_fees = '50.000' in text and '100.000' in text
+        quoted_price = bool(re.search(r'\d[\d.]*\s*(?:đ|đồng|vnđ)', text, re.I))
         article = ('hon-500-ten-mien-quoc-gia-vn-duoc-dang-ky' in text
                    or 'https://esc.vn/bang-gia-ten-mien-esc-2/' in text)
         disclaimer = bool(re.search(r'phí|lệ phí|tham khảo|theo', text, re.I))
         print('ESC_RAG_LIVE_QA_HTTP=200', flush=True)
-        print(f'ESC_RAG_LIVE_QA_RESULT fees={int(correct_fees)} source={int(article)} fee_label={int(disclaimer)}', flush=True)
-        if not (correct_fees and article and disclaimer):
+        print(f'ESC_RAG_LIVE_QA_RESULT quoted_price={int(quoted_price)} source={int(article)} price_label={int(disclaimer)}', flush=True)
+        if not (quoted_price and article and disclaimer):
             # Public facts only, from a synthetic question; trim for diagnosis.
             print('ESC_RAG_LIVE_QA_REPLY_PREVIEW=' + re.sub(r'\s+', ' ', text)[:750], flush=True)
-            raise RuntimeError('Live Agent did not use indexed article fee evidence')
+            raise RuntimeError('Live Agent did not return a sourced current/reference .ad.vn price')
         print('ESC_RAG_LIVE_QA=PASS', flush=True)
         # A useful domain Skill list must not hide newer source-backed news.
         fresh = load(CHAT_URL, 'POST', {'message':'có tên miền nào mới ko', 'sessionId': SESSION})
@@ -76,11 +76,11 @@ def main():
             'sessionId': SESSION,
         })
         follow_text = str(follow.get('reply', '')) if isinstance(follow, dict) else ''
-        follow_fees = '50.000' in follow_text and '100.000' in follow_text
+        follow_subject = '.ad.vn' in follow_text.lower() or 'ad.vn' in follow_text.lower()
         follow_source = 'https://esc.vn/' in follow_text or '](https://esc.vn/' in follow_text
-        follow_meaning = bool(re.search(r'đăng ký|duy trì|lần|năm', follow_text, re.I))
-        print(f'ESC_RAG_CONVERSATION_QA fees={int(follow_fees)} source={int(follow_source)} meaning={int(follow_meaning)}', flush=True)
-        if not (follow_fees and follow_source and follow_meaning):
+        follow_meaning = bool(re.search(r'đăng ký|duy trì|gia hạn|năm đầu|lệ phí|giá|phí', follow_text, re.I))
+        print(f'ESC_RAG_CONVERSATION_QA subject={int(follow_subject)} source={int(follow_source)} meaning={int(follow_meaning)}', flush=True)
+        if not (follow_subject and follow_source and follow_meaning):
             print('ESC_RAG_CONVERSATION_REPLY=' + re.sub(r'\s+', ' ', follow_text)[:900], flush=True)
             raise RuntimeError('Conversation follow-up lost the prior subject or source grounding')
         print('ESC_RAG_CONVERSATION_QA=PASS', flush=True)

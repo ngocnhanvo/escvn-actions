@@ -20,7 +20,7 @@ jobs:
       options: --ipc=host
     timeout-minutes: 30
     env:
-      EXPECTED_SHA: e6e5bdafb640cdf2557564a9421397ef8f56fe76
+      EXPECTED_SHA: 1d1a300c0d7a4616e2ba54a7808efbb2ade82c39
       PUBLIC_MEMBER_CART_ENABLED: 'true'
       PUBLIC_MEMBER_CART_BASE: https://id.esc.vn
     steps:

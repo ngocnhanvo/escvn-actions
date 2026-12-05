@@ -20,14 +20,14 @@ jobs:
       options: --ipc=host
     timeout-minutes: 30
     env:
-      EXPECTED_SHA: 6c0038b1a7c42c09d51d8e2793f7af52699851b6
+      EXPECTED_SHA: e6e5bdafb640cdf2557564a9421397ef8f56fe76
       PUBLIC_MEMBER_CART_ENABLED: 'true'
       PUBLIC_MEMBER_CART_BASE: https://id.esc.vn
     steps:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-astro
-          ref: github
+          ref: master
           token: ${{ secrets.SOURCE_REPO_PAT }}
           persist-credentials: false
           path: source
@@ -94,7 +94,12 @@ jobs:
               let body={ok:true};
               if(pathname.endsWith('/add.php')){
                 const params=new URLSearchParams(route.request().postData()||'');
-                writes.push(Object.fromEntries(params));
+                const write=Object.fromEntries(params);
+                writes.push(write);
+                if(!write.product_id){
+                  await route.fulfill({status:422,contentType:'application/json',headers:{'access-control-allow-origin':base},body:JSON.stringify({ok:false,error:'invalid_product',msg:'Member API từ chối sản phẩm thiếu mã.'})});
+                  return;
+                }
                 body={ok:true,cart:key,count:0,cart_url:'https://id.esc.vn/cart.php?c='+key};
               }else if(pathname.endsWith('/view.php')){
                 body={ok:true,status:'open',count:0,items:[],addons:writes.map(w=>({type:w.type,product_id:Number(w.product_id),name:'QA service',total:10000})),total:10000};
@@ -133,23 +138,25 @@ jobs:
             ]);
             record('CART_ICON_OPENS_MEMBER_CHECKOUT',page.url()===expectedCart);
 
-            // Missing ACF mapping must not navigate or create a Member cart entry.
+            // Browser must forward malformed business data; Member API owns rejection.
             await page.goto(base+'/google-workspace',{waitUntil:'domcontentloaded'});
             const missing=page.locator('a[data-esc-buy-now]').first();
             await missing.evaluate(el=>el.setAttribute('data-esc-member-id',''));
             const writeBaseline=writes.length;
             await missing.click();
             await page.locator('[data-esc-buy-error]').first().waitFor({state:'visible',timeout:10000});
-            record('MISSING_ID_BLOCKS_WRITE',writes.length===writeBaseline&&page.url().includes('/google-workspace'));
-            // The Member service add API has no term parameter; don't silently sell 24-month UI as 12.
+            record('MISSING_ID_REACHES_MEMBER_API',writes.length===writeBaseline+1&&writes.at(-1)?.product_id==='');
+            record('MEMBER_API_ERROR_SHOWN',/Member API từ chối/.test(await page.locator('[data-esc-buy-error]').first().textContent()||''));
+
+            // Selected cycle is forwarded; Member API decides whether it is supported.
             await missing.evaluate(el=>{
               el.setAttribute('data-esc-member-id','131600');
               const b=document.createElement('button');b.dataset.cycleBtn='24';b.className='active';
               el.closest('section')?.prepend(b);
             });
             await missing.click();
-            const termError=await page.locator('[data-esc-buy-error]').first().textContent();
-            record('UNSUPPORTED_TERM_BLOCKS_WRITE',writes.length===writeBaseline&&/24 tháng/.test(termError||''));
+            await page.locator('[data-esc-buy-status]').last().waitFor({state:'visible',timeout:10000});
+            record('SELECTED_TERM_REACHES_MEMBER_API',writes.at(-1)?.product_id==='131600'&&writes.at(-1)?.cycle==='24');
 
             const memberAccount='https://id.esc.vn/member/baogia.php';
             await page.route(memberAccount,route=>route.fulfill({

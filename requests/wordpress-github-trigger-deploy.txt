@@ -1,3 +1,3 @@
-source_sha=6758eb2503c17dfea191c87e04598e70ba8dfac0
-reason=fix-completed-build-elapsed-counter-on-admin
-qa=escvn-actions/actions/runs/46768527625
+source_sha=1b37cd15771fd68e7061af40be62ec3600991134
+reason=deploy-cache-snapshot-menu-runtime-parity
+qa=source-commit-actions/actions/runs/47548865004

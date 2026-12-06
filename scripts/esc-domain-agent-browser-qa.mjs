@@ -49,7 +49,7 @@ async function mockMember(page, mode, targetDomain) {
         const domain = String(url.searchParams.get('d') || '').toLowerCase();
         let available = mode === 'available' && domain === targetDomain;
         if (mode === 'taken') available = [
-          'nhanesc.net',
+          'nhanesc.net.vn',
           'nhan.net.vn',
           'nhan.ap.vn',
           'nhan.ad.vn',
@@ -85,8 +85,8 @@ try {
   console.log('ESC_DOMAIN_TAKEN_CHAT_TEXT=' + JSON.stringify((await takenPage.locator('#chat-messages').textContent()) || ''));
   await waitForChatText(takenPage, 'nhanesc.vn');
   await waitForChatText(takenPage, 'đã được đăng ký');
-  await takenPage.getByRole('button', { name: 'Đăng ký nhanesc.net' }).waitFor({ timeout: 30000 });
-  console.log('ESC_DOMAIN_TAKEN_QA=PASS domain=nhanesc.vn alternative=nhanesc.net');
+  await takenPage.getByRole('button', { name: 'Đăng ký nhanesc.net.vn' }).waitFor({ timeout: 30000 });
+  console.log('ESC_DOMAIN_TAKEN_QA=PASS domain=nhanesc.vn alternative=nhanesc.net.vn');
 
   // Regression: follow-up questions mentioning a concrete domain must preserve the
   // domain_check action through Agent sanitization. The UI keeps its loading bubble

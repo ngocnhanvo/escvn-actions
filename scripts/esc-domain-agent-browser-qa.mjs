@@ -80,6 +80,28 @@ try {
   await waitForChatText(takenPage, 'đã được đăng ký');
   await takenPage.getByRole('button', { name: 'Đăng ký nhanesc.net' }).waitFor({ timeout: 30000 });
   console.log('ESC_DOMAIN_TAKEN_QA=PASS domain=nhanesc.vn alternative=nhanesc.net');
+
+  const aiStorageKey = await takenPage.locator('#ai-chat-box').getAttribute('data-ai-id');
+  assert(aiStorageKey, 'Missing chat storage key');
+  const sessionId = await takenPage.evaluate((key) => localStorage.getItem(key) || '', aiStorageKey);
+  assert(sessionId, 'Missing chat session id');
+  const historyResult = await takenPage.evaluate(async (sid) => {
+    const response = await fetch(`/api/agent/history?sessionId=${encodeURIComponent(sid)}`, { cache: 'no-store' });
+    return { status: response.status, body: await response.json() };
+  }, sessionId);
+  assert(historyResult.status === 200 && Array.isArray(historyResult.body), `History API failed: ${JSON.stringify(historyResult)}`);
+  const lastBot = [...historyResult.body].reverse().find(item => item?.sender === 'bot');
+  assert(lastBot?.message?.includes('đã được đăng ký'), `Resolved result was not persisted: ${JSON.stringify(lastBot)}`);
+  assert(!lastBot.message.includes('Đang kiểm tra trạng thái'), `Pending placeholder remained in history: ${JSON.stringify(lastBot)}`);
+
+  await takenPage.locator('#close-chat-btn').click();
+  await takenPage.locator('#widget-toggle').click();
+  await takenPage.locator('#ai-agent-btn').click();
+  await waitForChatText(takenPage, 'đã được đăng ký');
+  const reopenedText = (await takenPage.locator('#chat-messages').textContent()) || '';
+  assert(!reopenedText.includes('Đang kiểm tra trạng thái nhanesc.vn'), `Reopened chat rendered pending placeholder: ${reopenedText}`);
+  console.log('ESC_DOMAIN_HISTORY_FINALIZE_QA=PASS persisted=1 reopened=1');
+
   await takenContext.close();
 
   const availableContext = await browser.newContext();

@@ -1,3 +1,2 @@
-ESC_DOMAIN_AGENT_BROWSER_QA
-reason=verify production domain_check, available/taken resolution, suggestions and Member cart handoff
-astro_sha=ca7ac0389b88a536a4a121ca52cb92597bd792e0
+ESC Agent production QA after skeleton loading change
+source_sha=0c5188a5962a16caba68f6803afaf9ba0293e1c4

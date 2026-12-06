@@ -72,6 +72,29 @@ async function mockMember(page, mode, targetDomain) {
 
 const browser = await chromium.launch({ headless: true });
 try {
+  // CTA system: fresh chat exposes starter actions; a normal informational
+  // response exposes contextual prompt chips without turning them into navigation.
+  const ctaContext = await browser.newContext();
+  const ctaPage = await ctaContext.newPage();
+  attachDiagnostics(ctaPage, 'cta');
+  await openChat(ctaPage);
+  for (const label of ['Tìm tên miền', 'Tư vấn Hosting', 'Chọn SSL', 'Tôi cần hỗ trợ']) {
+    await ctaPage.getByRole('button', { name: label }).waitFor({ timeout: 15000 });
+  }
+  console.log('ESC_AGENT_STARTER_CTA_QA=PASS count=4');
+
+  const contactResponsePromise = ctaPage.waitForResponse(r => r.url().includes('/api/agent/chat') && r.request().method() === 'POST', { timeout: 60000 });
+  await ctaPage.locator('#chat-input').fill('hotline');
+  await ctaPage.locator('#chat-form').evaluate(form => form.requestSubmit());
+  const contactResponse = await contactResponsePromise;
+  assert(contactResponse.ok(), `CTA contact chat HTTP ${contactResponse.status()}`);
+  const contactBody = await contactResponse.json();
+  assert(Array.isArray(contactBody?.suggestions) && contactBody.suggestions.length >= 1, `Contextual suggestions missing from API: ${JSON.stringify(contactBody).slice(0,1000)}`);
+  await ctaPage.getByRole('button', { name: 'Tư vấn Hosting' }).waitFor({ timeout: 30000 });
+  await ctaPage.getByRole('button', { name: 'Tìm tên miền' }).waitFor({ timeout: 30000 });
+  console.log('ESC_AGENT_CONTEXTUAL_CTA_QA=PASS');
+  await ctaContext.close();
+
   // Agent and ESC UI are live production. Domain availability checks are mocked
   // because runners cannot reliably reach Member cross-origin. Cart add is NOT mocked:
   // it must pass through ESC's same-site proxy to the real Member API.
@@ -98,6 +121,11 @@ try {
   await waitForChatText(takenPage, 'đã được đăng ký');
   await takenPage.getByRole('button', { name: 'Đăng ký nhanesc.net.vn' }).waitFor({ timeout: 30000 });
   console.log('ESC_DOMAIN_TAKEN_QA=PASS domain=nhanesc.vn alternative=nhanesc.net.vn');
+  const takenSuggestionChips = await takenPage.locator('[data-starter-suggestions="true"]').count();
+  assert(takenSuggestionChips === 0, 'Starter CTA should not reappear after chat history exists');
+  const takenContextualText = (await takenPage.locator('#chat-messages').textContent()) || '';
+  assert(!takenContextualText.includes('Tư vấn Hosting cho tên miền'), 'Contextual chips should be suppressed while transactional domain actions are present');
+  console.log('ESC_AGENT_ACTION_PRIORITY_QA=PASS');
 
   // Regression: follow-up questions mentioning a concrete domain must preserve the
   // domain_check action through Agent sanitization. The UI keeps its loading bubble

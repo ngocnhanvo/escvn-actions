@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=deploy origin-aware Member cart add proxy for agent registration
-astro_sha=8600ea640695c01383fa55c7994600b5e1dcee0a
+reason=deploy resolved domain history finalization in chat widget
+astro_sha=cfa838a98c3b17f77b9db72a39ad619f9a88fdb5
 controller_sha=current-vps-buildweb
 force=1

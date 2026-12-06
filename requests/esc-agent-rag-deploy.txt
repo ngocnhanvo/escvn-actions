@@ -1,2 +1,2 @@
-source_sha=148dec7ad8ca55c43f0235d44aac8d569272bd87
-reason=Deploy fee RAG regression fix so pending domain checks do not hide published domain fee evidence
+source_sha=9b696fc8bda5f5703b99bea4468c11ee75113b7b
+reason=Deploy resolved domain history finalization so server history stores the final checked result

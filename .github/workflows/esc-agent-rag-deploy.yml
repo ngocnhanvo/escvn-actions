@@ -55,6 +55,8 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          php -l wp-content/mu-plugins/esc-agent.php
+          php -l wp-content/mu-plugins/esc-agent/src/Core/Context.php
           php -l wp-content/mu-plugins/esc-agent/src/Core/Agent.php
           php -l wp-content/mu-plugins/esc-agent/src/Core/SkillExecutor.php
           php -l wp-content/mu-plugins/esc-agent/src/Core/RagIndex.php
@@ -91,6 +93,8 @@ jobs:
           ftp = ftplib.FTP_TLS(context=ssl_ctx, timeout=25)
           base = '/domains/admin.esc.vn/public_html/wp-content/mu-plugins'
           names = [
+              'esc-agent.php',
+              'esc-agent/src/Core/Context.php',
               'esc-agent/src/Core/RagIndex.php',
               'esc-agent/src/Core/SkillExecutor.php',
               'esc-agent/src/Skills/CheckDomainSkill.php',
@@ -153,7 +157,7 @@ jobs:
                   if entry['backup']:
                       chdir(entry['relative'])
                       ftp.delete(entry['backup'])
-              print('ESC_RAG_FTPS=PASS published=' + str(len(published)) + ' verified_all=7')
+              print('ESC_RAG_FTPS=PASS published=' + str(len(published)) + ' verified_all=9')
           except Exception:
               for entry in reversed(published):
                   try:

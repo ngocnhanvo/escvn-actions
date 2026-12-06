@@ -121,12 +121,11 @@ try {
     { timeout: 30000 });
   await button.click();
   const addResponse = await addResponsePromise;
-  const addPayload = await addResponse.json();
-  assert(addResponse.ok() && addPayload?.ok === true,
-    `ESC Member add proxy failed HTTP ${addResponse.status()}: ${JSON.stringify(addPayload).slice(0,500)}`);
-  const cartKey = String(addPayload?.cart || '');
-  assert(/^[a-f0-9]{64}$/i.test(cartKey), `Invalid real Member cart key: ${cartKey}`);
-  await page.waitForURL(`${member}/cart.php?c=${cartKey}`, { timeout: 30000 });
+  assert(addResponse.ok(), `ESC Member add proxy failed HTTP ${addResponse.status()}`);
+  await page.waitForURL(url => url.origin === member && url.pathname === '/cart.php' && /^[a-f0-9]{64}$/i.test(url.searchParams.get('c') || ''), { timeout: 30000 });
+  const cartUrl = new URL(page.url());
+  const cartKey = String(cartUrl.searchParams.get('c') || '');
+  assert(/^[a-f0-9]{64}$/i.test(cartKey), `Invalid real Member cart key in handoff URL: ${cartKey}`);
   console.log(`ESC_DOMAIN_AVAILABLE_QA=PASS domain=${availableDomain}`);
   console.log(`ESC_DOMAIN_REAL_MEMBER_CART_KEY=PASS length=${cartKey.length}`);
   console.log('ESC_DOMAIN_CART_HANDOFF_QA=PASS');

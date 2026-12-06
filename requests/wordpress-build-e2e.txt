@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=deploy dynamic domain suggestions from current ESC product catalog
-astro_sha=3c6dd713ac96fc90c40d1710929f5114155ecc68
+reason=deploy VN domain-family suggestion priority fix
+astro_sha=67e20dfde0a75e0c24e9b323f3059b82c0115418
 controller_sha=current-vps-buildweb
 force=1

@@ -1,2 +1,2 @@
-source_sha=4c326688022d057d6659df00632480e15a383d75
-reason=Deploy history finalization matching target domains independent of pending wording
+source_sha=c9376b0c7ae56ccdc1c2eeb0ca4dac4f5ae7d08a
+reason=Deploy history finalize binding to exact user turn for multi-domain runtime checks

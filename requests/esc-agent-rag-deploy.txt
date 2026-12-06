@@ -1,2 +1,2 @@
-source_sha=1d33db2c43f87f71a8dfabeb9031cab34cdddf3b
-reason=Deploy historical time-scoped promotion retrieval so past-period questions augment live Skills with public RAG evidence
+source_sha=e7fde7c11bcec94bb11ef274aecaa10ba2a5210d
+reason=Deploy relative-time RAG grounding so historical questions rank evidence from the correct month and year

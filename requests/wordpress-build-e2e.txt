@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=deploy VN domain-family suggestion priority fix
-astro_sha=67e20dfde0a75e0c24e9b323f3059b82c0115418
+reason=deploy explicit Member cart view button after agent add
+astro_sha=d6691e05e0ed58cae612d18bf34df2c009544f67
 controller_sha=current-vps-buildweb
 force=1

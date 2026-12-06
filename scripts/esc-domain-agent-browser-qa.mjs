@@ -146,6 +146,34 @@ try {
   assert(!reopenedText.includes('Đang kiểm tra trạng thái nhan.vn'), `Reopened chat rendered pending follow-up placeholder: ${reopenedText}`);
   console.log('ESC_DOMAIN_HISTORY_FINALIZE_QA=PASS persisted=1 reopened=1 followup=1');
 
+  // Regression: a user phrase may trigger several runtime domain checks even though
+  // the original user text contains no literal domain. The resolved bot reply must
+  // still be persisted and survive reopen.
+  const multiMessage = 'tôi tên võ ngọc nhân thì có những tên miền .vn nào còn';
+  const multiResponsePromise = takenPage.waitForResponse(r => r.url().includes('/api/agent/chat') && r.request().method() === 'POST', { timeout: 60000 });
+  await takenPage.locator('#chat-input').fill(multiMessage);
+  await takenPage.locator('#chat-form').evaluate(form => form.requestSubmit());
+  const multiResponse = await multiResponsePromise;
+  assert(multiResponse.ok(), `Multi-domain chat HTTP ${multiResponse.status()}`);
+  const multiBody = await multiResponse.json();
+  const multiActions = Array.isArray(multiBody?.actions) ? multiBody.actions.filter(a => a?.type === 'domain_check') : [];
+  assert(multiActions.length >= 1, `Multi-domain query emitted no runtime checks: ${JSON.stringify(multiBody).slice(0,1200)}`);
+  await takenPage.waitForTimeout(9000);
+  const multiText = (await takenPage.locator('#chat-messages').textContent()) || '';
+  assert(multiText.includes('võ ngọc nhân') || multiText.includes('vongocnhan') || multiText.includes('vonhan'), `Multi-domain reply missing expected content: ${multiText}`);
+  const multiHistory = await takenPage.evaluate(async (sid) => {
+    const response = await fetch(`/api/agent/history?sessionId=${encodeURIComponent(sid)}`, { cache: 'no-store' });
+    return { status: response.status, body: await response.json() };
+  }, sessionId);
+  assert(multiHistory.status === 200 && Array.isArray(multiHistory.body), `Multi-domain history API failed: ${JSON.stringify(multiHistory)}`);
+  const lastMultiBot = [...multiHistory.body].reverse().find(item => item?.sender === 'bot');
+  assert(lastMultiBot?.message && !lastMultiBot.message.includes('Đang kiểm tra trạng thái'), `Multi-domain resolved bot reply was not persisted: ${JSON.stringify(lastMultiBot)}`);
+  await takenPage.locator('#close-chat-btn').click();
+  await takenPage.locator('#widget-toggle').click();
+  await takenPage.locator('#ai-agent-btn').click();
+  await waitForChatText(takenPage, String(lastMultiBot.message).slice(0, 20));
+  console.log('ESC_MULTI_DOMAIN_HISTORY_REOPEN_QA=PASS');
+
   await takenContext.close();
 
   const availableContext = await browser.newContext();

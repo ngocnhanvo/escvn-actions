@@ -12,6 +12,7 @@ import urllib.request
 
 SESSION = 'esc-rag-e2e-' + re.sub(r'[^0-9]', '', os.getenv('GITHUB_RUN_ID', '0'))
 CHAT_URL = 'https://esc.vn/api/agent/chat'
+MEMBER_CHECK_URL = 'https://member.esc.vn/checkdomain/checkdomain_member.php'
 CLEAR_URL = 'https://admin.esc.vn/wp-json/esc/v1/clear-chat-history'
 HISTORY_URL = 'https://admin.esc.vn/wp-json/esc/v1/chat-history?session_id=' + urllib.parse.quote(SESSION)
 
@@ -41,6 +42,18 @@ def cleanup():
 
 def main():
     try:
+        member_domain = 'nhanesc.vn'
+        member_payload = urllib.parse.urlencode({'domain': member_domain}).encode()
+        member_request = urllib.request.Request(
+            MEMBER_CHECK_URL + '?domain=' + urllib.parse.quote(member_domain),
+            method='POST', data=member_payload,
+            headers={'Content-Type':'application/x-www-form-urlencoded', 'User-Agent':'ESC-Domain-Probe/1.0'}
+        )
+        with urllib.request.urlopen(member_request, timeout=20) as member_response:
+            member_raw = member_response.read(1000).decode('utf-8', errors='replace').strip()
+        member_preview = re.sub(r'\s+', ' ', member_raw)[:180]
+        print(f'ESC_MEMBER_DOMAIN_PROBE http=200 raw={member_preview}', flush=True)
+
         result = load(CHAT_URL, 'POST', {'message': 'thế đuôi .ad.vn bao nhiêu tiền', 'sessionId': SESSION})
         text = str(result.get('reply', '')) if isinstance(result, dict) else ''
         quoted_price = bool(re.search(r'\d[\d.]*\s*(?:đ|đồng|vnđ)', text, re.I))

@@ -1,2 +1,2 @@
-source_sha=58f0deee2aef37c3f250f11e833fd37bbd614752
-purpose=Verify concrete domain registration intent checks live availability while preserving RAG promotion and conversation grounding
+source_sha=dbf1af49a788d973b1fc4f71f42d4dd20481fd37
+purpose=Probe Member check-domain response and verify concrete domain registration live availability after Member adapter deployment

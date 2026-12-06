@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=deploy resilient browser domain checks with same-site fallback
-astro_sha=d387526a14e944d9720d3e2ecb7d4342760a8988
+reason=deploy Member cart domain authority for agent registration
+astro_sha=95665dd0953829507af599f1ccd8a174b2b9df63
 controller_sha=current-vps-buildweb
 force=1

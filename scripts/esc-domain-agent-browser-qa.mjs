@@ -155,6 +155,10 @@ try {
   await button.click();
   const addResponse = await addResponsePromise;
   assert(addResponse.ok(), `ESC Member add proxy failed HTTP ${addResponse.status()}`);
+  await page.getByRole('button', { name: 'Xem giỏ hàng' }).waitFor({ timeout: 30000 });
+  assert(new URL(page.url()).origin === site, `Chat redirected before explicit cart click: ${page.url()}`);
+  console.log('ESC_DOMAIN_CART_STAY_ON_SITE_QA=PASS');
+  await page.getByRole('button', { name: 'Xem giỏ hàng' }).click();
   await page.waitForURL(url => url.origin === member && url.pathname === '/cart.php' && /^[a-f0-9]{64}$/i.test(url.searchParams.get('c') || ''), { timeout: 30000 });
   const cartUrl = new URL(page.url());
   const cartKey = String(cartUrl.searchParams.get('c') || '');

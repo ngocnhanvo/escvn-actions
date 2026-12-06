@@ -168,11 +168,16 @@ try {
   assert(multiHistory.status === 200 && Array.isArray(multiHistory.body), `Multi-domain history API failed: ${JSON.stringify(multiHistory)}`);
   const lastMultiBot = [...multiHistory.body].reverse().find(item => item?.sender === 'bot');
   assert(lastMultiBot?.message && !lastMultiBot.message.includes('Đang kiểm tra trạng thái'), `Multi-domain resolved bot reply was not persisted: ${JSON.stringify(lastMultiBot)}`);
+  const persistedDomains = String(lastMultiBot.message).match(/[a-z0-9-]+\.(?:[a-z]{2,6}\.)?vn/gi) || [];
+  assert(persistedDomains.length >= 1, `Multi-domain persisted reply has no domain marker: ${JSON.stringify(lastMultiBot)}`);
+  const reopenMarker = persistedDomains[0].toLowerCase();
   await takenPage.locator('#close-chat-btn').click();
   await takenPage.locator('#widget-toggle').click();
   await takenPage.locator('#ai-agent-btn').click();
-  await waitForChatText(takenPage, String(lastMultiBot.message).slice(0, 20));
-  console.log('ESC_MULTI_DOMAIN_HISTORY_REOPEN_QA=PASS');
+  await waitForChatText(takenPage, reopenMarker);
+  const multiReopenedText = ((await takenPage.locator('#chat-messages').textContent()) || '').toLowerCase();
+  assert(multiReopenedText.includes(reopenMarker), `Multi-domain bot reply disappeared after reopen: marker=${reopenMarker} text=${multiReopenedText}`);
+  console.log(`ESC_MULTI_DOMAIN_HISTORY_REOPEN_QA=PASS marker=${reopenMarker}`);
 
   await takenContext.close();
 

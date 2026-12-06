@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=deploy resolved agent domain availability actions
-astro_sha=efb64a20b1b9792aaefe459eedc20957645aa921
+reason=deploy browser-side agent domain availability actions
+astro_sha=eecf479dae5374bb890a58b6bf1842f07d3bee6b
 controller_sha=current-vps-buildweb
 force=1

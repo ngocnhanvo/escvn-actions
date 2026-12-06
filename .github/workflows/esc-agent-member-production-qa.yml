@@ -39,6 +39,18 @@ jobs:
                       if i+1<attempts: time.sleep(2*(i+1))
               raise last
 
+          status,headers,marker_body=retry(lambda: request('https://esc.vn/esc-release.json'))
+          if status != 200:
+              raise SystemExit(f'RELEASE_MARKER_HTTP_FAIL status={status}')
+          try:
+              marker=json.loads(marker_body.decode('utf-8'))
+          except Exception:
+              raise SystemExit('RELEASE_MARKER_JSON_FAIL')
+          expected='1ab775d0c788dce0a856e2b2cf6daee4d80f1ff5'
+          if marker.get('branch') != 'master' or marker.get('target') != 'esc.vn' or marker.get('commit') != expected:
+              raise SystemExit('RELEASE_MARKER_SHA_MISMATCH got='+str(marker.get('commit')))
+          print('ESC_PRODUCTION_SHA=PASS '+expected)
+
           status,headers,body=retry(lambda: request('https://esc.vn/agent/embed.js'))
           if status != 200:
               raise SystemExit(f'EMBED_HTTP_FAIL status={status}')

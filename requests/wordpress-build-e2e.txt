@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=deploy production Member cart default for agent registration
-astro_sha=ace983b476703b74393d47ce86e32106bf9faf69
+reason=deploy forced production Member host for agent registration
+astro_sha=c8431fda6eb2a0f866ce0a9644ddabf77194b971
 controller_sha=current-vps-buildweb
 force=1

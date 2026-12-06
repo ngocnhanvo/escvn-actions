@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=deploy explicit Member cart view button after agent add
-astro_sha=d6691e05e0ed58cae612d18bf34df2c009544f67
+reason=deploy multiline auto-grow chat input
+astro_sha=494f49dc4ea965beae4f001e6954d57c2bf7a289
 controller_sha=current-vps-buildweb
 force=1

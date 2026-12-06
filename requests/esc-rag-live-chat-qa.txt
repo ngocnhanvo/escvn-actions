@@ -1,2 +1,2 @@
-source_sha=1ad9946c9714aa5f054976f5f345818641378483
-purpose=Verify current pricing, new-domain evidence and ambiguous follow-up remain source-grounded after deep adjacent-context and planner-hint RAG deploy
+source_sha=1d33db2c43f87f71a8dfabeb9031cab34cdddf3b
+purpose=Verify historical November promotion evidence plus current pricing, new-domain evidence and ambiguous follow-up remain source-grounded

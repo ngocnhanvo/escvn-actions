@@ -64,6 +64,19 @@ def main():
             print('ESC_RAG_NEW_DOMAIN_LIVE_QA_REPLY=' + re.sub(r'\s+', ' ', fresh_text)[:800], flush=True)
             raise RuntimeError('New domain announcement was not retrieved with citation')
         print('ESC_RAG_NEW_DOMAIN_LIVE_QA=PASS', flush=True)
+        historical = load(CHAT_URL, 'POST', {
+            'message':'tháng trước có khuyến mãi gì ko',
+            'sessionId': SESSION,
+        })
+        historical_text = str(historical.get('reply', '')) if isinstance(historical, dict) else ''
+        historical_source = 'https://esc.vn/khuyen-mai' in historical_text or '/khuyen-mai' in historical_text
+        historical_window = '25-29/11/2026' in historical_text or ('25' in historical_text and '29/11/2026' in historical_text)
+        historical_offer = bool(re.search(r'black friday|bfh2026|bfv2026|70%|30%', historical_text, re.I))
+        print(f'ESC_RAG_HISTORICAL_PROMO_QA source={int(historical_source)} window={int(historical_window)} offer={int(historical_offer)}', flush=True)
+        if not (historical_source and historical_window and historical_offer):
+            print('ESC_RAG_HISTORICAL_PROMO_REPLY=' + re.sub(r'\s+', ' ', historical_text)[:1000], flush=True)
+            raise RuntimeError('Historical promotion question did not use the indexed November 2026 promotion evidence')
+        print('ESC_RAG_HISTORICAL_PROMO_QA=PASS', flush=True)
         # Conversation QA: the second turn is intentionally ambiguous and must
         # recover .ad.vn from the immediately preceding user turn. The answer
         # must remain grounded in public ESC sources, not just conversation text.

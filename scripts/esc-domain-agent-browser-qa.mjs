@@ -7,6 +7,12 @@ const fakeCart = 'a'.repeat(64);
 
 function assert(ok, message) { if (!ok) throw new Error(message); }
 
+function attachDiagnostics(page, label) {
+  page.on('console', msg => console.log(`BROWSER_CONSOLE[${label}] ${msg.type()}: ${msg.text()}`));
+  page.on('pageerror', error => console.log(`BROWSER_PAGEERROR[${label}] ${error.message}`));
+  page.on('requestfailed', req => console.log(`BROWSER_REQUESTFAILED[${label}] ${req.method()} ${req.url()} ${req.failure()?.errorText || ''}`));
+}
+
 async function openChat(page) {
   await page.goto(site, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.locator('#widget-toggle').click();
@@ -71,9 +77,12 @@ try {
   // because GitHub/Azure runners cannot reliably reach member.esc.vn cross-origin.
   const takenContext = await browser.newContext();
   const takenPage = await takenContext.newPage();
+  attachDiagnostics(takenPage, 'taken');
   await mockMember(takenPage, 'taken', 'nhanesc.vn');
   await openChat(takenPage);
   await ask(takenPage, 'Tui muốn đăng ký nhanesc.vn thì làm sao?', 'nhanesc.vn');
+  await takenPage.waitForTimeout(8000);
+  console.log('ESC_DOMAIN_TAKEN_CHAT_TEXT=' + JSON.stringify((await takenPage.locator('#chat-messages').textContent()) || ''));
   await waitForChatText(takenPage, 'nhanesc.vn');
   await waitForChatText(takenPage, 'đã được đăng ký');
   await takenPage.getByRole('button', { name: 'Đăng ký nhanesc.net' }).waitFor({ timeout: 30000 });
@@ -82,6 +91,7 @@ try {
 
   const availableContext = await browser.newContext();
   const page = await availableContext.newPage();
+  attachDiagnostics(page, 'available');
   const base = `escqa${runTag.replace(/\D/g, '').slice(-10) || Date.now()}`;
   const availableDomain = `${base}.com`;
   await mockMember(page, 'available', availableDomain);

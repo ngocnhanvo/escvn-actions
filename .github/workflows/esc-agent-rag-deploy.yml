@@ -56,11 +56,15 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           php -l wp-content/mu-plugins/esc-agent/src/Core/Agent.php
+          php -l wp-content/mu-plugins/esc-agent/src/Core/SkillExecutor.php
           php -l wp-content/mu-plugins/esc-agent/src/Core/RagIndex.php
+          php -l wp-content/mu-plugins/esc-agent/src/Skills/CheckDomainSkill.php
           php -l wp-content/mu-plugins/esc-agent/src/Skills/KnowledgeSearchSkill.php
           php -l wp-content/mu-plugins/esc-zz-agent-rag.php
           php -l wp-content/mu-plugins/esc-zzz-agent-rag-tablepress.php
+          php -l wp-content/mu-plugins/tests/esc-domain-agent-regression.php
           php -l wp-content/mu-plugins/tests/esc-rag-regression.php
+          php wp-content/mu-plugins/tests/esc-domain-agent-regression.php
           php wp-content/mu-plugins/tests/esc-rag-regression.php
           php wp-content/mu-plugins/tests/esc-rag-tablepress-addon-regression.php
       - name: Publish RAG code by authenticated FTPS with checksum and rollback
@@ -88,6 +92,8 @@ jobs:
           base = '/domains/admin.esc.vn/public_html/wp-content/mu-plugins'
           names = [
               'esc-agent/src/Core/RagIndex.php',
+              'esc-agent/src/Core/SkillExecutor.php',
+              'esc-agent/src/Skills/CheckDomainSkill.php',
               'esc-agent/src/Skills/KnowledgeSearchSkill.php',
               'esc-agent/src/Core/Agent.php',
               'esc-zz-agent-rag.php',
@@ -147,7 +153,7 @@ jobs:
                   if entry['backup']:
                       chdir(entry['relative'])
                       ftp.delete(entry['backup'])
-              print('ESC_RAG_FTPS=PASS published=' + str(len(published)) + ' verified_all=5')
+              print('ESC_RAG_FTPS=PASS published=' + str(len(published)) + ' verified_all=7')
           except Exception:
               for entry in reversed(published):
                   try:

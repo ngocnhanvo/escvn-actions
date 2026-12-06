@@ -1,2 +1,2 @@
-source_sha=1ad9946c9714aa5f054976f5f345818641378483
-reason=Deploy deep RAG retrieval with adjacent long-document context and planner query hints while preserving source grounding
+source_sha=1d33db2c43f87f71a8dfabeb9031cab34cdddf3b
+reason=Deploy historical time-scoped promotion retrieval so past-period questions augment live Skills with public RAG evidence

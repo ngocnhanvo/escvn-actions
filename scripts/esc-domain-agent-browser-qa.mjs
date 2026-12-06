@@ -3,6 +3,7 @@ import { chromium } from 'playwright';
 const site = 'https://esc.vn';
 const member = 'https://member.esc.vn';
 const runTag = String(process.env.GITHUB_RUN_ID || Date.now());
+const runAttempt = String(process.env.GITHUB_RUN_ATTEMPT || '1');
 
 function assert(ok, message) { if (!ok) throw new Error(message); }
 
@@ -117,7 +118,7 @@ try {
   const availableContext = await browser.newContext();
   const page = await availableContext.newPage();
   attachDiagnostics(page, 'available');
-  const base = `escqa${runTag.replace(/\D/g, '').slice(-10) || Date.now()}`;
+  const base = `escqa${runTag.replace(/\D/g, '').slice(-8)}${runAttempt.replace(/\D/g, '').slice(-2) || '1'}`;
   const availableDomain = `${base}.com`;
   await mockMember(page, 'available', availableDomain);
   await openChat(page);

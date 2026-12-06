@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=deploy forced production Member host for agent registration
-astro_sha=c8431fda6eb2a0f866ce0a9644ddabf77194b971
+reason=deploy chat history race fix for agent domain registration
+astro_sha=09c76c9ed7fce68e6ce5117f4d10a6d9dd65c316
 controller_sha=current-vps-buildweb
 force=1

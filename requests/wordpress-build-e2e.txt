@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=deploy history finalize retry so resolved domain result persists after reopen
-astro_sha=20e67ba343fe9127ff536fbc4b3b477db42e8778
+reason=deploy history-before-render race fix so final domain result appears only after history persistence completes
+astro_sha=945d378531caa48715711c0a5bef761e85b7afff
 controller_sha=current-vps-buildweb
 force=1

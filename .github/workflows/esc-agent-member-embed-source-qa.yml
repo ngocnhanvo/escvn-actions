@@ -54,7 +54,7 @@ jobs:
             ['Nắm vào đây để kéo di chuyển',embed],
             ['esc-phone',embed],
             ['esc-zalo',embed],
-            ['data-state',embed],
+            ['script.dataset.state',embed],
             ['initialState',embed],
             ['menu-open',embed],
             ['esc-toggle',embed],

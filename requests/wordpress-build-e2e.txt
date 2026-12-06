@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=deploy starter and contextual CTA suggestions for ESC Agent
-astro_sha=d974cd9e4df7a512d0669e55478ea4939e68d1d7
+reason=deploy hide starter CTAs after first user message
+astro_sha=686cd2c8b10fa465793a0e8ceb57f8639a0800b2
 controller_sha=current-vps-buildweb
 force=1

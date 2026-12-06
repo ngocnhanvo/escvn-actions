@@ -60,6 +60,7 @@ jobs:
             ['/agent/window-behavior.js',widget],
             ['ESC_AGENT_WINDOW_BEHAVIOR',widget],
             ['https://member.esc.vn',cors],
+            ['https://id.esc.vn',cors],
             ['https://esc.vn',cors],
             ['embedCorsOptions',chat],
             ['withEmbedCors',check],

@@ -1,2 +1,2 @@
-source_sha=3017bbc5254792e09f6e93be6653288d0790969f
-reason=Deploy structured contextual CTA suggestions for ESC Agent
+source_sha=8a900d4c8a8e37782e6078248f86e424362007c2
+reason=Deploy CTA intent classification from user message instead of reply URLs

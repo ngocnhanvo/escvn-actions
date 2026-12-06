@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=deploy hide starter CTAs after first user message
-astro_sha=686cd2c8b10fa465793a0e8ceb57f8639a0800b2
+reason=deploy starter CTA history-load race fix
+astro_sha=580cda02674d1639662b4cefb79dd520cf23e328
 controller_sha=current-vps-buildweb
 force=1

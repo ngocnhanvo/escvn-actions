@@ -1,2 +1,2 @@
-source_sha=dbf1af49a788d973b1fc4f71f42d4dd20481fd37
-reason=Deploy Member API adapter so concrete domain registration checks resolve live availability reliably
+source_sha=186b3c71d00f0737eeffd809ca018751f49e527f
+reason=Deploy intent-only domain registration adapter so WordPress no longer calls Member and Astro resolves realtime availability

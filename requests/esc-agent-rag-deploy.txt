@@ -1,2 +1,2 @@
-source_sha=9cc64ee40fb776d8b4e7b85fc83364eaa36729c6
-reason=Deploy final-only domain history so pending domain placeholders are never persisted
+source_sha=4c326688022d057d6659df00632480e15a383d75
+reason=Deploy history finalization matching target domains independent of pending wording

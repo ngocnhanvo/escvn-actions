@@ -14,6 +14,10 @@ async function openChat(page) {
   await page.locator('#chat-input').waitFor({ state: 'visible', timeout: 15000 });
 }
 
+async function waitForChatText(page, needle, timeout = 30000) {
+  await page.waitForFunction((needle) => document.querySelector('#chat-messages')?.textContent?.includes(needle), needle, { timeout });
+}
+
 async function ask(page, message, expectedDomain) {
   const responsePromise = page.waitForResponse(r => r.url().includes('/api/agent/chat') && r.request().method() === 'POST', { timeout: 60000 });
   await page.locator('#chat-input').fill(message);
@@ -77,7 +81,8 @@ try {
   await mockMember(takenPage, 'taken', 'nhanesc.vn');
   await openChat(takenPage);
   await ask(takenPage, 'Tui muốn đăng ký nhanesc.vn thì làm sao?', 'nhanesc.vn');
-  await takenPage.getByText(/nhanesc\.vn.*đã được đăng ký/i).waitFor({ timeout: 30000 });
+  await waitForChatText(takenPage, 'nhanesc.vn');
+  await waitForChatText(takenPage, 'đã được đăng ký');
   await takenPage.getByRole('button', { name: 'Đăng ký nhanesc.net' }).waitFor({ timeout: 30000 });
   console.log('ESC_DOMAIN_TAKEN_QA=PASS domain=nhanesc.vn alternative=nhanesc.net');
   await takenContext.close();
@@ -89,7 +94,8 @@ try {
   const getAddCalls = await mockMember(page, 'available', availableDomain);
   await openChat(page);
   await ask(page, `Tui muốn đăng ký ${availableDomain} thì làm sao?`, availableDomain);
-  await page.getByText(new RegExp(`${availableDomain.replace('.', '\\.') }.*còn trống`, 'i')).waitFor({ timeout: 30000 });
+  await waitForChatText(page, availableDomain);
+  await waitForChatText(page, 'hiện còn trống');
   const button = page.getByRole('button', { name: `Đăng ký ${availableDomain}` });
   await button.waitFor({ timeout: 30000 });
   await button.click();

@@ -55,10 +55,19 @@ jobs:
           if status != 200:
               raise SystemExit(f'EMBED_HTTP_FAIL status={status}')
           text=body.decode('utf-8','replace')
-          for needle in ('attachShadow','/api/agent/chat','/api/agent/history','/api/checkdomain','/api/member-cart/add','member_domain_add','member_service_add','esc_member_cart'):
+          for needle in ('attachShadow','/api/agent/chat','/api/agent/history','/api/checkdomain','/api/member-cart/add','member_domain_add','member_service_add','esc_member_cart','/agent/window-behavior.js','esc-phone','esc-zalo','Nắm vào đây để kéo di chuyển'):
               if needle not in text:
                   raise SystemExit('EMBED_CONTRACT_MISSING '+needle)
           print('ESC_AGENT_EMBED_PRODUCTION=PASS bytes='+str(len(body)))
+
+          status,headers,window_body=retry(lambda: request('https://esc.vn/agent/window-behavior.js'))
+          if status != 200:
+              raise SystemExit(f'WINDOW_BEHAVIOR_HTTP_FAIL status={status}')
+          window_text=window_body.decode('utf-8','replace')
+          for needle in ('ESC_AGENT_WINDOW_BEHAVIOR','pointerdown','setPointerCapture','pointermove'):
+              if needle not in window_text:
+                  raise SystemExit('WINDOW_BEHAVIOR_CONTRACT_MISSING '+needle)
+          print('ESC_AGENT_WINDOW_BEHAVIOR_PRODUCTION=PASS bytes='+str(len(window_body)))
 
           origin={'Origin':'https://member.esc.vn','Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'content-type'}
           for path in ('/api/agent/chat','/api/checkdomain','/api/member-cart/add'):

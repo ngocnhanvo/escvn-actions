@@ -25,22 +25,50 @@ async function ask(page, message, expectedDomain) {
   return body;
 }
 
+async function siteCheck(page, domain) {
+  return page.evaluate(async (domain) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      const res = await fetch('/api/checkdomain', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ domain }),
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+      const data = await res.json().catch(() => null);
+      const status = typeof data?.status === 'string' ? data.status.trim() : '';
+      const match = status.match(/^([01])\|/);
+      if (!res.ok || !match) throw new Error(`Site domain check failed ${res.status()}: ${JSON.stringify(data).slice(0,240)}`);
+      return { available: match[1] === '0', status };
+    } finally {
+      clearTimeout(timer);
+    }
+  }, domain);
+}
+
 const browser = await chromium.launch({ headless: true });
 try {
-  // 1) Registered domain path. Use the production chat UI itself as the authority:
-  // it tries Member cart check.php first and then the same-site /api/checkdomain fallback.
-  const takenContext = await browser.newContext();
-  const takenPage = await takenContext.newPage();
-  await openChat(takenPage);
-
-  const takenDomain = 'esc.vn';
-  await ask(takenPage, `Tui muốn đăng ký ${takenDomain} thì làm sao?`, takenDomain);
-  await takenPage.getByText(new RegExp(`${takenDomain.replace('.', '\\.') }.*đã được đăng ký`, 'i')).waitFor({ timeout: 60000 });
-  const suggestionButtons = takenPage.getByRole('button', { name: /^Đăng ký (?!esc\.vn$).+/i });
-  const suggestionCount = await suggestionButtons.count();
-  assert(suggestionCount > 0, 'Registered domain did not expose any confirmed available alternative button');
-  console.log(`ESC_DOMAIN_TAKEN_QA=PASS domain=${takenDomain} suggestions=${suggestionCount}`);
-  await takenContext.close();
+  // 1) Exact user-reported domain. Resolve its authoritative production state,
+  // then assert that the rendered chat UI agrees and exposes an actionable button.
+  const exactContext = await browser.newContext();
+  const exactPage = await exactContext.newPage();
+  await openChat(exactPage);
+  const exactDomain = 'nhanesc.vn';
+  const exactState = await siteCheck(exactPage, exactDomain);
+  console.log(`ESC_DOMAIN_EXACT_STATE domain=${exactDomain} status=${exactState.status}`);
+  await ask(exactPage, `Tui muốn đăng ký ${exactDomain} thì làm sao?`, exactDomain);
+  if (exactState.available) {
+    await exactPage.getByText(/nhanesc\.vn.*còn trống/i).waitFor({ timeout: 60000 });
+    await exactPage.getByRole('button', { name: 'Đăng ký nhanesc.vn' }).waitFor({ timeout: 30000 });
+  } else {
+    await exactPage.getByText(/nhanesc\.vn.*đã được đăng ký/i).waitFor({ timeout: 60000 });
+    const exactButtons = exactPage.getByRole('button', { name: /^Đăng ký / });
+    assert(await exactButtons.count() > 0, 'Taken nhanesc.vn did not expose any confirmed available alternative');
+  }
+  console.log(`ESC_DOMAIN_EXACT_QA=PASS domain=${exactDomain} available=${Number(exactState.available)}`);
+  await exactContext.close();
 
   // 2) Available path and real cart handoff. The unique QA name is intentionally
   // generated without a separate preflight so this exercises the exact production

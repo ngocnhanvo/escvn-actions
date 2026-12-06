@@ -1,2 +1,2 @@
-source_sha=1d33db2c43f87f71a8dfabeb9031cab34cdddf3b
-purpose=Verify historical November promotion evidence plus current pricing, new-domain evidence and ambiguous follow-up remain source-grounded
+source_sha=94728d914d384204a5102da8b99d7e4b83070555
+purpose=Verify current promotions merge canonical /khuyen-mai evidence, historical promotion timing, current pricing, new-domain evidence and conversation grounding

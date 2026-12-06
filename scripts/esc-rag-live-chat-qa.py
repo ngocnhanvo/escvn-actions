@@ -77,6 +77,23 @@ def main():
             print('ESC_RAG_HISTORICAL_PROMO_REPLY=' + re.sub(r'\s+', ' ', historical_text)[:1000], flush=True)
             raise RuntimeError('Historical promotion question did not use the indexed November 2026 promotion evidence')
         print('ESC_RAG_HISTORICAL_PROMO_QA=PASS', flush=True)
+        current_promo = load(CHAT_URL, 'POST', {
+            'message':'Hiện tại thì có khuyến mãi gì bạn',
+            'sessionId': SESSION,
+        })
+        current_promo_text = str(current_promo.get('reply', '')) if isinstance(current_promo, dict) else ''
+        current_promo_source = 'https://esc.vn/khuyen-mai' in current_promo_text or '/khuyen-mai' in current_promo_text
+        current_promo_markers = sum(bool(re.search(pattern, current_promo_text, re.I)) for pattern in (
+            r'30%', r'\.io\.vn', r'\.biz\.vn', r'globalsign', r'ssl', r'tên miền việt nam'
+        ))
+        current_promo_false_negative = bool(re.search(r'chưa có chương trình giảm giá riêng cho\s+all|không có khuyến mãi', current_promo_text, re.I))
+        black_friday = bool(re.search(r'bfh2026|bfv2026|black friday|25-29/11/2026', current_promo_text, re.I))
+        black_friday_labeled_past = (not black_friday) or bool(re.search(r'đã kết thúc|đã hết hạn|hết hạn|tháng trước|25-29/11/2026', current_promo_text, re.I))
+        print(f'ESC_RAG_CURRENT_PROMO_QA source={int(current_promo_source)} markers={current_promo_markers} false_negative={int(current_promo_false_negative)} expired_ok={int(black_friday_labeled_past)}', flush=True)
+        if not (current_promo_source and current_promo_markers >= 2 and not current_promo_false_negative and black_friday_labeled_past):
+            print('ESC_RAG_CURRENT_PROMO_REPLY=' + re.sub(r'\s+', ' ', current_promo_text)[:1400], flush=True)
+            raise RuntimeError('Current promotion question did not merge canonical promotion evidence correctly')
+        print('ESC_RAG_CURRENT_PROMO_QA=PASS', flush=True)
         # Conversation QA: the second turn is intentionally ambiguous and must
         # recover .ad.vn from the immediately preceding user turn. The answer
         # must remain grounded in public ESC sources, not just conversation text.

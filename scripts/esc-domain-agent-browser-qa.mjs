@@ -48,7 +48,13 @@ async function mockMember(page, mode, targetDomain) {
       if (url.pathname === '/api/cart/check.php') {
         const domain = String(url.searchParams.get('d') || '').toLowerCase();
         let available = mode === 'available' && domain === targetDomain;
-        if (mode === 'taken') available = domain === 'nhanesc.net';
+        if (mode === 'taken') available = [
+          'nhanesc.net',
+          'nhan.net.vn',
+          'nhan.ap.vn',
+          'nhan.ad.vn',
+          'nhan.on.vn',
+        ].includes(domain);
         return new Response(JSON.stringify({
           ok: true, available, busy: available ? '0' : '1', product_id: 1,
           is_vn: domain.endsWith('.vn'), is_premium: false, domain, years: 1, total: 100000,
@@ -85,12 +91,28 @@ try {
   // Regression: follow-up questions mentioning a concrete domain must preserve the
   // domain_check action through Agent sanitization. The UI keeps its loading bubble
   // until the real result is resolved instead of showing the pending placeholder.
+  const catalogResult = await takenPage.evaluate(async () => {
+    const response = await fetch('/api/agent/domain-tlds', { cache: 'no-store' });
+    return { status: response.status, body: await response.json() };
+  });
+  assert(catalogResult.status === 200 && Array.isArray(catalogResult.body?.tlds), `Domain TLD catalog failed: ${JSON.stringify(catalogResult)}`);
+  for (const tld of ['.net.vn', '.ap.vn', '.ad.vn', '.on.vn']) {
+    assert(catalogResult.body.tlds.includes(tld), `Production domain catalog missing ${tld}: ${JSON.stringify(catalogResult.body)}`);
+  }
+  console.log('ESC_DOMAIN_TLD_CATALOG_QA=PASS tlds=.net.vn,.ap.vn,.ad.vn,.on.vn');
+
   await ask(takenPage, 'còn nhan.vn thì sao', 'nhan.vn');
   await waitForChatText(takenPage, 'nhan.vn');
   await waitForChatText(takenPage, 'nhan.vn đã được đăng ký');
   const followupText = (await takenPage.locator('#chat-messages').textContent()) || '';
   assert(!followupText.includes('Đang kiểm tra trạng thái nhan.vn'), `Follow-up placeholder remained visible: ${followupText}`);
+  for (const domain of ['nhan.net.vn', 'nhan.ap.vn', 'nhan.ad.vn', 'nhan.on.vn']) {
+    await waitForChatText(takenPage, domain);
+    await takenPage.getByRole('button', { name: `Đăng ký ${domain}` }).waitFor({ timeout: 30000 });
+  }
+  assert(!followupText.includes('Chưa tìm được tên gần giống còn trống'), `Dynamic suggestions were not found: ${followupText}`);
   console.log('ESC_DOMAIN_FOLLOWUP_ACTION_QA=PASS domain=nhan.vn');
+  console.log('ESC_DOMAIN_DYNAMIC_SUGGESTIONS_QA=PASS alternatives=nhan.net.vn,nhan.ap.vn,nhan.ad.vn,nhan.on.vn');
 
   const aiStorageKey = await takenPage.locator('#ai-chat-box').getAttribute('data-ai-id');
   assert(aiStorageKey, 'Missing chat storage key');

@@ -239,6 +239,54 @@ try {
   console.log(`ESC_DOMAIN_REAL_MEMBER_CART_KEY=PASS length=${cartKey.length}`);
   console.log('ESC_DOMAIN_CART_HANDOFF_QA=PASS');
   await availableContext.close();
+
+  // Non-domain services use the same Member cart UX as domains, but skip the
+  // availability check. The Agent must emit a service action backed by the
+  // WooCommerce Member mapping, then stay on ESC until the visitor chooses
+  // "Xem giỏ hàng".
+  const serviceContext = await browser.newContext();
+  const servicePage = await serviceContext.newPage();
+  attachDiagnostics(servicePage, 'service');
+  await openChat(servicePage);
+
+  const serviceResponsePromise = servicePage.waitForResponse(r =>
+    r.url().includes('/api/agent/chat') && r.request().method() === 'POST',
+    { timeout: 60000 });
+  await servicePage.locator('#chat-input').fill('Tôi muốn mua Sectigo PositiveSSL DV');
+  await servicePage.locator('#chat-form').evaluate(form => form.requestSubmit());
+  const serviceResponse = await serviceResponsePromise;
+  assert(serviceResponse.ok(), `Service Agent chat HTTP ${serviceResponse.status()}`);
+  const serviceBody = await serviceResponse.json();
+  const serviceActions = Array.isArray(serviceBody?.actions) ? serviceBody.actions : [];
+  const serviceAction = serviceActions.find(a =>
+    a?.type === 'member_service_add' &&
+    Number(a?.product_id) > 0 &&
+    String(a?.service_type || '').trim() !== ''
+  );
+  assert(serviceAction,
+    `Agent did not emit member_service_add for Sectigo PositiveSSL DV: ${JSON.stringify(serviceBody).slice(0,1400)}`);
+  console.log(`ESC_SERVICE_ACTION_QA=PASS product_id=${serviceAction.product_id} type=${serviceAction.service_type}`);
+
+  const serviceButton = servicePage.locator('#chat-messages button').filter({ hasText: 'Thêm' }).last();
+  await serviceButton.waitFor({ timeout: 30000 });
+  const serviceAddResponsePromise = servicePage.waitForResponse(r =>
+    r.url() === `${site}/api/member-cart/add` && r.request().method() === 'POST',
+    { timeout: 30000 });
+  await serviceButton.click();
+  const serviceAddResponse = await serviceAddResponsePromise;
+  assert(serviceAddResponse.ok(), `ESC service Member add proxy failed HTTP ${serviceAddResponse.status()}`);
+  const servicePostData = serviceAddResponse.request().postData() || '';
+  assert(servicePostData.includes('product_id=') && servicePostData.includes('type='),
+    `Service add payload missing product mapping: ${servicePostData}`);
+  assert(!/(?:^|&)domain=/.test(servicePostData),
+    `Non-domain service unexpectedly used domain flow: ${servicePostData}`);
+  await servicePage.getByRole('button', { name: 'Xem giỏ hàng' }).waitFor({ timeout: 30000 });
+  assert(new URL(servicePage.url()).origin === site,
+    `Service chat redirected before explicit cart click: ${servicePage.url()}`);
+  console.log('ESC_SERVICE_CART_STAY_ON_SITE_QA=PASS');
+  console.log('ESC_SERVICE_CART_SKIP_DOMAIN_CHECK_QA=PASS');
+  await serviceContext.close();
+
   console.log('ESC_DOMAIN_AGENT_BROWSER_QA=PASS');
   console.log('ESC_DOMAIN_MEMBER_ADD=REAL_PRODUCTION_PROXY');
 } finally {

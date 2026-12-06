@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=deploy authoritative domain availability fallback
+reason=diagnose authoritative domain availability build failure
 astro_sha=cafbc3daf4a474c57726ab9147fa8d4aa2f5b931
 controller_sha=current-vps-buildweb
 force=1

@@ -203,6 +203,8 @@ try {
         break;
       }
       if (status === 'error') {
+        console.error('WORDPRESS_DIRECT_QA_ERROR_DETAIL=' +
+          JSON.stringify(resultStatus.data?.data || resultStatus.data));
         throw new Error('WordPress direct VPS build failed: ' +
           (resultStatus.data?.data?.message || 'unknown'));
       }

@@ -1,2 +1,2 @@
-source_sha=94728d914d384204a5102da8b99d7e4b83070555
-purpose=Verify current promotions merge canonical /khuyen-mai evidence, historical promotion timing, current pricing, new-domain evidence and conversation grounding
+source_sha=58f0deee2aef37c3f250f11e833fd37bbd614752
+purpose=Verify concrete domain registration intent checks live availability while preserving RAG promotion and conversation grounding

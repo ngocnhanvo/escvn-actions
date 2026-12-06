@@ -94,6 +94,18 @@ def main():
             print('ESC_RAG_CURRENT_PROMO_REPLY=' + re.sub(r'\s+', ' ', current_promo_text)[:1400], flush=True)
             raise RuntimeError('Current promotion question did not merge canonical promotion evidence correctly')
         print('ESC_RAG_CURRENT_PROMO_QA=PASS', flush=True)
+
+        domain_question = 'tui muốn đăng ký nhanesc.vn thì làm sao'
+        domain_public = load(CHAT_URL, 'POST', {'message':domain_question, 'sessionId': SESSION})
+        domain_text = str(domain_public.get('reply', '')) if isinstance(domain_public, dict) else ''
+        domain_checked = bool(re.search(r'còn trống|đã (?:được )?đăng ký', domain_text, re.I))
+        domain_unknown = bool(re.search(r'chưa có dữ liệu|chưa.*xác nhận.*còn trống|không thể kiểm tra tự động', domain_text, re.I))
+        print(f'ESC_DOMAIN_REGISTER_LIVE_QA checked={int(domain_checked)} unknown={int(domain_unknown)}', flush=True)
+        if not domain_checked or domain_unknown:
+            print('ESC_DOMAIN_REGISTER_REPLY=' + re.sub(r'\s+', ' ', domain_text)[:900], flush=True)
+            raise RuntimeError('Concrete domain registration intent did not check live availability')
+        print('ESC_DOMAIN_REGISTER_LIVE_QA=PASS', flush=True)
+
         # Conversation QA: the second turn is intentionally ambiguous and must
         # recover .ad.vn from the immediately preceding user turn. The answer
         # must remain grounded in public ESC sources, not just conversation text.

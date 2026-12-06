@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=deploy chat history race fix for agent domain registration
-astro_sha=09c76c9ed7fce68e6ce5117f4d10a6d9dd65c316
+reason=deploy same-site Member cart add proxy for agent registration
+astro_sha=30d5ab7079e076cd3ea56842721aab3625d18269
 controller_sha=current-vps-buildweb
 force=1

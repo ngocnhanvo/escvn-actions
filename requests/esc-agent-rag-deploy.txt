@@ -1,2 +1,2 @@
-source_sha=58f0deee2aef37c3f250f11e833fd37bbd614752
-reason=Deploy concrete domain registration flow so the agent checks availability first and returns Member cart actions for available domains or alternatives
+source_sha=dbf1af49a788d973b1fc4f71f42d4dd20481fd37
+reason=Deploy Member API adapter so concrete domain registration checks resolve live availability reliably

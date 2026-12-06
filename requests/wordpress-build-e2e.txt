@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=deploy multi-domain history finalize binding to current user turn
-astro_sha=8733cce5923c90cd88fdcb7f4462aa5e43f79c0c
+reason=deploy starter and contextual CTA suggestions for ESC Agent
+astro_sha=d974cd9e4df7a512d0669e55478ea4939e68d1d7
 controller_sha=current-vps-buildweb
 force=1

@@ -69,8 +69,24 @@ async function findCaptchaInput() {
   return null;
 }
 
+async function robustGoto(url, label) {
+  let lastError = null;
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      await page.goto(url, { waitUntil: 'commit', timeout: 45000 });
+      await page.waitForLoadState('domcontentloaded', { timeout: 30000 }).catch(() => {});
+      return;
+    } catch (error) {
+      lastError = error;
+      console.warn(`${label} navigation attempt ${attempt}/3 failed: ${String(error?.message || error).slice(0, 180)}`);
+      if (attempt < 3) await new Promise(resolve => setTimeout(resolve, attempt * 1500));
+    }
+  }
+  throw lastError || new Error(`${label} navigation failed`);
+}
+
 async function login() {
-  await page.goto(`${origin}/wp-admin/`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await robustGoto(`${origin}/wp-admin/`, 'WordPress admin');
   const userInput = page.locator('#user_login');
 
   if (!(await visible(userInput))) {
@@ -101,10 +117,7 @@ async function login() {
 
 try {
   await login();
-  await page.goto(`${origin}/wp-admin/admin.php?page=vcs-build-trigger`, {
-    waitUntil: 'domcontentloaded',
-    timeout: 60000,
-  });
+  await robustGoto(`${origin}/wp-admin/admin.php?page=vcs-build-trigger`, 'Build Website page');
 
   await page.waitForFunction(() => Boolean(globalThis.vcsBuild?.ajax_url && globalThis.vcsBuild?.nonce), null, {
     timeout: 30000,

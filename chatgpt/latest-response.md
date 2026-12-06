@@ -1,22 +1,28 @@
 # Phản hồi ChatGPT mới nhất — ESC.VN
-- Ngày: 2026-12-06 02:04 (Asia/Ho_Chi_Minh)
+- Ngày: 2026-12-06 11:57 (Asia/Ho_Chi_Minh)
 - Project: ESC.VN
-- Repository: ngocnhanvo/escvn-php + ngocnhanvo/escvn-actions
+- Repository: ngocnhanvo/escvn-astro + ngocnhanvo/escvn-actions
 - Branch: `master` + `main`
 - Trạng thái: DONE
 
-Đã hoàn tất nâng cấp Chatbox Agent/RAG ESC từ tra cứu đơn lẻ sang hội thoại nhiều lượt và truy hồi nội dung chuyên sâu, vẫn giữ kiến trúc local BM25 không embedding/vector DB.
+Đúng, luồng này đang thêm vào **giỏ Member**, hoàn toàn không đi qua WooCommerce.
 
-- PHP `582f5e8a53abde732aee75095560176c830d6805` (`feat(agent): make local RAG conversation-aware`): RAG nhận ngữ cảnh hội thoại, retry KnowledgeSearch rỗng bằng local RAG, bổ sung RAG cho câu hỏi phân tích/khắc phục, synthesis dùng lịch sử chỉ để hiểu tham chiếu nhưng Skill/RAG vẫn là nguồn sự thật.
-- PHP `1ad9946c9714aa5f054976f5f345818641378483` (`feat(agent): deepen local RAG retrieval`): câu hỏi phân tích lấy thêm chunk liền kề cùng nguồn để tránh trả lời đúng nhưng nông; keyword Planner chỉ dùng làm query hint khi lexical search yếu, không được dùng làm bằng chứng.
-- Regression cuối: PASS `deep adjacent context, planner rescue, contextual follow-up, analytical augmentation, domain fee table, BM25, locale, no DB, unpublish`.
-- Deploy production lần cuối `47557110541`: PASS FTPS checksum/rollback; chỉ publish `RagIndex.php` và `esc-zz-agent-rag.php`; WordPress smoke HTTP 302 PASS.
-- Index production giữ nguyên schema, không cần rebuild: `1834` documents / `6384` Vietnamese chunks.
-- Live QA production cuối `47557347488`: PASS giá có nguồn, `.on.vn/.ad.vn/.ap.vn` có nguồn, follow-up mơ hồ giữ đúng chủ đề + ý nghĩa, cleanup session PASS.
-- QA đã được sửa để phân biệt giá bán ESC hiện hành với lệ phí pháp lý tham khảo; không ép `50.000/100.000` thành giá bán hiện tại. Lượt live hiện trả giá `.ad.vn` có nguồn từ bảng giá ESC.
-- Một thử nghiệm cache index trong cùng PHP request đã bị regression chặn vì có thể giữ index cũ sau khi file đổi; tối ưu đó đã được loại bỏ trước commit cuối, không có mặt trên production.
+Đã xử lý dứt điểm lỗi nút bị treo ở “Đang thêm vào giỏ…”:
 
-Không thay đổi dữ liệu CMS, không thêm embedding/vector DB, không phát sinh truy vấn WordPress SQL trên đường search index và không cần rebuild index.
+- Nguyên nhân gốc: browser trước đây POST trực tiếp cross-origin sang `member.esc.vn/api/cart/add.php` và không có timeout; QA cũ lại mock Member network nên không bắt được lỗi production thật.
+- Đã chuyển thao tác add cart sang proxy same-site `/api/member-cart/add`: browser gọi ESC, server ESC gọi Member production.
+- Proxy có timeout 8 giây; Member chậm hoặc mất kết nối sẽ trả lỗi rõ ràng thay vì spinner vô hạn.
+- Lỗi build do đặt test trong `src/pages/api` đã được sửa; bản route-safe là Astro `840781498b0aa5126aecd4c90857449d7a1e7335`.
+- QA thật sau deploy bắt thêm lỗi Member trả `403 origin_not_allowed`; đã sửa proxy forward `Origin: https://esc.vn` và `Referer: https://esc.vn/` tại Astro `8600ea640695c01383fa55c7994600b5e1dcee0a`.
+- Deploy production run `47610403164`: PASS.
+- Browser QA production rerun `47610077942`: PASS toàn bộ:
+  - `nhanesc.vn` đã đăng ký → gợi ý `nhanesc.net`: PASS.
+  - Domain trống → CTA đăng ký: PASS.
+  - Member trả cart key thật 64 ký tự: `ESC_DOMAIN_REAL_MEMBER_CART_KEY=PASS length=64`.
+  - Chuyển sang `member.esc.vn/cart.php?c=<cart-key>`: `ESC_DOMAIN_CART_HANDOFF_QA=PASS`.
+  - `ESC_DOMAIN_MEMBER_ADD=REAL_PRODUCTION_PROXY`.
+
+Nếu tab ESC đang mở từ trước lúc deploy, F5 một lần để lấy JS mới. Sau đó nút đăng ký domain sẽ đi vào **Member cart thật**, không phải Woo và không còn treo vô hạn.
 
 Chế độ code: auto-build
 Cổng ghi source: source-commit-actions (chưa có giá trị)

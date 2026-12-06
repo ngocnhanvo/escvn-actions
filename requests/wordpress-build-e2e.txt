@@ -1,5 +1,2 @@
-ESC_WORDPRESS_BUILD_E2E
-reason=deploy starter CTA history-load race fix
-astro_sha=580cda02674d1639662b4cefb79dd520cf23e328
-controller_sha=current-vps-buildweb
-force=1
+ESC Agent skeleton loading deploy request
+source_sha=0c5188a5962a16caba68f6803afaf9ba0293e1c4

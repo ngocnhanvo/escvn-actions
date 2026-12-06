@@ -1,2 +1,2 @@
-source_sha=8a900d4c8a8e37782e6078248f86e424362007c2
-reason=Deploy CTA intent classification from user message instead of reply URLs
+Deploy ESC Agent product cart actions
+source_sha=988402a3ced87f7ef4da616189c10f00c99390f7

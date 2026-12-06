@@ -46,7 +46,7 @@ jobs:
               marker=json.loads(marker_body.decode('utf-8'))
           except Exception:
               raise SystemExit('RELEASE_MARKER_JSON_FAIL')
-          expected='abd45082b0507a8ef640bca34028ad5d4a1e07a7'
+          expected='73dcac037f275b0643c2fd84f468ea20b53bb95e'
           if marker.get('branch') != 'master' or marker.get('target') != 'esc.vn' or marker.get('commit') != expected:
               raise SystemExit('RELEASE_MARKER_SHA_MISMATCH got='+str(marker.get('commit')))
           print('ESC_PRODUCTION_SHA=PASS '+expected)
@@ -55,7 +55,7 @@ jobs:
           if status != 200:
               raise SystemExit(f'EMBED_HTTP_FAIL status={status}')
           text=body.decode('utf-8','replace')
-          for needle in ('attachShadow','/api/agent/chat','/api/agent/history','/api/checkdomain','/api/member-cart/add','member_domain_add','member_service_add','esc_member_cart','/agent/window-behavior.js','esc-phone','esc-zalo','Nắm vào đây để kéo di chuyển'):
+          for needle in ('attachShadow','/api/agent/chat','/api/agent/history','/api/checkdomain','/api/member-cart/add','member_domain_add','member_service_add','esc_member_cart','/agent/window-behavior.js','esc-phone','esc-zalo','Nắm vào đây để kéo di chuyển','script.dataset.state','initialState','menu-open','esc-toggle','setState'):
               if needle not in text:
                   raise SystemExit('EMBED_CONTRACT_MISSING '+needle)
           print('ESC_AGENT_EMBED_PRODUCTION=PASS bytes='+str(len(body)))

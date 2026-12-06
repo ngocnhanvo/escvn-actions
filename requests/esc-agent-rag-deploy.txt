@@ -1,2 +1,2 @@
-source_sha=186b3c71d00f0737eeffd809ca018751f49e527f
-reason=Deploy intent-only domain registration adapter so WordPress no longer calls Member and Astro resolves realtime availability
+source_sha=148dec7ad8ca55c43f0235d44aac8d569272bd87
+reason=Deploy fee RAG regression fix so pending domain checks do not hide published domain fee evidence

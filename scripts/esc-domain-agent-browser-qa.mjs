@@ -3,7 +3,6 @@ import { chromium } from 'playwright';
 const site = 'https://esc.vn';
 const member = 'https://member.esc.vn';
 const runTag = String(process.env.GITHUB_RUN_ID || Date.now());
-const fakeCart = 'a'.repeat(64);
 
 function assert(ok, message) { if (!ok) throw new Error(message); }
 
@@ -38,7 +37,7 @@ async function ask(page, message, expectedDomain) {
 }
 
 async function mockMember(page, mode, targetDomain) {
-  await page.addInitScript(({ mode, targetDomain, member, fakeCart }) => {
+  await page.addInitScript(({ mode, targetDomain, member }) => {
     const nativeFetch = window.fetch.bind(window);
     window.fetch = async (input, init) => {
       const raw = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
@@ -55,16 +54,9 @@ async function mockMember(page, mode, targetDomain) {
         }), { status: 200, headers: { 'content-type': 'application/json' } });
       }
 
-      if (url.pathname === '/api/cart/add.php') {
-        window.name = 'esc-domain-qa:add=1';
-        return new Response(JSON.stringify({
-          ok: true, cart: fakeCart, count: 1, cart_url: `${member}/cart.php?c=${fakeCart}`,
-        }), { status: 200, headers: { 'content-type': 'application/json' } });
-      }
-
       return nativeFetch(input, init);
     };
-  }, { mode, targetDomain, member, fakeCart });
+  }, { mode, targetDomain, member });
 
   await page.route(`${member}/cart.php**`, async route => {
     await route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>Member cart QA</title>' });
@@ -73,8 +65,9 @@ async function mockMember(page, mode, targetDomain) {
 
 const browser = await chromium.launch({ headless: true });
 try {
-  // Agent and ESC UI are live production. Only Member network calls are intercepted
-  // because GitHub/Azure runners cannot reliably reach member.esc.vn cross-origin.
+  // Agent and ESC UI are live production. Domain availability checks are mocked
+  // because runners cannot reliably reach Member cross-origin. Cart add is NOT mocked:
+  // it must pass through ESC's same-site proxy to the real Member API.
   const takenContext = await browser.newContext();
   const takenPage = await takenContext.newPage();
   attachDiagnostics(takenPage, 'taken');
@@ -101,13 +94,23 @@ try {
   await waitForChatText(page, 'hiện còn trống');
   const button = page.getByRole('button', { name: `Đăng ký ${availableDomain}` });
   await button.waitFor({ timeout: 30000 });
+  const addResponsePromise = page.waitForResponse(r =>
+    r.url() === `${site}/api/member-cart/add` && r.request().method() === 'POST',
+    { timeout: 30000 });
   await button.click();
-  await page.waitForURL(`${member}/cart.php?c=${fakeCart}`, { timeout: 30000 });
+  const addResponse = await addResponsePromise;
+  const addPayload = await addResponse.json();
+  assert(addResponse.ok() && addPayload?.ok === true,
+    `ESC Member add proxy failed HTTP ${addResponse.status()}: ${JSON.stringify(addPayload).slice(0,500)}`);
+  const cartKey = String(addPayload?.cart || '');
+  assert(/^[a-f0-9]{64}$/i.test(cartKey), `Invalid real Member cart key: ${cartKey}`);
+  await page.waitForURL(`${member}/cart.php?c=${cartKey}`, { timeout: 30000 });
   console.log(`ESC_DOMAIN_AVAILABLE_QA=PASS domain=${availableDomain}`);
+  console.log(`ESC_DOMAIN_REAL_MEMBER_CART_KEY=PASS length=${cartKey.length}`);
   console.log('ESC_DOMAIN_CART_HANDOFF_QA=PASS');
   await availableContext.close();
   console.log('ESC_DOMAIN_AGENT_BROWSER_QA=PASS');
-  console.log('ESC_DOMAIN_MEMBER_NETWORK=INTERCEPTED_CONTRACT');
+  console.log('ESC_DOMAIN_MEMBER_ADD=REAL_PRODUCTION_PROXY');
 } finally {
   await browser.close();
 }

@@ -1,2 +1,2 @@
-source_sha=e7fde7c11bcec94bb11ef274aecaa10ba2a5210d
-reason=Deploy relative-time RAG grounding so historical questions rank evidence from the correct month and year
+source_sha=94728d914d384204a5102da8b99d7e4b83070555
+reason=Deploy unified promotion retrieval so live Skill facts are merged with the canonical promotion page and full multi-card context

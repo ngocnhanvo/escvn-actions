@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=deploy domain actions with empty-process-env fix
-astro_sha=e89dea45c13c38a4c86fa9653c690b72e181f4c0
+reason=deploy domain actions after keeping tests out of Astro routes
+astro_sha=ca7ac0389b88a536a4a121ca52cb92597bd792e0
 controller_sha=current-vps-buildweb
 force=1

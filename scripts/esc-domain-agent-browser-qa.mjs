@@ -80,6 +80,17 @@ try {
   attachDiagnostics(takenPage, 'taken');
   await mockMember(takenPage, 'taken', 'nhanesc.vn');
   await openChat(takenPage);
+  const input = takenPage.locator('#chat-input');
+  const oneLineHeight = await input.evaluate(el => el.getBoundingClientRect().height);
+  await input.fill('Đây là một tin nhắn rất dài để kiểm tra ô nhập liệu có tự động xuống nhiều dòng giống ứng dụng nhắn tin trên điện thoại hay không, thay vì tiếp tục kéo dài theo chiều ngang.');
+  const multiLineHeight = await input.evaluate(el => el.getBoundingClientRect().height);
+  assert(multiLineHeight > oneLineHeight, `Chat input did not auto-grow: one=${oneLineHeight} multi=${multiLineHeight}`);
+  await input.press('Shift+Enter');
+  const valueAfterShiftEnter = await input.inputValue();
+  assert(valueAfterShiftEnter.includes('\n'), `Shift+Enter did not insert newline: ${JSON.stringify(valueAfterShiftEnter)}`);
+  await input.fill('');
+  await input.evaluate(el => el.dispatchEvent(new Event('input', { bubbles: true })));
+  console.log('ESC_CHAT_MULTILINE_INPUT_QA=PASS');
   await ask(takenPage, 'Tui muốn đăng ký nhanesc.vn thì làm sao?', 'nhanesc.vn');
   await takenPage.waitForTimeout(8000);
   console.log('ESC_DOMAIN_TAKEN_CHAT_TEXT=' + JSON.stringify((await takenPage.locator('#chat-messages').textContent()) || ''));

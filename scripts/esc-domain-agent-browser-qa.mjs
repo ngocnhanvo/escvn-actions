@@ -32,44 +32,37 @@ async function ask(page, message, expectedDomain) {
 }
 
 async function mockMember(page, mode, targetDomain) {
-  let addCalls = 0;
-  await page.route(`${member}/**`, async route => {
-    const request = route.request();
-    const url = new URL(request.url());
-    const cors = {
-      'access-control-allow-origin': site,
-      'access-control-allow-methods': 'GET, POST, OPTIONS',
-      'access-control-allow-headers': 'content-type',
-      'content-type': 'application/json',
+  await page.addInitScript(({ mode, targetDomain, member, fakeCart }) => {
+    const nativeFetch = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const raw = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
+      const url = new URL(raw, window.location.href);
+      if (url.origin !== member) return nativeFetch(input, init);
+
+      if (url.pathname === '/api/cart/check.php') {
+        const domain = String(url.searchParams.get('d') || '').toLowerCase();
+        let available = mode === 'available' && domain === targetDomain;
+        if (mode === 'taken') available = domain === 'nhanesc.net';
+        return new Response(JSON.stringify({
+          ok: true, available, busy: available ? '0' : '1', product_id: 1,
+          is_vn: domain.endsWith('.vn'), is_premium: false, domain, years: 1, total: 100000,
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+
+      if (url.pathname === '/api/cart/add.php') {
+        window.name = 'esc-domain-qa:add=1';
+        return new Response(JSON.stringify({
+          ok: true, cart: fakeCart, count: 1, cart_url: `${member}/cart.php?c=${fakeCart}`,
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+
+      return nativeFetch(input, init);
     };
-    if (request.method() === 'OPTIONS') {
-      await route.fulfill({ status: 204, headers: cors, body: '' });
-      return;
-    }
-    if (url.pathname === '/api/cart/check.php') {
-      const domain = String(url.searchParams.get('d') || '').toLowerCase();
-      let available = mode === 'available' && domain === targetDomain;
-      if (mode === 'taken') available = domain === 'nhanesc.net';
-      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({
-        ok: true, available, busy: available ? '0' : '1', product_id: 1,
-        is_vn: domain.endsWith('.vn'), is_premium: false, domain, years: 1, total: 100000,
-      }) });
-      return;
-    }
-    if (url.pathname === '/api/cart/add.php') {
-      addCalls++;
-      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({
-        ok: true, cart: fakeCart, count: 1, cart_url: `${member}/cart.php?c=${fakeCart}`,
-      }) });
-      return;
-    }
-    if (url.pathname === '/cart.php') {
-      await route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>Member cart QA</title>' });
-      return;
-    }
-    await route.abort('blockedbyclient');
+  }, { mode, targetDomain, member, fakeCart });
+
+  await page.route(`${member}/cart.php**`, async route => {
+    await route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>Member cart QA</title>' });
   });
-  return () => addCalls;
 }
 
 const browser = await chromium.launch({ headless: true });
@@ -91,7 +84,7 @@ try {
   const page = await availableContext.newPage();
   const base = `escqa${runTag.replace(/\D/g, '').slice(-10) || Date.now()}`;
   const availableDomain = `${base}.com`;
-  const getAddCalls = await mockMember(page, 'available', availableDomain);
+  await mockMember(page, 'available', availableDomain);
   await openChat(page);
   await ask(page, `Tui muốn đăng ký ${availableDomain} thì làm sao?`, availableDomain);
   await waitForChatText(page, availableDomain);
@@ -100,7 +93,7 @@ try {
   await button.waitFor({ timeout: 30000 });
   await button.click();
   await page.waitForURL(`${member}/cart.php?c=${fakeCart}`, { timeout: 30000 });
-  assert(getAddCalls() === 1, `Expected exactly one Member add.php call, got ${getAddCalls()}`);
+  assert(await page.evaluate(() => window.name) === 'esc-domain-qa:add=1', 'Production addMemberDomain did not call Member add.php exactly once');
   console.log(`ESC_DOMAIN_AVAILABLE_QA=PASS domain=${availableDomain}`);
   console.log('ESC_DOMAIN_CART_HANDOFF_QA=PASS');
   await availableContext.close();

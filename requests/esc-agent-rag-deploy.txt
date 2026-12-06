@@ -1,2 +1,2 @@
-source_sha=c9376b0c7ae56ccdc1c2eeb0ca4dac4f5ae7d08a
-reason=Deploy history finalize binding to exact user turn for multi-domain runtime checks
+source_sha=3017bbc5254792e09f6e93be6653288d0790969f
+reason=Deploy structured contextual CTA suggestions for ESC Agent

@@ -12,7 +12,6 @@ import urllib.request
 
 SESSION = 'esc-rag-e2e-' + re.sub(r'[^0-9]', '', os.getenv('GITHUB_RUN_ID', '0'))
 CHAT_URL = 'https://esc.vn/api/agent/chat'
-MEMBER_CHECK_URL = 'https://member.esc.vn/checkdomain/checkdomain_member.php'
 CLEAR_URL = 'https://admin.esc.vn/wp-json/esc/v1/clear-chat-history'
 HISTORY_URL = 'https://admin.esc.vn/wp-json/esc/v1/chat-history?session_id=' + urllib.parse.quote(SESSION)
 
@@ -42,18 +41,6 @@ def cleanup():
 
 def main():
     try:
-        member_domain = 'nhanesc.vn'
-        member_payload = urllib.parse.urlencode({'domain': member_domain}).encode()
-        member_request = urllib.request.Request(
-            MEMBER_CHECK_URL + '?domain=' + urllib.parse.quote(member_domain),
-            method='POST', data=member_payload,
-            headers={'Content-Type':'application/x-www-form-urlencoded', 'User-Agent':'ESC-Domain-Probe/1.0'}
-        )
-        with urllib.request.urlopen(member_request, timeout=20) as member_response:
-            member_raw = member_response.read(1000).decode('utf-8', errors='replace').strip()
-        member_preview = re.sub(r'\s+', ' ', member_raw)[:180]
-        print(f'ESC_MEMBER_DOMAIN_PROBE http=200 raw={member_preview}', flush=True)
-
         result = load(CHAT_URL, 'POST', {'message': 'thế đuôi .ad.vn bao nhiêu tiền', 'sessionId': SESSION})
         text = str(result.get('reply', '')) if isinstance(result, dict) else ''
         quoted_price = bool(re.search(r'\d[\d.]*\s*(?:đ|đồng|vnđ)', text, re.I))
@@ -113,10 +100,21 @@ def main():
         domain_text = str(domain_public.get('reply', '')) if isinstance(domain_public, dict) else ''
         domain_checked = bool(re.search(r'còn trống|đã (?:được )?đăng ký', domain_text, re.I))
         domain_unknown = bool(re.search(r'chưa có dữ liệu|chưa.*xác nhận.*còn trống|không thể kiểm tra tự động', domain_text, re.I))
-        print(f'ESC_DOMAIN_REGISTER_LIVE_QA checked={int(domain_checked)} unknown={int(domain_unknown)}', flush=True)
-        if not domain_checked or domain_unknown:
+        domain_actions = domain_public.get('actions', []) if isinstance(domain_public, dict) else []
+        domain_action_ok = bool(domain_actions) and all(
+            isinstance(action, dict)
+            and action.get('type') == 'member_domain_add'
+            and isinstance(action.get('domain'), str)
+            for action in domain_actions
+        )
+        exact_action = any(action.get('domain') == 'nhanesc.vn' for action in domain_actions if isinstance(action, dict))
+        taken = bool(re.search(r'đã (?:được )?đăng ký', domain_text, re.I))
+        action_matches_state = (taken and domain_action_ok and not exact_action) or ((not taken) and exact_action)
+        print(f'ESC_DOMAIN_REGISTER_LIVE_QA checked={int(domain_checked)} unknown={int(domain_unknown)} actions={len(domain_actions)} state_match={int(action_matches_state)}', flush=True)
+        if not domain_checked or domain_unknown or not domain_action_ok or not action_matches_state:
             print('ESC_DOMAIN_REGISTER_REPLY=' + re.sub(r'\s+', ' ', domain_text)[:900], flush=True)
-            raise RuntimeError('Concrete domain registration intent did not check live availability')
+            print('ESC_DOMAIN_REGISTER_ACTIONS=' + json.dumps(domain_actions, ensure_ascii=False)[:900], flush=True)
+            raise RuntimeError('Concrete domain registration intent did not return usable Member cart actions')
         print('ESC_DOMAIN_REGISTER_LIVE_QA=PASS', flush=True)
 
         # Conversation QA: the second turn is intentionally ambiguous and must

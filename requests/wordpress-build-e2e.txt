@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=deploy route-safe Member cart add proxy for agent registration
-astro_sha=840781498b0aa5126aecd4c90857449d7a1e7335
+reason=deploy origin-aware Member cart add proxy for agent registration
+astro_sha=8600ea640695c01383fa55c7994600b5e1dcee0a
 controller_sha=current-vps-buildweb
 force=1

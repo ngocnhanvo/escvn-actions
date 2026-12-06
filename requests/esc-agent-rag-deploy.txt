@@ -1,2 +1,2 @@
-source_sha=0e22c155b3ea03b9c5f260cc5ea89e4518100990
-reason=Deploy domain_check action preservation so follow-up domain questions wait for the real result
+source_sha=31be5f714c62e999e512959cb5b5c7fb27d88d25
+reason=Deploy follow-up domain history finalization so resolved checks replace pending history safely

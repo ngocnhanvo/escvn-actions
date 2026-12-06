@@ -32,6 +32,8 @@ jobs:
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
           const embed=fs.readFileSync('public/agent/embed.js','utf8');
+          const windowBehavior=fs.readFileSync('public/agent/window-behavior.js','utf8');
+          const widget=fs.readFileSync('src/astro/components/Tool/ContactWidget.astro','utf8');
           const cors=fs.readFileSync('src/lib/http/embedCors.ts','utf8');
           const chat=fs.readFileSync('src/pages/api/agent/chat.ts','utf8');
           const check=fs.readFileSync('src/pages/api/checkdomain.ts','utf8');
@@ -48,6 +50,15 @@ jobs:
             ['member_service_add',embed],
             ['esc_member_cart',embed],
             ['attachShadow',embed],
+            ['/agent/window-behavior.js',embed],
+            ['Nắm vào đây để kéo di chuyển',embed],
+            ['esc-phone',embed],
+            ['esc-zalo',embed],
+            ['ESC_AGENT_WINDOW_BEHAVIOR',windowBehavior],
+            ['pointerdown',windowBehavior],
+            ['setPointerCapture',windowBehavior],
+            ['/agent/window-behavior.js',widget],
+            ['ESC_AGENT_WINDOW_BEHAVIOR',widget],
             ['https://member.esc.vn',cors],
             ['https://esc.vn',cors],
             ['embedCorsOptions',chat],

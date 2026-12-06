@@ -1,0 +1,3 @@
+ESC_DOMAIN_AGENT_BROWSER_QA
+reason=verify production domain_check, available/taken resolution, suggestions and Member cart handoff
+astro_sha=ca7ac0389b88a536a4a121ca52cb92597bd792e0

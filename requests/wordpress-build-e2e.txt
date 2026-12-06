@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=deploy multiline auto-grow chat input
-astro_sha=494f49dc4ea965beae4f001e6954d57c2bf7a289
+reason=deploy multi-domain history finalize binding to current user turn
+astro_sha=8733cce5923c90cd88fdcb7f4462aa5e43f79c0c
 controller_sha=current-vps-buildweb
 force=1

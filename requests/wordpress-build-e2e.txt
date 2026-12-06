@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=deploy history-before-render race fix so final domain result appears only after history persistence completes
-astro_sha=945d378531caa48715711c0a5bef761e85b7afff
+reason=deploy dynamic domain suggestions from current ESC product catalog
+astro_sha=3c6dd713ac96fc90c40d1710929f5114155ecc68
 controller_sha=current-vps-buildweb
 force=1

@@ -1,0 +1,4 @@
+reason=diagnose repeated stage-3 failure after member cart same-site proxy
+source_sha=30d5ab7079e076cd3ea56842721aab3625d18269
+failed_wordpress_run=47608787898
+mode=read-only

@@ -1,0 +1,34 @@
+name: ESC VPS direct diagnose relay
+on:
+  push:
+    branches: [main]
+    paths:
+      - requests/esc-vps-direct-diagnose-relay.txt
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  dispatch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Dispatch existing read-only VPS diagnosis
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.SOURCE_REPO_PAT }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN" || { echo 'SOURCE_REPO_PAT missing'; exit 1; }
+          code=$(curl --silent --show-error --output /tmp/dispatch.out --write-out '%{http_code}' \
+            --max-time 20 --request POST \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H 'Accept: application/vnd.github+json' \
+            -H 'X-GitHub-Api-Version: 2022-11-28' \
+            https://api.github.com/repos/webnvnesc/vps-buildweb/actions/workflows/esc-vps-direct-diagnose.yml/dispatches \
+            --data '{"ref":"main"}')
+          if [[ "$code" != "204" ]]; then
+            echo "::error::VPS diagnosis dispatch failed (HTTP $code)"
+            cat /tmp/dispatch.out
+            exit 1
+          fi
+          echo 'ESC_VPS_DIAGNOSE_DISPATCH=PASS'

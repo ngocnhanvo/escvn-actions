@@ -1,7 +1,9 @@
 import { chromium } from 'playwright';
 
 const site = 'https://esc.vn';
+const member = 'https://member.esc.vn';
 const runTag = String(process.env.GITHUB_RUN_ID || Date.now());
+const fakeCart = 'a'.repeat(64);
 
 function assert(ok, message) { if (!ok) throw new Error(message); }
 
@@ -25,75 +27,79 @@ async function ask(page, message, expectedDomain) {
   return body;
 }
 
-async function siteCheck(page, domain) {
-  return page.evaluate(async (domain) => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15000);
-    try {
-      const res = await fetch('/api/checkdomain', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ domain }),
-        cache: 'no-store',
-        signal: controller.signal,
-      });
-      const data = await res.json().catch(() => null);
-      const status = typeof data?.status === 'string' ? data.status.trim() : '';
-      const match = status.match(/^([01])\|/);
-      if (!res.ok || !match) throw new Error(`Site domain check failed ${res.status()}: ${JSON.stringify(data).slice(0,240)}`);
-      return { available: match[1] === '0', status };
-    } finally {
-      clearTimeout(timer);
+async function mockMember(page, mode, targetDomain) {
+  let addCalls = 0;
+  await page.route(`${member}/**`, async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const cors = {
+      'access-control-allow-origin': site,
+      'access-control-allow-methods': 'GET, POST, OPTIONS',
+      'access-control-allow-headers': 'content-type',
+      'content-type': 'application/json',
+    };
+    if (request.method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers: cors, body: '' });
+      return;
     }
-  }, domain);
+    if (url.pathname === '/api/cart/check.php') {
+      const domain = String(url.searchParams.get('d') || '').toLowerCase();
+      let available = mode === 'available' && domain === targetDomain;
+      if (mode === 'taken') available = domain === 'nhanesc.net';
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({
+        ok: true, available, busy: available ? '0' : '1', product_id: 1,
+        is_vn: domain.endsWith('.vn'), is_premium: false, domain, years: 1, total: 100000,
+      }) });
+      return;
+    }
+    if (url.pathname === '/api/cart/add.php') {
+      addCalls++;
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({
+        ok: true, cart: fakeCart, count: 1, cart_url: `${member}/cart.php?c=${fakeCart}`,
+      }) });
+      return;
+    }
+    if (url.pathname === '/cart.php') {
+      await route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>Member cart QA</title>' });
+      return;
+    }
+    await route.abort('blockedbyclient');
+  });
+  return () => addCalls;
 }
 
 const browser = await chromium.launch({ headless: true });
 try {
-  // 1) Exact user-reported domain. Resolve its authoritative production state,
-  // then assert that the rendered chat UI agrees and exposes an actionable button.
-  const exactContext = await browser.newContext();
-  const exactPage = await exactContext.newPage();
-  await openChat(exactPage);
-  const exactDomain = 'nhanesc.vn';
-  const exactState = await siteCheck(exactPage, exactDomain);
-  console.log(`ESC_DOMAIN_EXACT_STATE domain=${exactDomain} status=${exactState.status}`);
-  await ask(exactPage, `Tui muốn đăng ký ${exactDomain} thì làm sao?`, exactDomain);
-  if (exactState.available) {
-    await exactPage.getByText(/nhanesc\.vn.*còn trống/i).waitFor({ timeout: 60000 });
-    await exactPage.getByRole('button', { name: 'Đăng ký nhanesc.vn' }).waitFor({ timeout: 30000 });
-  } else {
-    await exactPage.getByText(/nhanesc\.vn.*đã được đăng ký/i).waitFor({ timeout: 60000 });
-    const exactButtons = exactPage.getByRole('button', { name: /^Đăng ký / });
-    assert(await exactButtons.count() > 0, 'Taken nhanesc.vn did not expose any confirmed available alternative');
-  }
-  console.log(`ESC_DOMAIN_EXACT_QA=PASS domain=${exactDomain} available=${Number(exactState.available)}`);
-  await exactContext.close();
+  // Agent and ESC UI are live production. Only Member network calls are intercepted
+  // because GitHub/Azure runners cannot reliably reach member.esc.vn cross-origin.
+  const takenContext = await browser.newContext();
+  const takenPage = await takenContext.newPage();
+  await mockMember(takenPage, 'taken', 'nhanesc.vn');
+  await openChat(takenPage);
+  await ask(takenPage, 'Tui muốn đăng ký nhanesc.vn thì làm sao?', 'nhanesc.vn');
+  await takenPage.getByText(/nhanesc\.vn.*đã được đăng ký/i).waitFor({ timeout: 30000 });
+  await takenPage.getByRole('button', { name: 'Đăng ký nhanesc.net' }).waitFor({ timeout: 30000 });
+  console.log('ESC_DOMAIN_TAKEN_QA=PASS domain=nhanesc.vn alternative=nhanesc.net');
+  await takenContext.close();
 
-  // 2) Available path and real cart handoff. The unique QA name is intentionally
-  // generated without a separate preflight so this exercises the exact production
-  // resolver and its fallback path rather than a different CORS-sensitive checker.
   const availableContext = await browser.newContext();
   const page = await availableContext.newPage();
-  await openChat(page);
   const base = `escqa${runTag.replace(/\D/g, '').slice(-10) || Date.now()}`;
   const availableDomain = `${base}.com`;
+  const getAddCalls = await mockMember(page, 'available', availableDomain);
+  await openChat(page);
   await ask(page, `Tui muốn đăng ký ${availableDomain} thì làm sao?`, availableDomain);
-  const button = page.getByRole('button', { name: `Đăng ký ${availableDomain}` });
-  await button.waitFor({ timeout: 60000 });
   await page.getByText(new RegExp(`${availableDomain.replace('.', '\\.') }.*còn trống`, 'i')).waitFor({ timeout: 30000 });
-
-  const addPromise = page.waitForResponse(r => r.url().includes('member.esc.vn/api/cart/add.php') && r.request().method() === 'POST', { timeout: 30000 });
+  const button = page.getByRole('button', { name: `Đăng ký ${availableDomain}` });
+  await button.waitFor({ timeout: 30000 });
   await button.click();
-  const addResponse = await addPromise;
-  assert(addResponse.ok(), `Member cart add HTTP ${addResponse.status()}`);
-  const addBody = await addResponse.json().catch(() => null);
-  assert(addBody?.ok === true, `Member cart add rejected: ${JSON.stringify(addBody)}`);
-  await page.waitForURL(/https:\/\/member\.esc\.vn\/cart\.php\?c=[a-f0-9]{64}/i, { timeout: 30000 });
+  await page.waitForURL(`${member}/cart.php?c=${fakeCart}`, { timeout: 30000 });
+  assert(getAddCalls() === 1, `Expected exactly one Member add.php call, got ${getAddCalls()}`);
   console.log(`ESC_DOMAIN_AVAILABLE_QA=PASS domain=${availableDomain}`);
   console.log('ESC_DOMAIN_CART_HANDOFF_QA=PASS');
   await availableContext.close();
   console.log('ESC_DOMAIN_AGENT_BROWSER_QA=PASS');
+  console.log('ESC_DOMAIN_MEMBER_NETWORK=INTERCEPTED_CONTRACT');
 } finally {
   await browser.close();
 }

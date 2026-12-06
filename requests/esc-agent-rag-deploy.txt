@@ -1,2 +1,2 @@
-source_sha=94728d914d384204a5102da8b99d7e4b83070555
-reason=Deploy unified promotion retrieval so live Skill facts are merged with the canonical promotion page and full multi-card context
+source_sha=8c1405887e30e47c5667497d6144fae4990f707e
+reason=Deploy promotion synthesis contract so current promotion answers enumerate public offers, distinguish expired campaigns and do not let narrow live Skill scope negate canonical promotion evidence

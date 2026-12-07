@@ -1,5 +1,5 @@
 name: ESC Agent contextual CTA live QA
-# v2: Agent remembers prior requested fields until the visitor answers them.
+# v3: latest Agent request wins; unresolved prior fields remain available as fallback.
 
 on:
   push:
@@ -77,13 +77,35 @@ jobs:
           console.log('LIVE_CONTEXTUAL_CTA_STEP2=PASS',JSON.stringify(second));
 
           await page.getByRole('button',{name:'1.000–10.000 lượt/tháng',exact:true}).click();
-          const third=await waitForAny(['Có thanh toán online','Có nhiều video/ảnh','Không cần tính năng nặng']);
-          const expectedThird=['Có thanh toán online','Có nhiều video/ảnh','Không cần tính năng nặng'];
-          for(const x of expectedThird)if(!third.includes(x))throw new Error('Missing feature CTA '+x+'; got '+JSON.stringify(third));
-          console.log('LIVE_CONTEXTUAL_CTA_STEP3=PASS',JSON.stringify(third));
+          await page.waitForFunction(()=>{
+            const bots=[...document.querySelectorAll('#chat-messages > div.self-start')];
+            const bot=bots.at(-1);
+            return Boolean(bot && !bot.classList.contains('loading') && bot.querySelector('button.rounded-full'));
+          },null,{timeout:50000});
 
-          const botText=await page.locator('#chat-messages').innerText();
-          console.log('LIVE_CONTEXTUAL_CTA_BOT_TEXT_SAMPLE',JSON.stringify(botText.slice(-1200)));
+          const latestBot=page.locator('#chat-messages > div.self-start').last();
+          const latestState=await latestBot.evaluate(el=>{
+            const clone=el.cloneNode(true);
+            clone.querySelectorAll('button').forEach(node=>node.remove());
+            return {
+              text:(clone.textContent||'').replace(/\\s+/g,' ').trim(),
+              buttons:[...el.querySelectorAll('button.rounded-full')].map(node=>(node.textContent||'').trim())
+            };
+          });
+
+          const groups=[
+            {pattern:/(số\\s+(?:lượng\\s+)?website|bao\\s+nhiêu\\s+website)/i, expected:['1 website','2–5 website','Trên 5 website'], name:'website-count'},
+            {pattern:/(dung\\s+lượng(?:\\s+lưu\\s+trữ)?\\s+(?:dự\\s+kiến|cần|mong\\s+muốn)|bao\\s+nhiêu.{0,20}dung\\s+lượng)/i, expected:['Dưới 5 GB','5–20 GB','Trên 20 GB'], name:'storage'},
+            {pattern:/(người\\s+dùng\\s+đồng\\s+thời|truy\\s+cập\\s+đồng\\s+thời|cùng\\s+lúc|giờ\\s+cao\\s+điểm)/i, expected:['Dưới 20 người cùng lúc','20–100 người cùng lúc','Trên 100 người cùng lúc'], name:'concurrent'},
+            {pattern:/(thanh\\s+toán\\s+(?:trực\\s+tuyến|online)|đăng\\s+(?:nhiều\\s+)?video|lưu\\s+(?:nhiều\\s+)?ảnh)/i, expected:['Có thanh toán online','Có nhiều video/ảnh','Không cần tính năng nặng'], name:'features'}
+          ];
+          const matched=groups.find(group=>group.pattern.test(latestState.text));
+          if(!matched)throw new Error('Latest Agent reply asks an unrecognized next step; text='+JSON.stringify(latestState.text)+' buttons='+JSON.stringify(latestState.buttons));
+          for(const x of matched.expected){
+            if(!latestState.buttons.includes(x))throw new Error('Latest CTA does not follow '+matched.name+' request; missing '+x+'; state='+JSON.stringify(latestState));
+          }
+          if(latestState.buttons.includes('So sánh các gói phù hợp'))throw new Error('Generic hosting CTA overrode latest requested information');
+          console.log('LIVE_CONTEXTUAL_CTA_STEP3=PASS',JSON.stringify({matched:matched.name,...latestState}));
 
           try{
             await page.evaluate(async session=>{

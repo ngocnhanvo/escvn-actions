@@ -1,29 +1,16 @@
 # Phản hồi ChatGPT mới nhất — ESC.VN
-- Ngày: 2026-12-06 11:57 (Asia/Ho_Chi_Minh)
+- Ngày: 2026-12-07 11:18 (Asia/Ho_Chi_Minh)
 - Project: ESC.VN
-- Repository: ngocnhanvo/escvn-astro + ngocnhanvo/escvn-actions
+- Repository: ngocnhanvo/escvn-astro + webnvnesc/vps-buildweb + ngocnhanvo/escvn-actions
 - Branch: `master` + `main`
 - Trạng thái: DONE
 
-Đúng, luồng này đang thêm vào **giỏ Member**, hoàn toàn không đi qua WooCommerce.
+Xong rồi. Tui đã đổi theo rule chung trên ESC: mọi CTA mua hàng dùng Member mà **không có Member Product ID** sẽ tự chuyển thành **“Liên hệ”**, trỏ tới `/lien-he` (tiếng Anh: `/contact`), không gọi API Member và không còn hiện lỗi kỹ thuật “Gói chưa có Member Product ID”.
 
-Đã xử lý dứt điểm lỗi nút bị treo ở “Đang thêm vào giỏ…”:
+Trang chi tiết sản phẩm cũng dùng cùng hành vi: nếu thiếu Member Product ID thì hiển thị **Liên hệ** và nội dung tư vấn thân thiện thay vì thông báo cấu hình nội bộ.
 
-- Nguyên nhân gốc: browser trước đây POST trực tiếp cross-origin sang `member.esc.vn/api/cart/add.php` và không có timeout; QA cũ lại mock Member network nên không bắt được lỗi production thật.
-- Đã chuyển thao tác add cart sang proxy same-site `/api/member-cart/add`: browser gọi ESC, server ESC gọi Member production.
-- Proxy có timeout 8 giây; Member chậm hoặc mất kết nối sẽ trả lỗi rõ ràng thay vì spinner vô hạn.
-- Lỗi build do đặt test trong `src/pages/api` đã được sửa; bản route-safe là Astro `840781498b0aa5126aecd4c90857449d7a1e7335`.
-- QA thật sau deploy bắt thêm lỗi Member trả `403 origin_not_allowed`; đã sửa proxy forward `Origin: https://esc.vn` và `Referer: https://esc.vn/` tại Astro `8600ea640695c01383fa55c7994600b5e1dcee0a`.
-- Deploy production run `47610403164`: PASS.
-- Browser QA production rerun `47610077942`: PASS toàn bộ:
-  - `nhanesc.vn` đã đăng ký → gợi ý `nhanesc.net`: PASS.
-  - Domain trống → CTA đăng ký: PASS.
-  - Member trả cart key thật 64 ký tự: `ESC_DOMAIN_REAL_MEMBER_CART_KEY=PASS length=64`.
-  - Chuyển sang `member.esc.vn/cart.php?c=<cart-key>`: `ESC_DOMAIN_CART_HANDOFF_QA=PASS`.
-  - `ESC_DOMAIN_MEMBER_ADD=REAL_PRODUCTION_PROXY`.
-
-Nếu tab ESC đang mở từ trước lúc deploy, F5 một lần để lấy JS mới. Sau đó nút đăng ký domain sẽ đi vào **Member cart thật**, không phải Woo và không còn treo vô hạn.
+Source Astro đã lên `master` tại commit `4e2854e5ff5ea7ba6284d5bb895449419ebd9000`. Production run `47748177345` đã SUCCESS, xác nhận đúng source SHA, `BUILD_SUCCESS=PASS`, signed FTPS/activation PASS và `ESC_PRODUCTION_QA_PASS=PASS`. Production request run `47748159378` cũng SUCCESS.
 
 Chế độ code: auto-build
-Cổng ghi source: source-commit-actions (chưa có giá trị)
+Cổng ghi source: bypass
 Trạng thái: DONE — hoàn tất

@@ -1,30 +1,33 @@
 # Phản hồi ChatGPT mới nhất — ESC.VN
-- Ngày: 2026-12-07 12:05 (Asia/Ho_Chi_Minh)
+- Ngày: 2026-12-07 12:12 (Asia/Ho_Chi_Minh)
 - Project: ESC.VN
 - Repository: ngocnhanvo/escvn-astro + webnvnesc/vps-buildweb + ngocnhanvo/escvn-actions
 - Branch: `master` + `main`
 - Trạng thái: DONE
 
-Đã tinh chỉnh nút **Lên đầu trang** theo phản hồi giao diện:
+Đã đổi hành vi nút **Lên đầu trang** khi đi vào footer theo phương án opacity:
 
-- Giảm kích thước desktop từ 56×56 xuống **48×48**, bằng đúng nút chat hiện tại.
-- Giảm icon mũi tên và shadow để nhìn gọn hơn.
-- Khi footer bắt đầu đi vào viewport, nút tự ẩn hoàn toàn: opacity 0, pointer-events none, aria-hidden true, tabindex -1. Không còn che link pháp lý/copyright ở cuối trang.
-- Giữ vị trí giữa đáy màn hình khi còn ở vùng nội dung.
+- Kích thước giữ `48×48`, bằng nút chat.
+- Khi ở vùng nội dung: opacity 100%.
+- Khi footer đi vào viewport: nút vẫn giữ nguyên vị trí và **giảm xuống 40% opacity**, không bị ẩn.
+- Nút vẫn tương tác được, vẫn nằm trong tab order và không bị aria-hidden.
+- Hover hoặc keyboard focus trên footer sẽ đưa opacity trở lại 100%.
+- Khi đang ở đầu trang, nút vẫn ẩn như cũ.
 
-Source Astro `master`: `2d7edb5def74afc37ce660da1f2e37d31afbdd12`.
+Source Astro `master`: `2e36e5d392b5340809523ebe02dc24b4e7128e3d`.
 
 Production:
-- Request run `47753272895`: SUCCESS.
-- Build/deploy run `47753292792`: SUCCESS.
+- Request run `47754332684`: completed/success.
+- Build/deploy run `47754348352`: SUCCESS.
 - `BUILD_SUCCESS=PASS`, `DEPLOY_READY=PASS`, release-marker đúng SHA, `ESC_PRODUCTION_QA_PASS=PASS`.
 
-Browser QA production run `47753628756`: SUCCESS.
-- Back-to-top: 48×48.
-- Chat button: 48×48.
-- Trước footer: back-to-top opacity 1, pointer-events auto.
-- Ở cuối trang khi footer hiển thị: opacity 0, pointer-events none, aria-hidden true.
-- Workflow QA tạm đã được dọn sau khi nghiệm thu.
+Browser QA production run `47754477326`: SUCCESS.
+- Footer opacity: `0.4`.
+- Hover opacity: `1`.
+- Pointer events: `auto`.
+- `aria-hidden=false`.
+- Back-to-top: `48×48`; chat: `48×48`.
+- Workflow QA tạm đã được dọn sau nghiệm thu.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

@@ -1,0 +1,180 @@
+name: ESC Agent drag smooth QA
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/esc-agent-drag-smooth-qa.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      options: --ipc=host
+    steps:
+      - name: Install Playwright wrapper
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/esc-agent-drag-qa
+          cd /tmp/esc-agent-drag-qa
+          npm init -y >/dev/null
+          npm install --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0 >/dev/null
+
+      - name: Verify production release and smooth drag engine
+        shell: bash
+        env:
+          EXPECTED_SHA: 579d441050c8167192bc178d4db1a26ccc0851d2
+        run: |
+          set -euo pipefail
+          cd /tmp/esc-agent-drag-qa
+          cat > qa.mjs <<'NODE'
+          import { chromium } from 'playwright';
+
+          const expected = process.env.EXPECTED_SHA;
+          const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+          async function waitForRelease() {
+            for (let i = 0; i < 60; i++) {
+              try {
+                const r = await fetch('https://esc.vn/esc-release.json', { cache: 'no-store' });
+                if (r.ok) {
+                  const marker = await r.json();
+                  if (marker.commit === expected) {
+                    console.log('ESC_DRAG_RELEASE_SHA=PASS', expected);
+                    return;
+                  }
+                }
+              } catch {}
+              await sleep(3000);
+            }
+            throw new Error('Production release marker did not reach '+expected);
+          }
+
+          await waitForRelease();
+
+          const browser = await chromium.launch({ headless: true });
+          const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+          const page = await context.newPage();
+          await page.goto('https://esc.vn/', { waitUntil: 'networkidle', timeout: 60000 });
+
+          const version = await page.evaluate(() => window.ESC_AGENT_WINDOW_BEHAVIOR?.version);
+          if (version !== 2) throw new Error('Expected drag behavior version 2, got '+version);
+
+          await page.locator('#widget-toggle').click();
+          await page.locator('#ai-agent-btn').click();
+
+          const panel = page.locator('#ai-chat-box');
+          const header = page.locator('#chat-header');
+          await panel.waitFor({ state: 'visible', timeout: 10000 });
+          const before = await panel.boundingBox();
+          const hb = await header.boundingBox();
+          if (!before || !hb) throw new Error('Agent panel/header geometry missing');
+
+          const frameProbe = page.evaluate(() => new Promise(resolve => {
+            const deltas = [];
+            let last = performance.now();
+            const end = last + 1200;
+            function tick(now) {
+              deltas.push(now-last);
+              last = now;
+              if (now < end) requestAnimationFrame(tick);
+              else resolve(deltas);
+            }
+            requestAnimationFrame(tick);
+          }));
+
+          await page.mouse.move(hb.x + hb.width * 0.45, hb.y + hb.height * 0.5);
+          await page.mouse.down();
+          await page.mouse.move(hb.x - 260, hb.y - 150, { steps: 90 });
+          await page.mouse.up();
+
+          const after = await panel.boundingBox();
+          const post = await panel.evaluate(el => ({
+            transform: el.style.transform,
+            willChange: el.style.willChange,
+            dragging: el.classList.contains('esc-window-dragging'),
+            left: el.style.left,
+            top: el.style.top,
+          }));
+          if (!after) throw new Error('Agent panel geometry missing after drag');
+          if (Math.abs(after.x-before.x) < 80 || Math.abs(after.y-before.y) < 50) {
+            throw new Error('Panel did not follow real drag far enough: '+JSON.stringify({before,after}));
+          }
+          if (post.transform || post.willChange || post.dragging) {
+            throw new Error('Drag compositor state was not cleaned after pointerup: '+JSON.stringify(post));
+          }
+
+          const deltas = await frameProbe;
+          const sorted = [...deltas].sort((a,b)=>a-b);
+          const p95 = sorted[Math.floor(sorted.length*0.95)] || 0;
+          const max = Math.max(...deltas);
+          console.log('ESC_AGENT_REAL_DRAG=PASS', JSON.stringify({
+            movedX: Math.round(after.x-before.x),
+            movedY: Math.round(after.y-before.y),
+            frames: deltas.length,
+            frameP95Ms: Number(p95.toFixed(2)),
+            frameMaxMs: Number(max.toFixed(2)),
+          }));
+
+          const stress = await page.evaluate(async () => {
+            const behavior = window.ESC_AGENT_WINDOW_BEHAVIOR;
+            if (!behavior || behavior.version !== 2) throw new Error('Behavior v2 unavailable');
+
+            const panel = document.createElement('div');
+            panel.style.cssText='position:fixed;left:600px;top:300px;width:320px;height:420px;background:white';
+            const header = document.createElement('div');
+            header.style.cssText='height:60px';
+            panel.appendChild(header);
+            document.body.appendChild(panel);
+
+            const originalRAF = window.requestAnimationFrame.bind(window);
+            const originalCancel = window.cancelAnimationFrame.bind(window);
+            let rafCalls = 0;
+            window.requestAnimationFrame = cb => {
+              rafCalls++;
+              return originalRAF(cb);
+            };
+            window.cancelAnimationFrame = id => originalCancel(id);
+
+            const destroy = behavior.init({ panel, header, margin: 10 });
+            const opts = { bubbles:true, pointerId:77, pointerType:'mouse', button:0 };
+            header.dispatchEvent(new PointerEvent('pointerdown', {...opts, clientX:700, clientY:330}));
+            for (let i=1;i<=500;i++) {
+              header.dispatchEvent(new PointerEvent('pointermove', {...opts, clientX:700-(i%280), clientY:330-(i%160)}));
+            }
+            header.dispatchEvent(new PointerEvent('pointerup', {...opts, clientX:460, clientY:210}));
+            await new Promise(r=>originalRAF(()=>originalRAF(r)));
+
+            const result = {
+              rafCalls,
+              left: parseFloat(panel.style.left),
+              top: parseFloat(panel.style.top),
+              transform: panel.style.transform,
+              willChange: panel.style.willChange,
+            };
+
+            destroy();
+            panel.remove();
+            window.requestAnimationFrame = originalRAF;
+            window.cancelAnimationFrame = originalCancel;
+            return result;
+          });
+
+          if (stress.rafCalls > 2) {
+            throw new Error('Pointermove events were not coalesced into animation frames: '+JSON.stringify(stress));
+          }
+          if (stress.transform || stress.willChange) {
+            throw new Error('Stress drag left compositor styles behind: '+JSON.stringify(stress));
+          }
+          console.log('ESC_AGENT_DRAG_BATCHING=PASS', JSON.stringify(stress));
+
+          await context.close();
+          await browser.close();
+          NODE
+          node qa.mjs

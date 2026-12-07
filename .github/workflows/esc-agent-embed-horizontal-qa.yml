@@ -37,7 +37,9 @@ jobs:
           const browser = await chromium.launch({ headless: true });
 
           async function openEmbed(attrs, viewport) {
-            const page = await browser.newPage({ viewportSize: viewport });
+            const context = await browser.newContext({ viewport });
+            const page = await context.newPage();
+            page.__qaContext = context;
             await page.setContent(`
               <!doctype html><html><body style="margin:0;min-height:1200px">
               <script src="https://esc.vn/agent/embed.js" data-state="bubble" ${attrs}></script>
@@ -66,7 +68,7 @@ jobs:
           if (verticalResult.layout !== 'vertical' || verticalResult.direction !== 'column' || !verticalResult.open) {
             throw new Error('Vertical backward compatibility failed: '+JSON.stringify(verticalResult));
           }
-          await vertical.close();
+          await vertical.__qaContext.close();
 
           for (const viewport of [{width:1280,height:800},{width:390,height:844}]) {
             const page = await openEmbed('data-menu-layout="horizontal"', viewport);
@@ -110,7 +112,7 @@ jobs:
               throw new Error('Horizontal menu overflows viewport: '+JSON.stringify(result));
             }
             console.log('ESC_AGENT_HORIZONTAL_QA_PASS', JSON.stringify({viewport, result}));
-            await page.close();
+            await page.__qaContext.close();
           }
 
           await browser.close();

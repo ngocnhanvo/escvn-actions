@@ -41,6 +41,7 @@ async function verifyPublic() {
         });
         assert.equal(layout.count, 7, 'Promotion card count changed');
         assert.ok(!layout.overlap && !layout.overflow, 'Layout overlap or mobile overflow');
+        await page.screenshot({ path: 'christmas-summary-' + viewport.width + '.png', fullPage: true });
         await detail.click();
         const modal = card.locator('.esc-modal-content');
         await modal.waitFor({ state: 'visible', timeout: 10000 });
@@ -55,6 +56,7 @@ async function verifyPublic() {
         assert.ok(image.loaded && image.width > 0 && image.height > 0 && new URL(image.src).pathname === BANNER_PATH, 'Uploaded Christmas PNG missing, broken, or replaced');
         assert.equal(await modal.locator('a[href="mailto:cskh@esc.vn"]').count(), 1, 'Modal email link missing');
         assert.ok(!text.includes('BFH2026') && !text.includes('BFV2026'), 'Black Friday details remain');
+        await page.screenshot({ path: 'christmas-details-' + viewport.width + '.png', fullPage: false });
         console.log('CHRISTMAS_PUBLIC_QA_PASS', JSON.stringify({ viewport, gridCards: layout.count, image: { width: image.width, height: image.height, src: image.src }, details: true }));
       } finally { await page.close(); }
     }

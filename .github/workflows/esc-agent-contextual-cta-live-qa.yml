@@ -1,4 +1,5 @@
 name: ESC Agent contextual CTA live QA
+# v2: Agent remembers prior requested fields until the visitor answers them.
 
 on:
   push:

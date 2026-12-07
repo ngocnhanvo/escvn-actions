@@ -1,0 +1,116 @@
+name: ESC Back to Top visual QA
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/esc-back-to-top-qa.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: esc-back-to-top-visual-qa
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      options: --ipc=host
+    steps:
+      - name: Install Playwright JavaScript wrapper only
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/esc-backtop-qa
+          cd /tmp/esc-backtop-qa
+          npm init -y >/dev/null
+          npm install --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0 >/dev/null
+
+      - name: Verify desktop and mobile placement and behavior
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd /tmp/esc-backtop-qa
+          cat > qa.mjs <<'NODE'
+          import { chromium } from 'playwright';
+
+          const browser = await chromium.launch({ headless: true });
+
+          async function verify(name, viewport) {
+            const page = await browser.newPage({ viewportSize: viewport });
+            await page.goto('https://esc.vn/', { waitUntil: 'networkidle', timeout: 60000 });
+
+            const button = page.locator('[data-esc-back-to-top]');
+            await button.waitFor({ state: 'attached', timeout: 15000 });
+
+            const initial = await button.evaluate((el) => {
+              const style = getComputedStyle(el);
+              return {
+                opacity: Number(style.opacity),
+                pointerEvents: style.pointerEvents,
+                ariaHidden: el.getAttribute('aria-hidden'),
+              };
+            });
+            if (initial.opacity > 0.05 || initial.pointerEvents !== 'none' || initial.ariaHidden !== 'true') {
+              throw new Error(name + ': button must be hidden and non-interactive at the top');
+            }
+
+            await page.evaluate(() => window.scrollTo(0, Math.max(700, document.documentElement.scrollHeight * 0.55)));
+            await page.waitForTimeout(350);
+
+            const geometry = await button.evaluate((el) => {
+              const rect = el.getBoundingClientRect();
+              const style = getComputedStyle(el);
+              return {
+                left: rect.left,
+                right: rect.right,
+                top: rect.top,
+                bottom: rect.bottom,
+                width: rect.width,
+                height: rect.height,
+                viewportWidth: innerWidth,
+                viewportHeight: innerHeight,
+                opacity: Number(style.opacity),
+                pointerEvents: style.pointerEvents,
+                ariaHidden: el.getAttribute('aria-hidden'),
+              };
+            });
+
+            const center = (geometry.left + geometry.right) / 2;
+            const centerDelta = Math.abs(center - geometry.viewportWidth / 2);
+            const bottomGap = geometry.viewportHeight - geometry.bottom;
+            if (centerDelta > 2) throw new Error(name + ': horizontal center delta=' + centerDelta);
+            if (bottomGap < 8 || bottomGap > 32) throw new Error(name + ': bottom gap=' + bottomGap);
+            if (geometry.opacity < 0.95 || geometry.pointerEvents !== 'auto' || geometry.ariaHidden !== 'false') {
+              throw new Error(name + ': button is not visibly interactive after scrolling');
+            }
+            if (geometry.width < 46 || geometry.width > 58 || geometry.height !== geometry.width) {
+              throw new Error(name + ': unexpected button size=' + geometry.width + 'x' + geometry.height);
+            }
+
+            await page.screenshot({ path: '/tmp/esc-backtop-qa/back-to-top-' + name + '.png', fullPage: false });
+            await button.click();
+            await page.waitForFunction(() => window.scrollY < 5, null, { timeout: 5000 });
+
+            console.log('BACK_TO_TOP_QA_PASS', name, JSON.stringify({ centerDelta, bottomGap, size: geometry.width }));
+            await page.close();
+          }
+
+          await verify('desktop', { width: 1600, height: 900 });
+          await verify('mobile', { width: 390, height: 844 });
+          await browser.close();
+          NODE
+          node qa.mjs
+
+      - name: Upload visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: esc-back-to-top-visual-qa
+          path: /tmp/esc-backtop-qa/back-to-top-*.png
+          if-no-files-found: warn
+          retention-days: 7

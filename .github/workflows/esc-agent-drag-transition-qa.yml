@@ -1,0 +1,134 @@
+name: ESC Agent native vs embed drag transition QA
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/esc-agent-drag-transition-qa.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      options: --ipc=host
+    steps:
+      - name: Install Playwright wrapper
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/esc-drag-transition-qa
+          cd /tmp/esc-drag-transition-qa
+          npm init -y >/dev/null
+          npm install --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0 >/dev/null
+
+      - name: Compare native and embed transition
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd /tmp/esc-drag-transition-qa
+          cat > qa.mjs <<'NODE'
+          import { chromium } from 'playwright';
+          const browser = await chromium.launch({ headless: true });
+
+          async function inspectEscNative() {
+            const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+            const page = await context.newPage();
+            await page.goto('https://esc.vn/', { waitUntil: 'networkidle', timeout: 60000 });
+            await page.locator('#widget-toggle').click();
+            await page.locator('#ai-agent-btn').click();
+            const panel = page.locator('#ai-chat-box');
+            const header = page.locator('#chat-header');
+            await panel.waitFor({ state: 'visible', timeout: 10000 });
+            const hb = await header.boundingBox();
+            if (!hb) throw new Error('ESC native header missing');
+            await page.mouse.move(hb.x + hb.width/2, hb.y + hb.height/2);
+            await page.mouse.down();
+            await page.waitForTimeout(50);
+            const style = await panel.evaluate(el => {
+              const s=getComputedStyle(el);
+              return {
+                transitionProperty:s.transitionProperty,
+                transitionDuration:s.transitionDuration,
+                transitionTimingFunction:s.transitionTimingFunction,
+                className:el.className,
+                inlineTransition:el.style.transition,
+              };
+            });
+            await page.mouse.up();
+            await context.close();
+            return style;
+          }
+
+          async function inspectSyntheticEmbed() {
+            const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+            const page = await context.newPage();
+            await page.setContent('<!doctype html><html><body><script src="https://esc.vn/agent/embed.js" data-state="chat"></script></body></html>', {waitUntil:'load'});
+            await page.waitForFunction(() => {
+              const host=document.querySelector('#esc-agent-embed');
+              return Boolean(host?.shadowRoot?.querySelector('.esc-panel.open'));
+            }, null, {timeout:20000});
+            const result = await page.evaluate(() => {
+              const host=document.querySelector('#esc-agent-embed');
+              const root=host.shadowRoot;
+              const panel=root.querySelector('.esc-panel');
+              const header=root.querySelector('.esc-head');
+              const r=header.getBoundingClientRect();
+              header.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:33,pointerType:'mouse',button:0,clientX:r.left+r.width/2,clientY:r.top+r.height/2}));
+              const s=getComputedStyle(panel);
+              const out={
+                transitionProperty:s.transitionProperty,
+                transitionDuration:s.transitionDuration,
+                transitionTimingFunction:s.transitionTimingFunction,
+                className:panel.className,
+                inlineTransition:panel.style.transition,
+              };
+              header.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:33,pointerType:'mouse',button:0,clientX:r.left+r.width/2,clientY:r.top+r.height/2}));
+              return out;
+            });
+            await context.close();
+            return result;
+          }
+
+          async function inspectId() {
+            const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+            const page = await context.newPage();
+            let result={available:false};
+            try{
+              await page.goto('https://id.esc.vn/', { waitUntil: 'domcontentloaded', timeout: 45000 });
+              await page.waitForTimeout(2500);
+              result = await page.evaluate(() => {
+                const host=document.querySelector('#esc-agent-embed');
+                if(!host?.shadowRoot) return {available:false,url:location.href};
+                const root=host.shadowRoot;
+                const panel=root.querySelector('.esc-panel');
+                const header=root.querySelector('.esc-head');
+                if(!panel||!header) return {available:false,url:location.href};
+                const r=header.getBoundingClientRect();
+                header.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:44,pointerType:'mouse',button:0,clientX:r.left+r.width/2,clientY:r.top+r.height/2}));
+                const s=getComputedStyle(panel);
+                const out={available:true,url:location.href,transitionProperty:s.transitionProperty,transitionDuration:s.transitionDuration,inlineTransition:panel.style.transition};
+                header.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:44,pointerType:'mouse',button:0,clientX:r.left+r.width/2,clientY:r.top+r.height/2}));
+                return out;
+              });
+            } catch(e) {
+              result={available:false,error:String(e)};
+            }
+            await context.close();
+            return result;
+          }
+
+          const native=await inspectEscNative();
+          const synthetic=await inspectSyntheticEmbed();
+          const id=await inspectId();
+          console.log('ESC_NATIVE_DRAG_STYLE',JSON.stringify(native));
+          console.log('ESC_EMBED_DRAG_STYLE',JSON.stringify(synthetic));
+          console.log('ID_ESC_DRAG_STYLE',JSON.stringify(id));
+
+          await browser.close();
+          NODE
+          node qa.mjs

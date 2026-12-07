@@ -1,2 +1,4 @@
-ESC Agent embed production build retry 2
-source_sha=34301c3706c6412cd211ca892b66b4ad48e037d1
+ESC Christmas promotion content rebuild
+source_sha=4e2854e5ff5ea7ba6284d5bb895449419ebd9000
+page_id=606
+campaign=christmas-2026

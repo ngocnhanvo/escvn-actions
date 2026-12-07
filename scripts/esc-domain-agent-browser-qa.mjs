@@ -95,6 +95,41 @@ try {
   console.log('ESC_AGENT_CONTEXTUAL_CTA_QA=PASS');
   await ctaContext.close();
 
+  // Direct domain-input CTA: visitor clicks one chip, types the desired domain in
+  // the normal composer, and the UI converts it into an explicit check-domain turn.
+  const domainInputContext = await browser.newContext();
+  const domainInputPage = await domainInputContext.newPage();
+  attachDiagnostics(domainInputPage, 'domain-input');
+  await mockMember(domainInputPage, 'taken', 'nhanesc.vn');
+  await openChat(domainInputPage);
+  const domainStarterResponse = domainInputPage.waitForResponse(r =>
+    r.url().includes('/api/agent/chat') && r.request().method() === 'POST',
+    { timeout: 60000 });
+  await domainInputPage.getByRole('button', { name: 'Tìm tên miền' }).click();
+  const domainStarter = await domainStarterResponse;
+  assert(domainStarter.ok(), `Domain starter HTTP ${domainStarter.status()}`);
+  await domainInputPage.getByRole('button', { name: 'Kiểm tra tên miền tôi muốn' }).waitFor({ timeout: 30000 });
+  await domainInputPage.getByRole('button', { name: 'Kiểm tra tên miền tôi muốn' }).click();
+  const domainInput = domainInputPage.locator('#chat-input');
+  assert((await domainInput.getAttribute('placeholder'))?.includes('Nhập tên miền'),
+    `Domain input CTA did not switch composer placeholder: ${await domainInput.getAttribute('placeholder')}`);
+  const directCheckResponsePromise = domainInputPage.waitForResponse(r =>
+    r.url().includes('/api/agent/chat') && r.request().method() === 'POST',
+    { timeout: 60000 });
+  await domainInput.fill('nhanesc.vn');
+  await domainInputPage.locator('#chat-form').evaluate(form => form.requestSubmit());
+  const directCheckResponse = await directCheckResponsePromise;
+  assert(directCheckResponse.ok(), `Direct domain check HTTP ${directCheckResponse.status()}`);
+  const directCheckRequest = directCheckResponse.request().postDataJSON();
+  assert(String(directCheckRequest?.message || '') === 'Kiểm tra tên miền nhanesc.vn',
+    `Domain input CTA submitted wrong intent: ${JSON.stringify(directCheckRequest)}`);
+  const directCheckBody = await directCheckResponse.json();
+  assert(Array.isArray(directCheckBody?.actions) && directCheckBody.actions.some(a =>
+    a?.type === 'domain_check' && String(a?.domain || '').toLowerCase() === 'nhanesc.vn'),
+    `Direct domain CTA did not emit domain_check: ${JSON.stringify(directCheckBody).slice(0,1200)}`);
+  console.log('ESC_DOMAIN_INPUT_CTA_QA=PASS domain=nhanesc.vn');
+  await domainInputContext.close();
+
   // Agent and ESC UI are live production. Domain availability checks are mocked
   // because runners cannot reliably reach Member cross-origin. Cart add is NOT mocked:
   // it must pass through ESC's same-site proxy to the real Member API.

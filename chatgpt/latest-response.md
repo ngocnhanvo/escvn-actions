@@ -1,33 +1,32 @@
 # Phản hồi ChatGPT mới nhất — ESC.VN
-- Ngày: 2026-12-07 12:53 (Asia/Ho_Chi_Minh)
+- Ngày: 2026-12-07 13:34 (Asia/Ho_Chi_Minh)
 - Project: ESC.VN
 - Repository: ngocnhanvo/escvn-astro + ngocnhanvo/escvn-actions + webnvnesc/vps-buildweb
 - Branch: `master` + `main`
 - Trạng thái: DONE
 
-Đã tìm ra đúng nguyên nhân vì sao kéo Agent trên **esc.vn nặng hơn id.esc.vn**.
+Đã sửa đúng trường hợp trong ảnh: **mở lại popup khi đã có lịch sử chat thì CTA gợi ý vẫn xuất hiện ở cuối cuộc trò chuyện**.
 
-Đo trực tiếp trước khi sửa:
-- `esc.vn`: khi kéo vẫn còn `transition-duration: 0.2s` từ `transition-all duration-200`.
-- `id.esc.vn`: khi kéo là `0s`.
-- Vì vậy khung native ESC luôn bị ease/đuổi theo con trỏ khoảng 200ms, tạo cảm giác nặng dù engine đã dùng `requestAnimationFrame + translate3d`.
+Cơ chế mới:
+- Nếu lượt trả lời gần nhất trước đó có `suggestions` do Agent sinh ra, lưu nhẹ theo session và khi mở lại sẽ **khôi phục đúng các gợi ý đó**.
+- Nếu là lịch sử cũ chưa từng lưu suggestions, vẫn hiện 4 CTA mặc định: **Tìm tên miền / Tư vấn Hosting / Chọn SSL / Tôi cần hỗ trợ**.
+- Khi người dùng gửi câu mới, nhóm gợi ý history cũ được bỏ đi; phản hồi mới sẽ tạo suggestions mới.
+- Khi xóa lịch sử chat, suggestions đã lưu cũng được xóa.
+- Không lưu/khôi phục các nút giao dịch cũ như **Đăng ký tên miền / Thêm vào giỏ**, tránh dùng trạng thái domain/sản phẩm đã cũ.
+- Đã áp dụng đồng nhất cho **ESC native** và **Agent embed trên Member/id.esc.vn**.
 
-Đã sửa drag engine dùng chung:
-- Khi bắt đầu kéo, ép inline `transition: none`.
-- Trong lúc kéo vẫn dùng `translate3d()`, `will-change: transform`, rAF batching.
-- Khi thả, chốt vị trí rồi mới khôi phục transition gốc ở frame kế tiếp, nên animation mở/đóng chat vẫn giữ như cũ.
-- Engine nâng lên version 3.
-- Không còn phụ thuộc vào class `transition-none` động của Tailwind (class này trước đó không được generate nên không có tác dụng trên ESC native).
+Source Astro `master`: `a024cccd84f3161a7c48de96d57698b740d5b07b`.
 
-Source Astro `master`: `ddd497b681ce492a3f2e6a6e5b37ac2bd53e5674`.
-
-Bằng chứng:
-- QA so sánh trước sửa `47758499951`: ESC native `0.2s`, id.esc.vn `0s`.
-- Source QA `47758653167`: SUCCESS.
-- Production build/deploy `47758745504`: SUCCESS; `BUILD_SUCCESS=PASS`, `DEPLOY_READY=PASS`, `ESC_PRODUCTION_QA_PASS=PASS`.
-- Browser diagnostic sau sửa `47759300598`: ESC native khi pointerdown chuyển sang `transition-duration: 0s`, `inline transition: none`, class `esc-window-dragging`.
-- Production Agent QA cố định `47759475473`: SUCCESS.
-- Workflow chẩn đoán tạm đã được dọn sau nghiệm thu.
+Kiểm thử / production:
+- Source QA `47764291475`: SUCCESS.
+- Production request `47764357199`: SUCCESS.
+- Build/deploy production `47764374119`: SUCCESS; `BUILD_SUCCESS=PASS`, `DEPLOY_READY=PASS`, `ESC_PRODUCTION_QA_PASS=PASS`.
+- Browser QA `47764591215`: SUCCESS.
+  - History cũ: 4 CTA mặc định PASS.
+  - History có suggestions đã lưu: khôi phục đúng 3 suggestions ngữ cảnh PASS.
+  - Member embed tại `id.esc.vn`: history cũ vẫn hiện CTA PASS.
+- Production Agent QA cố định `47764718360`: SUCCESS.
+- Workflow browser QA tạm đã được dọn sau nghiệm thu.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

@@ -1,22 +1,32 @@
 # Phản hồi ChatGPT mới nhất — ESC.VN
-- Ngày: 2026-12-07 11:45 (Asia/Ho_Chi_Minh)
+- Ngày: 2026-12-07 11:56 (Asia/Ho_Chi_Minh)
 - Project: ESC.VN
-- Repository: ngocnhanvo/escvn-actions
-- Branch: main
-- Trạng thái: PARTIAL
+- Repository: ngocnhanvo/escvn-astro + webnvnesc/vps-buildweb + ngocnhanvo/escvn-actions
+- Branch: `master` + `main`
+- Trạng thái: DONE
 
-Đã chuẩn bị quy trình thay chương trình Black Friday bằng “ĐÓN GIÁNG SINH – RINH QUÀ LUNG LINH”, giữ nguyên cấu trúc thẻ, định dạng chữ, nút “Xem chi tiết” và các chương trình khác.
+Đã thêm nút **Back to Top / Lên đầu trang** cho toàn bộ ESC.vn theo vị trí mẫu trên Member:
 
-Kết quả kiểm tra WordPress:
-- Trang khuyến mãi ID 606; chương trình Black Friday vẫn tồn tại.
-- Đã tạo script và workflow GitHub Actions.
-- Run kiểm tra đã thành công nhưng không tìm thấy banner Giáng sinh trong WordPress Media Library.
-- Run: https://github.com/ngocnhanvo/escvn-actions/actions/runs/47750970126
+- Nút tròn màu xanh, mũi tên trắng.
+- Cố định **chính giữa theo chiều ngang**, cách đáy viewport **16 px**.
+- Ẩn khi đang ở đầu trang; chỉ hiện sau khi cuộn xuống.
+- Bấm vào sẽ cuộn mượt về đầu trang; tôn trọng `prefers-reduced-motion`.
+- Có nhãn accessibility VI/EN.
+- Dùng chung trong `Layout`, nên áp dụng toàn site.
 
-Chưa thay đổi nội dung website vì phải sử dụng đúng ảnh gốc. File ảnh trong thư viện ChatGPT hiện xem được nhưng chưa thể chuyển nguyên bản sang WordPress.
+Source Astro `master` hiện ở commit `70db21e140d750a4bc4ffc3ae666e38d294d2ee4`.
 
-Bước còn thiếu: tải tệp “Khuyến mãi Giáng Sinh ESC Lung Linh.webp” lên WordPress Media Library hoặc đính kèm lại file trực tiếp vào cuộc trò chuyện để thử lấy nguyên bản; sau đó chạy cập nhật, build và QA.
+Production:
+- Production request run `47752339467`: SUCCESS.
+- Production build/deploy run `47752352717`: SUCCESS.
+- `BUILD_SUCCESS=PASS`, `DEPLOY_READY=PASS`, release-marker đúng SHA và `ESC_PRODUCTION_QA_PASS=PASS`.
+
+Browser QA production run `47752573025` PASS:
+- Desktop 1600×900: center delta = 0 px, bottom gap = 16 px, size = 56 px.
+- Mobile 390×844: center delta = 0 px, bottom gap = 16 px, size = 56 px.
+- Nút ẩn/non-interactive khi ở đầu trang, hiện đúng sau khi cuộn và bấm về `scrollY < 5`.
+- Workflow QA tạm đã được dọn sau khi kiểm thử xong.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass
-Trạng thái: PARTIAL — chưa hoàn tất
+Trạng thái: DONE — hoàn tất

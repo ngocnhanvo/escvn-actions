@@ -1,33 +1,38 @@
 # Phản hồi ChatGPT mới nhất — ESC.VN
-- Ngày: 2026-12-07 12:23 (Asia/Ho_Chi_Minh)
+- Ngày: 2026-12-07 12:31 (Asia/Ho_Chi_Minh)
 - Project: ESC.VN
-- Repository: ngocnhanvo/escvn-astro + webnvnesc/vps-buildweb + ngocnhanvo/escvn-actions
+- Repository: ngocnhanvo/escvn-astro + ngocnhanvo/escvn-actions + webnvnesc/vps-buildweb
 - Branch: `master` + `main`
 - Trạng thái: DONE
 
-Đã chỉnh đúng yêu cầu mới cho nút **Lên đầu trang**:
+Đã bổ sung **layout ngang** cho ESC AI Agent nhúng trên Member, giữ tương thích với layout dọc hiện tại.
 
-- Khi đang ở đầu trang: nút vẫn ẩn.
-- Khi bắt đầu xuất hiện sau khi cuộn: **opacity mặc định là 40% ngay từ đầu**, giống trạng thái trước đây khi nằm trên footer.
-- Ở vùng nội dung và trên footer đều giữ cùng mức 40%, không đổi opacity theo footer nữa.
-- Hover hoặc keyboard focus: opacity lên 100%.
-- Nút vẫn tương tác được và giữ kích thước `48×48`, bằng nút chat.
+Cấu hình mới:
+```html
+<script
+  src="https://esc.vn/agent/embed.js"
+  data-state="bubble"
+  data-menu-layout="horizontal"
+></script>
+```
 
-Source Astro `master`: `53190576b6084ae093febb81055ad7dd03ef2029`.
+Hành vi:
+- Không khai báo `data-menu-layout` → vẫn dùng `vertical` như cũ.
+- `data-menu-layout="horizontal"` → khi bấm bong bóng, ba hành động **Chat với AI Agent / Gọi điện / Zalo** bung theo một hàng ngang.
+- Bubble, chat popup, markdown, history, cart, domain check và drag header giữ nguyên.
+- Có hỗ trợ alias `data-layout="horizontal"`, nhưng nên dùng `data-menu-layout` để cấu hình rõ nghĩa.
+- Layout ngang đã kiểm tra desktop 1280px và mobile 390px, không tràn viewport.
+- Whitelist `member.esc.vn` và `id.esc.vn` giữ nguyên.
 
-Production:
-- Request run `47755539233`: completed/success.
-- Build/deploy run `47755556312`: SUCCESS.
-- `BUILD_SUCCESS=PASS`, `DEPLOY_READY=PASS`, release-marker đúng SHA, `ESC_PRODUCTION_QA_PASS=PASS`.
+Source Astro `master`: `b0ef6bc6d084c6573a69bf9dae0ee7cac524c51f`.
 
-Browser QA production run `47755765097`: SUCCESS.
-- Mid-page opacity: `0.4`.
-- Footer opacity: `0.4`.
-- Hover opacity: `1`.
-- Pointer events: `auto`.
-- `aria-hidden=false`.
-- Back-to-top: `48×48`; chat: `48×48`.
-- Workflow QA tạm đã được dọn sau nghiệm thu.
+Kiểm thử / production:
+- Source contract QA `47756239192`: SUCCESS.
+- Production request `47756294790`: completed/success.
+- Production build/deploy `47756310131`: SUCCESS; `BUILD_SUCCESS=PASS`, `DEPLOY_READY=PASS`, `ESC_PRODUCTION_QA_PASS=PASS`.
+- Browser QA layout `47756640462`: SUCCESS; vertical backward compatibility PASS, horizontal desktop 1280px PASS, horizontal mobile 390px PASS.
+- Production Agent QA `47756756015`: SUCCESS.
+- Workflow browser QA tạm đã được dọn sau nghiệm thu.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

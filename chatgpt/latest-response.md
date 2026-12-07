@@ -1,37 +1,33 @@
 # Phản hồi ChatGPT mới nhất — ESC.VN
-- Ngày: 2026-12-07 12:39 (Asia/Ho_Chi_Minh)
+- Ngày: 2026-12-07 12:53 (Asia/Ho_Chi_Minh)
 - Project: ESC.VN
 - Repository: ngocnhanvo/escvn-astro + ngocnhanvo/escvn-actions + webnvnesc/vps-buildweb
 - Branch: `master` + `main`
 - Trạng thái: DONE
 
-Đúng, cảm giác kéo khung chat ESC bị nặng có nguyên nhân kỹ thuật trong drag engine cũ.
+Đã tìm ra đúng nguyên nhân vì sao kéo Agent trên **esc.vn nặng hơn id.esc.vn**.
 
-Nguyên nhân:
-- Mỗi `pointermove` đều đọc `panel.offsetWidth/offsetHeight`.
-- Sau đó ghi lại `left/top` ngay trong cùng event.
-- Đây là chuỗi layout read → layout write lặp liên tục, dễ gây forced reflow/repaint khi rê chuột nhanh.
+Đo trực tiếp trước khi sửa:
+- `esc.vn`: khi kéo vẫn còn `transition-duration: 0.2s` từ `transition-all duration-200`.
+- `id.esc.vn`: khi kéo là `0s`.
+- Vì vậy khung native ESC luôn bị ease/đuổi theo con trỏ khoảng 200ms, tạo cảm giác nặng dù engine đã dùng `requestAnimationFrame + translate3d`.
 
-Đã tối ưu drag engine dùng chung cho ESC native và Agent embed:
-- Cache kích thước panel một lần khi bắt đầu kéo.
-- Gom nhiều `pointermove` theo `requestAnimationFrame`.
-- Trong lúc kéo chỉ dùng GPU-friendly `translate3d()` + `will-change: transform`.
-- Khi thả chuột mới chốt `left/top` một lần và xóa compositor state.
-- Giữ pointer capture, giới hạn viewport, drag header và ignore các nút header như cũ.
-- Drag engine nâng lên version 2.
+Đã sửa drag engine dùng chung:
+- Khi bắt đầu kéo, ép inline `transition: none`.
+- Trong lúc kéo vẫn dùng `translate3d()`, `will-change: transform`, rAF batching.
+- Khi thả, chốt vị trí rồi mới khôi phục transition gốc ở frame kế tiếp, nên animation mở/đóng chat vẫn giữ như cũ.
+- Engine nâng lên version 3.
+- Không còn phụ thuộc vào class `transition-none` động của Tailwind (class này trước đó không được generate nên không có tác dụng trên ESC native).
 
-Source Astro `master`: `579d441050c8167192bc178d4db1a26ccc0851d2`.
+Source Astro `master`: `ddd497b681ce492a3f2e6a6e5b37ac2bd53e5674`.
 
-Production:
-- Build/deploy run `47757462731`: SUCCESS.
-- `BUILD_SUCCESS=PASS`, `DEPLOY_READY=PASS`, release marker đúng SHA, `ESC_PRODUCTION_QA_PASS=PASS`.
-- Source contract QA `47757379058`: SUCCESS.
-- Browser drag QA production `47757626079`: SUCCESS.
-  - Kéo thật: p95 frame = `16.67ms`, max = `16.67ms`.
-  - Panel di chuyển đúng và cleanup transform/will-change sau khi thả.
-  - Stress 500 `pointermove`: chỉ tạo `2` requestAnimationFrame callbacks, chứng minh event được coalesced thay vì cập nhật DOM 500 lần.
-- Production Agent QA cố định `47757755876`: SUCCESS.
-- Workflow browser QA tạm đã được dọn sau nghiệm thu.
+Bằng chứng:
+- QA so sánh trước sửa `47758499951`: ESC native `0.2s`, id.esc.vn `0s`.
+- Source QA `47758653167`: SUCCESS.
+- Production build/deploy `47758745504`: SUCCESS; `BUILD_SUCCESS=PASS`, `DEPLOY_READY=PASS`, `ESC_PRODUCTION_QA_PASS=PASS`.
+- Browser diagnostic sau sửa `47759300598`: ESC native khi pointerdown chuyển sang `transition-duration: 0s`, `inline transition: none`, class `esc-window-dragging`.
+- Production Agent QA cố định `47759475473`: SUCCESS.
+- Workflow chẩn đoán tạm đã được dọn sau nghiệm thu.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

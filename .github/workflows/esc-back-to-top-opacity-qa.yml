@@ -1,0 +1,128 @@
+name: ESC Back to Top footer opacity QA
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/esc-back-to-top-opacity-qa.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: esc-back-to-top-opacity-qa
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      options: --ipc=host
+    steps:
+      - name: Install Playwright wrapper
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/esc-backtop-opacity-qa
+          cd /tmp/esc-backtop-opacity-qa
+          npm init -y >/dev/null
+          npm install --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0 >/dev/null
+
+      - name: Verify footer opacity and hover
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd /tmp/esc-backtop-opacity-qa
+          cat > qa.mjs <<'NODE'
+          import { chromium } from 'playwright';
+
+          const browser = await chromium.launch({ headless: true });
+          const page = await browser.newPage({ viewportSize: { width: 1918, height: 727 } });
+          await page.goto('https://esc.vn/', { waitUntil: 'networkidle', timeout: 60000 });
+
+          const back = page.locator('[data-esc-back-to-top]');
+          const chat = page.locator('#widget-toggle');
+          const footer = page.locator('footer');
+          await Promise.all([
+            back.waitFor({ state: 'attached', timeout: 15000 }),
+            chat.waitFor({ state: 'visible', timeout: 15000 }),
+            footer.waitFor({ state: 'attached', timeout: 15000 }),
+          ]);
+
+          const initial = await back.evaluate((el) => ({
+            opacity: Number(getComputedStyle(el).opacity),
+            pointerEvents: getComputedStyle(el).pointerEvents,
+            ariaHidden: el.getAttribute('aria-hidden'),
+          }));
+          if (initial.opacity > 0.05 || initial.pointerEvents !== 'none' || initial.ariaHidden !== 'true') {
+            throw new Error('Back-to-top must remain hidden at page top');
+          }
+
+          await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+          await page.waitForTimeout(350);
+
+          const footerState = await page.evaluate(() => {
+            const back = document.querySelector('[data-esc-back-to-top]');
+            const chat = document.querySelector('#widget-toggle');
+            const footer = document.querySelector('footer');
+            if (!back || !chat || !footer) throw new Error('Required elements missing');
+            const br = back.getBoundingClientRect();
+            const cr = chat.getBoundingClientRect();
+            const fr = footer.getBoundingClientRect();
+            const bs = getComputedStyle(back);
+            return {
+              opacity: Number(bs.opacity),
+              pointerEvents: bs.pointerEvents,
+              ariaHidden: back.getAttribute('aria-hidden'),
+              muted: back.hasAttribute('data-esc-footer-muted'),
+              backSize: [br.width, br.height],
+              chatSize: [cr.width, cr.height],
+              footerTop: fr.top,
+              footerBottom: fr.bottom,
+              viewportHeight: innerHeight,
+            };
+          });
+
+          if (!(footerState.footerTop < footerState.viewportHeight && footerState.footerBottom > 0)) {
+            throw new Error('Footer is not visible at page bottom');
+          }
+          if (Math.abs(footerState.opacity - 0.4) > 0.08) {
+            throw new Error('Footer opacity must be about 0.4, got ' + footerState.opacity);
+          }
+          if (footerState.pointerEvents !== 'auto' || footerState.ariaHidden !== 'false' || !footerState.muted) {
+            throw new Error('Muted button must stay interactive and accessible on footer');
+          }
+          if (footerState.backSize[0] !== 48 || footerState.backSize[1] !== 48) {
+            throw new Error('Back-to-top must stay 48x48');
+          }
+          if (footerState.backSize[0] > footerState.chatSize[0] || footerState.backSize[1] > footerState.chatSize[1]) {
+            throw new Error('Back-to-top must not be larger than chat button');
+          }
+
+          await back.hover();
+          await page.waitForTimeout(260);
+          const hoverOpacity = await back.evaluate((el) => Number(getComputedStyle(el).opacity));
+          if (hoverOpacity < 0.95) {
+            throw new Error('Hover must restore opacity to 1, got ' + hoverOpacity);
+          }
+
+          await page.screenshot({ path: '/tmp/esc-backtop-opacity-qa/footer-hover.png', fullPage: false });
+
+          await back.click();
+          await page.waitForFunction(() => window.scrollY < 5, null, { timeout: 5000 });
+
+          console.log('BACK_TO_TOP_OPACITY_QA_PASS', JSON.stringify({ footerState, hoverOpacity }));
+          await browser.close();
+          NODE
+          node qa.mjs
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: esc-back-to-top-opacity-qa
+          path: /tmp/esc-backtop-opacity-qa/footer-hover.png
+          if-no-files-found: warn
+          retention-days: 7

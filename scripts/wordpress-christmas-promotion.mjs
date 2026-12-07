@@ -58,6 +58,10 @@ async function verifyPublic() {
         assert.ok(!text.includes('BFH2026') && !text.includes('BFV2026'), 'Black Friday details remain');
         await page.screenshot({ path: 'christmas-details-' + viewport.width + '.png', fullPage: false });
         console.log('CHRISTMAS_PUBLIC_QA_PASS', JSON.stringify({ viewport, gridCards: layout.count, image: { width: image.width, height: image.height, src: image.src }, details: true }));
+      } catch (error) {
+        console.error('CHRISTMAS_PUBLIC_QA_FAIL', JSON.stringify({ viewport, reason: String(error) }));
+        await page.screenshot({ path: 'christmas-public-fail-' + viewport.width + '.png', fullPage: true }).catch(() => {});
+        throw error;
       } finally { await page.close(); }
     }
   } finally { await browser.close(); }

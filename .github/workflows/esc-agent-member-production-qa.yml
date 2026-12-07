@@ -46,7 +46,7 @@ jobs:
               marker=json.loads(marker_body.decode('utf-8'))
           except Exception:
               raise SystemExit('RELEASE_MARKER_JSON_FAIL')
-          expected='579d441050c8167192bc178d4db1a26ccc0851d2'
+          expected='ddd497b681ce492a3f2e6a6e5b37ac2bd53e5674'
           if marker.get('branch') != 'master' or marker.get('target') != 'esc.vn' or marker.get('commit') != expected:
               raise SystemExit('RELEASE_MARKER_SHA_MISMATCH got='+str(marker.get('commit')))
           print('ESC_PRODUCTION_SHA=PASS '+expected)
@@ -64,7 +64,7 @@ jobs:
           if status != 200:
               raise SystemExit(f'WINDOW_BEHAVIOR_HTTP_FAIL status={status}')
           window_text=window_body.decode('utf-8','replace')
-          for needle in ('ESC_AGENT_WINDOW_BEHAVIOR','version: 2','pointerdown','setPointerCapture','pointermove','requestAnimationFrame','translate3d','willChange'):
+          for needle in ('ESC_AGENT_WINDOW_BEHAVIOR','version: 3','pointerdown','setPointerCapture','pointermove','requestAnimationFrame','translate3d','willChange','panel.style.transition = "none"','previousInlineTransition'):
               if needle not in window_text:
                   raise SystemExit('WINDOW_BEHAVIOR_CONTRACT_MISSING '+needle)
           print('ESC_AGENT_WINDOW_BEHAVIOR_PRODUCTION=PASS bytes='+str(len(window_body)))

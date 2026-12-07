@@ -42,3 +42,13 @@ jobs:
       - name: Verify public page on desktop and mobile
         if: steps.request.outputs.mode == 'verify'
         run: node scripts/wordpress-christmas-promotion.mjs --mode verify
+      - name: Keep desktop and mobile visual QA evidence
+        if: always() && steps.request.outputs.mode == 'verify'
+        uses: actions/upload-artifact@v4
+        with:
+          name: christmas-promotion-visual-${{ github.run_id }}
+          path: |
+            christmas-summary-*.png
+            christmas-details-*.png
+          if-no-files-found: ignore
+          retention-days: 7

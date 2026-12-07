@@ -67,8 +67,12 @@ jobs:
             ['esc-table-wrap',embed],
             ['safeHref',embed],
             ['ESC_AGENT_WINDOW_BEHAVIOR',windowBehavior],
+            ['version: 2',windowBehavior],
             ['pointerdown',windowBehavior],
             ['setPointerCapture',windowBehavior],
+            ['requestAnimationFrame',windowBehavior],
+            ['translate3d',windowBehavior],
+            ['willChange',windowBehavior],
             ['/agent/window-behavior.js',widget],
             ['ESC_AGENT_WINDOW_BEHAVIOR',widget],
             ['https://member.esc.vn',cors],
@@ -86,6 +90,10 @@ jobs:
           }
           if(/WOO_SECRET|Authorization:\s*Bearer/i.test(embed)){
             throw new Error('Server secret leaked into public embed');
+          }
+          const pointerMoveBlock=windowBehavior.match(/function onPointerMove\(event\) \{([\s\S]*?)\n    \}/)?.[1] || '';
+          if(/offsetWidth|offsetHeight|getBoundingClientRect/.test(pointerMoveBlock)){
+            throw new Error('Drag pointermove must not force layout reads');
           }
           console.log('ESC_AGENT_MEMBER_EMBED_SOURCE_QA=PASS');
           NODE

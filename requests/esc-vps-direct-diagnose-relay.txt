@@ -1,5 +1,4 @@
-reason=inspect ESC Christmas promotion production build failure
+reason=inspect two failed ESC Christmas production builds
 source_sha=4e2854e5ff5ea7ba6284d5bb895449419ebd9000
-failed_wordpress_run=47751620921
-failed_at=2026-12-07T04:48:08Z
-mode=read-only
+failed_wordpress_runs=47751620921,47752024101
+mode=inspect-build

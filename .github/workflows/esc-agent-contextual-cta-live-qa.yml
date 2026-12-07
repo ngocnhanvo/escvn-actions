@@ -88,16 +88,16 @@ jobs:
             const clone=el.cloneNode(true);
             clone.querySelectorAll('button').forEach(node=>node.remove());
             return {
-              text:(clone.textContent||'').replace(/\\s+/g,' ').trim(),
+              text:(clone.textContent||'').replace(/\s+/g,' ').trim(),
               buttons:[...el.querySelectorAll('button.rounded-full')].map(node=>(node.textContent||'').trim())
             };
           });
 
           const groups=[
-            {pattern:/(số\\s+(?:lượng\\s+)?website|bao\\s+nhiêu\\s+website)/i, expected:['1 website','2–5 website','Trên 5 website'], name:'website-count'},
-            {pattern:/(dung\\s+lượng(?:\\s+lưu\\s+trữ)?\\s+(?:dự\\s+kiến|cần|mong\\s+muốn)|bao\\s+nhiêu.{0,20}dung\\s+lượng)/i, expected:['Dưới 5 GB','5–20 GB','Trên 20 GB'], name:'storage'},
-            {pattern:/(người\\s+dùng\\s+đồng\\s+thời|truy\\s+cập\\s+đồng\\s+thời|cùng\\s+lúc|giờ\\s+cao\\s+điểm)/i, expected:['Dưới 20 người cùng lúc','20–100 người cùng lúc','Trên 100 người cùng lúc'], name:'concurrent'},
-            {pattern:/(thanh\\s+toán\\s+(?:trực\\s+tuyến|online)|đăng\\s+(?:nhiều\\s+)?video|lưu\\s+(?:nhiều\\s+)?ảnh)/i, expected:['Có thanh toán online','Có nhiều video/ảnh','Không cần tính năng nặng'], name:'features'}
+            {pattern:/(số\s+(?:lượng\s+)?website|bao\s+nhiêu\s+website)/i, expected:['1 website','2–5 website','Trên 5 website'], name:'website-count'},
+            {pattern:/(dung\s+lượng(?:\s+lưu\s+trữ)?\s+(?:dự\s+kiến|cần|mong\s+muốn)|bao\s+nhiêu.{0,20}dung\s+lượng)/i, expected:['Dưới 5 GB','5–20 GB','Trên 20 GB'], name:'storage'},
+            {pattern:/(người\s+dùng\s+đồng\s+thời|truy\s+cập\s+đồng\s+thời|cùng\s+lúc|giờ\s+cao\s+điểm)/i, expected:['Dưới 20 người cùng lúc','20–100 người cùng lúc','Trên 100 người cùng lúc'], name:'concurrent'},
+            {pattern:/(thanh\s+toán\s+(?:trực\s+tuyến|online)|đăng\s+(?:nhiều\s+)?video|lưu\s+(?:nhiều\s+)?ảnh)/i, expected:['Có thanh toán online','Có nhiều video/ảnh','Không cần tính năng nặng'], name:'features'}
           ];
           const matched=groups.find(group=>group.pattern.test(latestState.text));
           if(!matched)throw new Error('Latest Agent reply asks an unrecognized next step; text='+JSON.stringify(latestState.text)+' buttons='+JSON.stringify(latestState.buttons));

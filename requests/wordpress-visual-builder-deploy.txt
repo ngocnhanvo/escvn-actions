@@ -1,4 +1,4 @@
 source_repo=ngocnhanvo/escvn-php
 source_branch=master
-source_sha=8e209dabcfe51f9de7cb6094c422f4da0aa32626
-reason=Visual Builder Inspector selection cache skeleton and exact editable field verification
+source_sha=7b471f049f693673ce94bde328c7fd70cd553e54
+reason=Visual Builder Inspector PHP syntax correction and scoped text editor

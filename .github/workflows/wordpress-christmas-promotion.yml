@@ -50,5 +50,6 @@ jobs:
           path: |
             christmas-summary-*.png
             christmas-details-*.png
+            christmas-public-fail-*.png
           if-no-files-found: ignore
           retention-days: 7

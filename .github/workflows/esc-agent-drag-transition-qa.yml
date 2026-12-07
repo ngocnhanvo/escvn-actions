@@ -60,6 +60,13 @@ jobs:
               inline:el.style.transition
             }));
 
+            const nativeDiag=await page.evaluate(() => ({
+              headerCount:document.querySelectorAll('#chat-header').length,
+              panelCount:document.querySelectorAll('#ai-chat-box').length,
+              behaviorVersion:window.ESC_AGENT_WINDOW_BEHAVIOR?.version,
+              initSource:String(window.ESC_AGENT_WINDOW_BEHAVIOR?.init||'').includes('panel.style.transition = "none"')
+            }));
+            console.log('ESC_NATIVE_BIND_DIAG',JSON.stringify(nativeDiag));
             await page.evaluate(() => {
               const h=document.querySelector('#chat-header');
               const p=document.querySelector('#ai-chat-box');
@@ -75,7 +82,17 @@ jobs:
                   });
                 },true);
               }
+              const r=h.getBoundingClientRect();
+              h.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:555,pointerType:'mouse',button:0,clientX:r.left+r.width/2,clientY:r.top+r.height/2}));
+              window.__escManualPointerState={
+                className:p.className,
+                inline:p.style.transition,
+                duration:getComputedStyle(p).transitionDuration
+              };
+              h.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:555,pointerType:'mouse',button:0,clientX:r.left+r.width/2,clientY:r.top+r.height/2}));
             });
+            const manual=await page.evaluate(()=>({state:window.__escManualPointerState,events:window.__escDragEvents}));
+            console.log('ESC_NATIVE_MANUAL_POINTER_DIAG',JSON.stringify(manual));
             await page.mouse.move(hb.x+hb.width/2,hb.y+hb.height/2);
             await page.mouse.down();
 

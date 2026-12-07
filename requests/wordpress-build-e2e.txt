@@ -1,4 +1,6 @@
-ESC Christmas promotion content rebuild
+ESC Christmas promotion production build retry
 source_sha=4e2854e5ff5ea7ba6284d5bb895449419ebd9000
 page_id=606
 campaign=christmas-2026
+retry=1
+previous_failed_run=47751620921

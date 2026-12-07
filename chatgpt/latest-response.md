@@ -1,34 +1,43 @@
 # Phản hồi ChatGPT mới nhất — ESC.VN
-- Ngày: 2026-12-07 14:32 (Asia/Ho_Chi_Minh)
+- Ngày: 2026-12-08 (Asia/Ho_Chi_Minh)
 - Project: ESC.VN
-- Repository: ngocnhanvo/escvn-php + ngocnhanvo/escvn-astro + ngocnhanvo/escvn-actions + webnvnesc/vps-buildweb
-- Branch: `master` + `main`
+- Repository: ngocnhanvo/escvn-astro + ngocnhanvo/escvn-actions + webnvnesc/vps-buildweb
+- Branch: master + main
 - Trạng thái: DONE
 
-Đã triển khai xong CTA nhập tên miền trực tiếp.
+## Đã chuyển hai chức năng Copy Chat Agent sang ESC
 
-Luồng mới:
-- Agent gợi ý thêm nút **“Kiểm tra tên miền tôi muốn”**.
-- Bấm nút → ô chat đổi placeholder sang **“Nhập tên miền, ví dụ tenbanmuon.vn”** và focus sẵn.
-- User nhập tên miền → hệ thống gửi intent **Kiểm tra tên miền ...** vào Agent.
-- `CheckDomainSkill` kiểm tra realtime.
-- Nếu đã đăng ký → tự gợi ý các tên miền/đuôi khác còn trống.
-- Nếu còn trống → hiện nút **Đăng ký** và tiếp tục luồng giỏ Member.
+**Sao chép từng phản hồi Agent:** Nút Sao chép dưới mỗi phản hồi, có trạng thái Đã sao chép.
 
-Đã đồng bộ cho cả Agent native ESC và embed Member/id.esc.vn.
+**Sao chép hội thoại:** Nút copy trên header, cạnh nút xóa lịch sử và đóng chatbox.
 
-Source:
-- PHP HEAD: `611ba7d67c296f9c768a645056f116551f49baa4`
-- Astro HEAD: `b478cf81acf690494c493875be093680eafc8362`
+Tui đã cá nhân hóa cho ESC ở cả popup native và phiên bản embed dành cho member.esc.vn, id.esc.vn:
 
-QA/deploy:
-- PHP deploy `47771081983`: SUCCESS.
-- Source QA native + embed `47771979429`: SUCCESS.
-- Production build `47772056807`: SUCCESS.
-- Production QA `47772263767`: SUCCESS.
-- Browser QA `47772271267`: SUCCESS.
-- Marker `ESC_DOMAIN_INPUT_CTA_QA=PASS domain=nhanesc.vn`.
-- Taken-domain, available-domain và cart handoff đều PASS.
+- Sử dụng nhãn **Bạn:** và **Trợ lý AI ESC:**, hỗ trợ cả tiếng Anh.
+- Copy nội dung đã định dạng, không kèm nút CTA, giỏ hàng, thời gian phản hồi hay trạng thái loading.
+- Có Clipboard API và phương án dự phòng.
+- Không làm thay đổi cơ chế kéo thả, kiểm tra tên miền và đăng ký dịch vụ hiện tại.
+
+Source đã được cập nhật lên escvn-astro/master tại commit [70b09c0](https://github.com/ngocnhanvo/escvn-astro/commit/70b09c0c44919892b007f4cd1efb6d476dd1a284).
+
+## Kết quả nghiệm thu production
+
+| Kiểm tra | Kết quả |
+|---|---|
+| Build VPS, kích hoạt đúng SHA | PASS |
+| Copy trên desktop ESC | PASS |
+| Copy trên mobile ESC | PASS |
+| Embed tiếng Việt | PASS |
+| Embed tiếng Anh | PASS |
+| Copy lịch sử và phản hồi mới, giữ xuống dòng, loại CTA/thời gian | PASS |
+
+- [Commit production cuối cùng: edc833c](https://github.com/ngocnhanvo/escvn-astro/commit/edc833ccf54a29ee256dd574e0111980c843e662)
+- [VPS Build #47889827583](https://github.com/webnvnesc/vps-buildweb/actions/runs/47889827583)
+- [Playwright QA #47889929226](https://github.com/ngocnhanvo/escvn-actions/actions/runs/47889929226)
+
+Tui chọn nhãn “Sao chép hội thoại đang hiển thị” để diễn đạt đúng phạm vi copy. API lịch sử ESC hiện lấy toàn bộ tin nhắn của session, không áp giới hạn 40 tin của Aqua. Không cần thay đổi PHP. QA dùng dữ liệu chat giả lập trên giao diện production, đã đọc clipboard thật; chưa thử riêng fallback khi trình duyệt từ chối Clipboard API.
+
+Ông có thể test ngay tại https://esc.vn.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

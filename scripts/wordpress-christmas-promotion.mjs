@@ -7,7 +7,7 @@ const OLD = 'BLACK FRIDAY – SĂN DEAL VÀNG GIÁ KỊCH SÀN';
 const TITLE = 'ĐÓN GIÁNG SINH – RINH QUÀ LUNG LINH';
 const mode = process.argv.includes('--mode') ? process.argv[process.argv.indexOf('--mode') + 1] : 'inspect';
 assert.ok(['inspect', 'apply', 'verify'].includes(mode), 'Unknown mode');
-const normalize = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const BANNER_PATH = '/wp-content/uploads/2026/12/Khuyen-mai-Giang-Sinh-ESC-Lung-Linh.png';
 
 async function verifyPublic() {
   const browser = await chromium.launch({ headless: true });
@@ -52,7 +52,7 @@ async function verifyPublic() {
         assert.equal(await banner.count(), 1, 'Christmas banner missing');
         await banner.scrollIntoViewIfNeeded();
         const image = await banner.evaluate(n => ({ loaded: n.complete && n.naturalWidth > 0, width: n.naturalWidth, height: n.naturalHeight, src: n.currentSrc }));
-        assert.ok(image.loaded && image.width === 2048 && image.height === 682, 'Original Christmas image not loaded or dimensions differ');
+        assert.ok(image.loaded && image.width > 0 && image.height > 0 && new URL(image.src).pathname === BANNER_PATH, 'Uploaded Christmas PNG missing, broken, or replaced');
         assert.equal(await modal.locator('a[href="mailto:cskh@esc.vn"]').count(), 1, 'Modal email link missing');
         assert.ok(!text.includes('BFH2026') && !text.includes('BFV2026'), 'Black Friday details remain');
         console.log('CHRISTMAS_PUBLIC_QA_PASS', JSON.stringify({ viewport, gridCards: layout.count, image: { width: image.width, height: image.height, src: image.src }, details: true }));
@@ -62,33 +62,28 @@ async function verifyPublic() {
 }
 
 async function findBanner(request) {
-  const queries = ['Giáng Sinh', 'Giang Sinh', 'Lung Linh', 'ESC Christmas'];
-  const found = new Map();
-  for (const q of queries) {
-    const url = BASE + '/wp-json/wp/v2/media?media_type=image&per_page=100&search=' + encodeURIComponent(q);
-    const response = await request.get(url, { timeout: 30000 });
-    assert.equal(response.status(), 200, 'WordPress media REST unavailable for ' + q);
-    const data = await response.json();
-    assert.ok(Array.isArray(data), 'Media REST did not return array');
-    for (const media of data) found.set(media.id, media);
-  }
-  const matches = [...found.values()].filter(media => {
-    const name = normalize([media.slug, media.title?.rendered, media.source_url].join(' '));
-    return name.includes('giangsinh') && name.includes('esc') && name.includes('lunglinh') &&
-      media.media_details?.width === 2048 && media.media_details?.height === 682;
-  });
-  if (matches.length === 0) return null;
-  assert.equal(matches.length, 1, 'Multiple Christmas banners found; refusing to select a different asset');
-  const media = matches[0];
-  const source = new URL(media.source_url);
-  assert.ok(source.hostname === 'admin.esc.vn' || source.hostname === 'esc.vn', 'Unexpected banner origin');
-  assert.ok(source.pathname.startsWith('/wp-content/uploads/') && source.pathname.toLowerCase().endsWith('.webp'), 'Unexpected banner path/type');
-  const publicUrl = SITE + source.pathname;
-  const publicResponse = await request.get(publicUrl, { timeout: 30000 });
-  const wpResponse = await request.get(media.source_url, { timeout: 30000 });
-  assert.ok(wpResponse.ok() && (wpResponse.headers()['content-type'] || '').startsWith('image/'), 'WordPress banner cannot be loaded');
-  const chosen = publicResponse.ok() && (publicResponse.headers()['content-type'] || '').startsWith('image/') ? source.pathname : media.source_url;
-  return { id: media.id, src: chosen, width: media.media_details.width, height: media.media_details.height };
+  const urls = [BASE + BANNER_PATH, SITE + BANNER_PATH];
+  const checks = await Promise.all(urls.map(async url => {
+    try {
+      const response = await request.get(url, { timeout: 30000 });
+      if (response.status() !== 200 || !(response.headers()['content-type'] || '').toLowerCase().startsWith('image/png')) {
+        return { url, ok: false, status: response.status(), type: response.headers()['content-type'] || null };
+      }
+      const body = await response.body();
+      const isPng = body.length > 24 && body.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
+      const width = isPng ? body.readUInt32BE(16) : 0;
+      const height = isPng ? body.readUInt32BE(20) : 0;
+      return { url, ok: isPng && width > 0 && height > 0, status: response.status(), width, height, bytes: body.length };
+    } catch (error) {
+      return { url, ok: false, error: String(error).slice(0, 120) };
+    }
+  }));
+  console.log('CHRISTMAS_BANNER_CHECK', JSON.stringify(checks));
+  const source = checks[0];
+  const publicImage = checks[1];
+  assert.ok(source.ok, 'Uploaded Christmas PNG is not accessible from WordPress origin');
+  const chosen = publicImage.ok ? BANNER_PATH : BASE + BANNER_PATH;
+  return { id: null, src: chosen, width: source.width, height: source.height };
 }
 
 function updateDocument({ original, banner }) {
@@ -225,7 +220,7 @@ async function inspectOrApply() {
       mode
     }));
     if (mode === 'inspect') return;
-    assert.ok(banner, 'ORIGINAL_BANNER_MISSING: upload the exact supplied Christmas WebP into WordPress Media Library before applying; no CMS changes made');
+    assert.ok(banner, 'ORIGINAL_BANNER_MISSING: uploaded Christmas PNG could not be verified on WordPress or ESC; no CMS changes made');
     const out = await page.evaluate(updateDocument, { original: oldContent, banner: banner.src });
     if (out.changed) {
       if (await page.locator('#content-html').isVisible().catch(() => false)) await page.locator('#content-html').click();

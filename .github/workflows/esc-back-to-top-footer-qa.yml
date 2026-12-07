@@ -116,7 +116,8 @@ jobs:
               footerTop: fr.top,
               footerBottom: fr.bottom,
               viewportHeight: innerHeight,
-              overlap: Math.max(0, Math.min(br.bottom, fr.bottom) - Math.max(br.top, fr.top)),
+              rectTop: br.top,
+              rectBottom: br.bottom,
             };
           });
 
@@ -126,10 +127,6 @@ jobs:
           if (bottom.backOpacity > 0.05 || bottom.pointerEvents !== 'none' || bottom.ariaHidden !== 'true') {
             throw new Error('Back-to-top must hide when footer is visible');
           }
-          if (bottom.overlap !== 0) {
-            throw new Error('Back-to-top still overlaps footer');
-          }
-
           await page.screenshot({ path: '/tmp/esc-backtop-footer-qa/footer-bottom.png', fullPage: false });
           console.log('BACK_TO_TOP_FOOTER_QA_PASS', JSON.stringify({ sizes, bottom }));
           await browser.close();

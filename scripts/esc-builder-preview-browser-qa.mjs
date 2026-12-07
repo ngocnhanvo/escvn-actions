@@ -7,6 +7,7 @@ if(!admin||!username||!password)throw Error('Missing WordPress QA credentials');
 const origin=new URL(admin.startsWith('http')?admin:'https://'+admin).origin;
 if(origin!=='https://admin.esc.vn')throw Error('Unexpected admin origin');
 
+// Read-only E2E: no clicks on Save, Delete, Build or checkout controls.
 const browser=await chromium.launch({headless:true});
 const page=await browser.newPage({viewport:{width:1360,height:900}});
 const requireVisible=async (locator,what)=>{

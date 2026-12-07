@@ -52,7 +52,9 @@ async function verifyPublic() {
         const banner = modal.locator('img[alt="ESC Đón Giáng Sinh – Rinh Quà Lung Linh"]');
         assert.equal(await banner.count(), 1, 'Christmas banner missing');
         await banner.scrollIntoViewIfNeeded();
-        const image = await banner.evaluate(n => ({ loaded: n.complete && n.naturalWidth > 0, width: n.naturalWidth, height: n.naturalHeight, src: n.currentSrc }));
+        await banner.evaluate(img => img.decode().catch(() => {}));
+        const image = await banner.evaluate(n => ({ loaded: n.complete && n.naturalWidth > 0, complete: n.complete, width: n.naturalWidth, height: n.naturalHeight, src: n.currentSrc, attrSrc: n.getAttribute('src'), srcset: n.getAttribute('srcset') }));
+        console.log('CHRISTMAS_BANNER_RENDER_STATE', JSON.stringify(image));
         assert.ok(image.loaded && image.width > 0 && image.height > 0 && new URL(image.src).pathname === BANNER_PATH, 'Uploaded Christmas PNG missing, broken, or replaced');
         assert.equal(await modal.locator('a[href="mailto:cskh@esc.vn"]').count(), 1, 'Modal email link missing');
         assert.ok(!text.includes('BFH2026') && !text.includes('BFV2026'), 'Black Friday details remain');

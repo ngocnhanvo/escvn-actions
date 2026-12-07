@@ -72,6 +72,48 @@ async function mockMember(page, mode, targetDomain) {
 
 const browser = await chromium.launch({ headless: true });
 try {
+  // Embed side configuration: verify the live production script really anchors
+  // both the contact bubble and chat panel to the requested side.
+  async function verifyEmbedSide(side) {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await context.newPage();
+    attachDiagnostics(page, 'embed-' + side);
+    await page.setContent(
+      `<!doctype html><html><body><script src="${site}/agent/embed.js" data-side="${side}" data-state="chat"></script></body></html>`,
+      { waitUntil: 'load' },
+    );
+    await page.waitForFunction(() => {
+      const host = document.querySelector('#esc-agent-embed');
+      return !!host?.shadowRoot?.querySelector('.esc-contact') && !!host.shadowRoot.querySelector('.esc-panel');
+    }, null, { timeout: 30000 });
+    const geometry = await page.evaluate(() => {
+      const host = document.querySelector('#esc-agent-embed');
+      const root = host?.shadowRoot;
+      const contact = root?.querySelector('.esc-contact')?.getBoundingClientRect();
+      const panel = root?.querySelector('.esc-panel')?.getBoundingClientRect();
+      return contact && panel ? {
+        width: window.innerWidth,
+        contactLeft: contact.left,
+        contactRight: contact.right,
+        panelLeft: panel.left,
+        panelRight: panel.right,
+      } : null;
+    });
+    assert(geometry, `Missing embed geometry for ${side}`);
+    if (side === 'left') {
+      assert(geometry.contactLeft < 50, `Left contact not anchored left: ${JSON.stringify(geometry)}`);
+      assert(geometry.panelLeft < 50, `Left panel not anchored left: ${JSON.stringify(geometry)}`);
+    } else {
+      assert(geometry.width - geometry.contactRight < 50, `Right contact not anchored right: ${JSON.stringify(geometry)}`);
+      assert(geometry.width - geometry.panelRight < 50, `Right panel not anchored right: ${JSON.stringify(geometry)}`);
+    }
+    await context.close();
+  }
+
+  await verifyEmbedSide('left');
+  await verifyEmbedSide('right');
+  console.log('ESC_AGENT_EMBED_SIDE_QA=PASS left=1 right=1');
+
   // CTA system: fresh chat exposes starter actions; a normal informational
   // response exposes contextual prompt chips without turning them into navigation.
   const ctaContext = await browser.newContext();

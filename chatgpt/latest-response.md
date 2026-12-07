@@ -1,16 +1,22 @@
 # Phản hồi ChatGPT mới nhất — ESC.VN
-- Ngày: 2026-12-07 11:18 (Asia/Ho_Chi_Minh)
+- Ngày: 2026-12-07 11:45 (Asia/Ho_Chi_Minh)
 - Project: ESC.VN
-- Repository: ngocnhanvo/escvn-astro + webnvnesc/vps-buildweb + ngocnhanvo/escvn-actions
-- Branch: `master` + `main`
-- Trạng thái: DONE
+- Repository: ngocnhanvo/escvn-actions
+- Branch: main
+- Trạng thái: PARTIAL
 
-Xong rồi. Tui đã đổi theo rule chung trên ESC: mọi CTA mua hàng dùng Member mà **không có Member Product ID** sẽ tự chuyển thành **“Liên hệ”**, trỏ tới `/lien-he` (tiếng Anh: `/contact`), không gọi API Member và không còn hiện lỗi kỹ thuật “Gói chưa có Member Product ID”.
+Đã chuẩn bị quy trình thay chương trình Black Friday bằng “ĐÓN GIÁNG SINH – RINH QUÀ LUNG LINH”, giữ nguyên cấu trúc thẻ, định dạng chữ, nút “Xem chi tiết” và các chương trình khác.
 
-Trang chi tiết sản phẩm cũng dùng cùng hành vi: nếu thiếu Member Product ID thì hiển thị **Liên hệ** và nội dung tư vấn thân thiện thay vì thông báo cấu hình nội bộ.
+Kết quả kiểm tra WordPress:
+- Trang khuyến mãi ID 606; chương trình Black Friday vẫn tồn tại.
+- Đã tạo script và workflow GitHub Actions.
+- Run kiểm tra đã thành công nhưng không tìm thấy banner Giáng sinh trong WordPress Media Library.
+- Run: https://github.com/ngocnhanvo/escvn-actions/actions/runs/47750970126
 
-Source Astro đã lên `master` tại commit `4e2854e5ff5ea7ba6284d5bb895449419ebd9000`. Production run `47748177345` đã SUCCESS, xác nhận đúng source SHA, `BUILD_SUCCESS=PASS`, signed FTPS/activation PASS và `ESC_PRODUCTION_QA_PASS=PASS`. Production request run `47748159378` cũng SUCCESS.
+Chưa thay đổi nội dung website vì phải sử dụng đúng ảnh gốc. File ảnh trong thư viện ChatGPT hiện xem được nhưng chưa thể chuyển nguyên bản sang WordPress.
+
+Bước còn thiếu: tải tệp “Khuyến mãi Giáng Sinh ESC Lung Linh.webp” lên WordPress Media Library hoặc đính kèm lại file trực tiếp vào cuộc trò chuyện để thử lấy nguyên bản; sau đó chạy cập nhật, build và QA.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass
-Trạng thái: DONE — hoàn tất
+Trạng thái: PARTIAL — chưa hoàn tất

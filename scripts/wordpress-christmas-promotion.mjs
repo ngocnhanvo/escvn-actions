@@ -29,7 +29,7 @@ async function verifyPublic() {
         }
         const styleRows = await card.locator('li.mceEditable').evaluateAll(nodes => nodes.map(n => ({ count: n.children.length, style: getComputedStyle(n).fontSize, textWrap: n.querySelector(':scope > span.bf2026-offer-text') && getComputedStyle(n.querySelector(':scope > span.bf2026-offer-text')).whiteSpace })));
         assert.ok(styleRows.every(x => x.count === 2 && x.textWrap === 'normal'), 'Summary typography or flex wrapping differs');
-        assert.equal(await card.locator('a[href="mailto:cskh@esc.vn"]').count(), 1, 'Email link missing in summary');
+        assert.equal(await card.locator('li.mceEditable a[href="mailto:cskh@esc.vn"]').count(), 1, 'Email link missing in summary');
         assert.equal(await page.getByRole('heading', { name: OLD, exact: true }).count(), 0, 'Black Friday still shown');
         const layout = await page.evaluate(() => {
           const h = [...document.querySelectorAll('h2')].find(n => n.textContent.trim() === 'ĐÓN GIÁNG SINH – RINH QUÀ LUNG LINH');

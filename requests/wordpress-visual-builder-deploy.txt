@@ -1,4 +1,4 @@
 source_repo=ngocnhanvo/escvn-php
 source_branch=master
-source_sha=fa1a0081f32b25a3dae818c20a3fdfc663201a93
-reason=Verified WordPress Editor text outline
+source_sha=b4378c9ddf20e01f366fbc1b6ec2eed0eb7ba0ee
+reason=Match Aqua Visual Builder workspace and capability-driven tool visibility

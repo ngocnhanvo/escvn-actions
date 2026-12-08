@@ -67,7 +67,7 @@ jobs:
         run: pnpm install --frozen-lockfile --prefer-offline
       - name: Run Builder REST, Product batch and activation tests
         working-directory: astro
-        run: pnpm exec vitest run src/lib/wordpress/builderLivePage.test.ts src/lib/wordpress/builderSiteConfig.test.ts
+        run: pnpm exec vitest run src/lib/wordpress/builderLivePage.test.ts src/lib/wordpress/builderSiteConfig.test.ts src/lib/wordpress/builderSectionDrafts.test.ts
 
   browser:
     needs: validate

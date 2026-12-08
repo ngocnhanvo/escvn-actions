@@ -118,24 +118,34 @@ try {
   const editor=page.locator('#esc-vb-text-editor');
   const textarea=page.locator('#esc-vb-edit-title');
   const normalized=v=>String(v??'').replace(/\s+/g,' ').trim();
-  let positive=null;
-  for(const candidate of candidates.slice(0,20)){
+  async function verifyCandidate(candidate){
     const loc=await select(candidate);
     const schema=textReads.get(candidate.table);
-    if(!schema)continue;
+    if(!schema)throw Error('Missing independent source read: '+candidate.table);
     const row=candidate.field==='section_title'&&candidate.row===null?schema.section_title:
       schema.rows.find(r=>(candidate.mode==='intro'||r.row===candidate.row)&&
         (r.field===candidate.field||(!r.field&&candidate.field==='title'&&candidate.mode==='rows_title')));
-    if(!row?.editable||!normalized(row.title))continue;
+    if(!row?.editable||!normalized(row.title))return null;
     const context=JSON.stringify({table:candidate.table,row:candidate.row,field:candidate.field});
     if(!await editor.isVisible()||await textarea.isDisabled())
       throw Error('Canonical editable field not available: '+context);
     if(await textarea.inputValue()!==row.title)throw Error('Wrong canonical text row selected: '+context);
-    if(await loc.getAttribute('data-esc-vb-text-selected')===null)
-      throw Error('Verified field missing exact blue outline: '+context);
+    await loc.locator('xpath=self::*[@data-esc-vb-text-selected]').waitFor({state:'attached',timeout:8000});
     console.log('ESC_BROWSER_EDITABLE_FIELD_BLUE=PASS '+context);
-    positive={candidate,loc,row};
-    break;
+    return {candidate,loc,row};
+  }
+  // Each of the four newly mapped homepage components must expose a verified
+  // writable literal field. Also check both metadata headings independently.
+  for(const [table,field] of [['home_00','title1'],['home_01','name'],['home_01','section_title'],
+    ['home_02','label'],['home_03','label'],['home_03','section_title']]){
+    const selected=candidates.find(c=>c.table===table&&c.field===field);
+    if(!selected)throw Error('Expected homepage field marker missing: '+table+':'+field);
+    if(!await verifyCandidate(selected))throw Error('Expected literal source field not editable: '+table+':'+field);
+  }
+  let positive=null;
+  for(const candidate of candidates.filter(c=>c.table==='home_06').slice(0,20)){
+    positive=await verifyCandidate(candidate);
+    if(positive)break;
   }
   if(!positive)throw Error('No independently verified writable field was tested');
   const {candidate,loc,row}=positive;
@@ -164,6 +174,44 @@ try {
     throw Error('Cached selection lost canonical editor state');
   if((readCounts.get(candidate.table)||0)!==readsBefore)throw Error('Repeated selection refetched cached source');
   console.log('ESC_BROWSER_RESELECT_CACHE=PASS');
+  const settle=()=>page.waitForFunction(()=>document.querySelector('.esc-vb-sidebar')?.getAttribute('data-esc-vb-loading')!=='true',null,{timeout:25000});
+  // Exercise the real direct-item picker, but stop before Save.
+  const service=frame.locator('[data-tablepress-preview="home_01"] [data-esc-builder-row]');
+  if(await service.count()<2)throw Error('Service grid lacks two mapped items');
+  const sourceCard=service.nth(0),targetCard=service.nth(1);
+  const initialCardText=await service.allTextContents();
+  await sourceCard.click({position:{x:6,y:6},timeout:20000});
+  await settle();
+  await page.locator('#esc-vb-item-sort-open').click({timeout:20000});
+  await frame.locator('[data-esc-vb-item-source]').first().waitFor({state:'attached',timeout:25000});
+  await targetCard.click({position:{x:6,y:6},timeout:20000});
+  await frame.locator('[data-esc-vb-item-target]').first().waitFor({state:'attached',timeout:10000});
+  await page.waitForFunction(()=>!document.querySelector('#esc-vb-item-sort-save')?.disabled,null,{timeout:10000});
+  if(await page.locator('#esc-vb-item-sort-preview-list').isVisible())throw Error('Unexpected list fallback in direct item picker');
+  await page.locator('#esc-vb-item-sort-cancel').click();
+  await frame.locator('[data-esc-vb-item-source],[data-esc-vb-item-target]').first().waitFor({state:'detached',timeout:10000});
+  if(JSON.stringify(await service.allTextContents())!==JSON.stringify(initialCardText))throw Error('Item picker cancel changed content/order');
+  console.log('ESC_BROWSER_DIRECT_ITEM_PICK_CANCEL=PASS');
+  // Use the independently authorized section-order response to choose a real,
+  // compatible target. Cancel without invoking the write route.
+  const sectionOrderResponse=page.waitForResponse(res=>res.url().startsWith(origin+'/')&&
+    new URL(res.url()).pathname.endsWith('/esc-builder/v1/section-order')&&res.ok(),{timeout:30000});
+  await sourceCard.click({position:{x:6,y:6},timeout:20000});
+  await settle();
+  const initialSections=await frame.locator('[data-tablepress-preview]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-tablepress-preview')));
+  await page.locator('#esc-vb-section-order-open').click({timeout:20000});
+  const order=await (await sectionOrderResponse).json();
+  const to=order.swappable?.home_01?.find(id=>initialSections.includes(id));
+  if(!to||!order.can_reorder||!/^[a-zA-Z0-9_-]+$/.test(to))throw Error('No authorized section target for home_01');
+  await frame.locator('[data-esc-vb-swap-source]').first().waitFor({state:'attached',timeout:20000});
+  await frame.locator('[data-tablepress-preview="'+to+'"]').first().click({position:{x:6,y:6},timeout:20000});
+  await frame.locator('[data-esc-vb-swap-target]').first().waitFor({state:'attached',timeout:10000});
+  await page.waitForFunction(()=>!document.querySelector('#esc-vb-section-order-save')?.disabled,null,{timeout:10000});
+  await page.locator('#esc-vb-section-order-cancel').click();
+  await frame.locator('[data-esc-vb-swap-source],[data-esc-vb-swap-target]').first().waitFor({state:'detached',timeout:10000});
+  const finalSections=await frame.locator('[data-tablepress-preview]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-tablepress-preview')));
+  if(JSON.stringify(finalSections)!==JSON.stringify(initialSections))throw Error('Section picker cancel changed layout');
+  console.log('ESC_BROWSER_DIRECT_SECTION_PICK_CANCEL=PASS');
   if(blockedWrites)throw Error('Unexpected CMS write attempted in read-only QA');
   console.log('ESC_BROWSER_CMS_WRITES=0');
   console.log('ESC_BROWSER_VISUAL_BUILDER_QA_PASS=PASS');

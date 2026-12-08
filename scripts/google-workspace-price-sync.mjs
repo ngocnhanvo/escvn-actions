@@ -48,61 +48,92 @@ async function memberPrices(){
  return out;
 }
 async function apply(){
- const member=await memberPrices();headers=await auth();const plan=[],originals=new Map();
- for(const [slug,key,reported,expected,regular,oldMonthly] of targets){
-  const matches=await read('/wp-json/wp/v2/product?context=edit&slug='+encodeURIComponent(slug));assert.equal(matches.length,1,'Unique slug '+slug);
+ await memberPrices();headers=await auth();
+ const plan=[],originals=new Map(),all=[];
+ const variation=(id,vid)=>read('/wp-json/wc/v3/products/'+id+'/variations/'+vid+'?context=edit');
+ const put=async(p,patch)=>{
+  const url=host+'/wp-json/wc/v3/products/'+p.id+(p.vid?'/variations/'+p.vid:'');
+  const r=await ctx.request.put(url,{headers,data:patch,timeout:30000});assert.equal(r.status(),200,'Price update '+p.slug+'/'+(p.vid||'parent')+' HTTP '+r.status());
+ };
+ const fields=v=>({regular_price:v.regular_price,sale_price:v.sale_price});
+ const record=async p=>p.vid?variation(p.id,p.vid):wc(p.id);
+ const changed=(p)=>!eq(p.before,p.after);
+ function termYears(name){
+  const m=String(name).trim().match(/^(\d+)\s*(?:năm|years?|year|nam)$/i);
+  return m?Number(m[1]):0;
+ }
+ for(const [slug,key,reported,target,regular,oldMonthly] of targets){
+  const matches=await read('/wp-json/wp/v2/product?context=edit&slug='+encodeURIComponent(slug));
+  assert.equal(matches.length,1,'Unique slug '+slug);
   const id=matches[0].id,x=await wp(id),y=await wc(id),lang=x.acf?.product_lang;
   assert.equal(x.status,'publish');assert.equal(x.slug,slug);assert.equal(typeof lang==='string'?lang:lang?.value,'vi','Locale '+slug);
-  assert.equal(y.id,id);assert.equal(y.slug,slug);assert.equal(y.type,'simple','Not simple '+slug);
-  assert.equal(x.prices.variations.length,0,'Variations '+slug);
-  assert.equal(Number(y.price),Number(x.prices.price_register_sale),'WC active vs published price '+slug);
-  assert.ok(!y.date_on_sale_from&&!y.date_on_sale_to,'Scheduled price needs review '+slug);
-  const target=member[key], before={regular_price:y.regular_price,sale_price:y.sale_price};
-  assert.ok([reported,target].includes(Number(y.price)),'Unexpected current price '+slug+' '+y.price);
-  assert.ok(String(x.title.raw).toLowerCase().includes(key.toLowerCase()),'Product code mismatch '+slug);
-  assert.ok(Number(y.regular_price)===regular || Math.round(Number(y.regular_price)/12)===oldMonthly,'Unexpected regular price '+slug);
-  const after={regular_price:String(regular),sale_price:regular>target?String(target):''};
-  plan.push({id,slug,key,title:x.title.raw,reported,before,after,target,current:Number(y.price)});
-  originals.set(id,{x,y});
-  console.log('PRICE_PLAN',id,slug,Number(y.price),'->',target,'regular',before.regular_price,'->',after.regular_price,'sale',before.sale_price,'->',after.sale_price);
- }
- assert.equal(new Set(plan.map(p=>p.id)).size,3);save('plan',plan);
- const attempted=[],result=[];
- try{
-  for(const p of plan){
-   const {x,y}=originals.get(p.id);
-   const current=await wc(p.id);assertProtected(wcProtect(current),wcProtect(y),'Concurrent WC change '+p.id);
-   assert.equal(current.regular_price,p.before.regular_price,'Concurrent regular price '+p.id);assert.equal(current.sale_price,p.before.sale_price,'Concurrent sale price '+p.id);
-   assertProtected(protect(await wp(p.id)),protect(x),'Concurrent WP change '+p.id);
-   if(!eq(p.before,p.after)){
-    attempted.push(p);
-    const patch=Object.fromEntries(Object.entries(p.after).filter(([k,v])=>v!==p.before[k]));
-    await update(p.id,patch);
+  assert.equal(y.id,id);assert.equal(y.slug,slug);
+  assert.ok(String(x.title.raw).toLowerCase().includes(key.toLowerCase()),'Product title mismatch '+slug);
+  assert.ok([reported,target].includes(Number(x.prices.price_register_sale)),'Unexpected first year '+slug);
+  assert.ok(Number(x.prices.price_register)===regular||Math.round(Number(x.prices.price_register)/12)===oldMonthly,'Unexpected current regular '+slug);
+  const p={id,slug,key,title:x.title.raw,target,regular,after:{regular_price:String(regular),sale_price:regular>target?String(target):''}};
+  plan.push(p);originals.set(id,{x,y});
+  const add=(v,vid,years)=>{
+   assert.ok(!v.date_on_sale_from&&!v.date_on_sale_to,'Scheduled sale '+slug+'/'+vid);
+   assert.ok(Number(v.regular_price)>0,'Invalid regular '+slug+'/'+vid);
+   const newRegular=regular*years,newSale=target+regular*(years-1);
+   all.push({id,slug,vid,years,before:fields(v),after:{regular_price:String(newRegular),sale_price:newRegular>newSale?String(newSale):''},original:v});
+  };
+  if(y.type==='simple'){
+   assert.equal(x.prices.variations.length,0);add(y,null,1);
+  }else{
+   assert.equal(y.type,'variable','Unsupported product type '+slug);
+   const vs=x.prices.variations;
+   console.log('VARIATION_INVENTORY',slug,JSON.stringify(vs.map(v=>({id:v.variation_id,name:v.name,regular:v.display_regular_price,price:v.display_price}))));
+   assert.ok(vs.length>0,'No published variations '+slug);
+   assert.equal(vs.length,y.variations.length,'Unexpected hidden variations '+slug);
+   const years=vs.map(v=>termYears(v.name));
+   assert.equal(years[0],1,'First variation must be one year '+slug);
+   if(years.length>1)assert.equal(years[1],2,'Second variation must be two years '+slug);
+   assert.ok(years.every(n=>Number.isInteger(n)&&n>0)&&new Set(years).size===years.length,'Unrecognized or duplicate periods '+slug);
+   for(let i=0;i<vs.length;i++){
+    const v=vs[i],vid=v.variation_id;assert.ok(y.variations.includes(vid),'Unknown variation '+vid);
+    const current=await variation(id,vid);
+    assert.equal(current.id,vid);
+    assert.equal(Number(current.regular_price),Number(v.display_regular_price),'Variation regular display mismatch '+vid);
+    assert.equal(Number(current.price),Number(v.display_price),'Variation active display mismatch '+vid);
+    add(current,vid,years[i]);
    }
-   const z=await wc(p.id),w=await wp(p.id);
-   assert.equal(Number(z.price),p.target,'WC price '+p.id);
-   assert.equal(Number(w.prices.price_register_sale),p.target,'WP price '+p.id);
-   if(z.prices?.price_register_sale!==undefined)assert.equal(Number(z.prices.price_register_sale),p.target,'WC derived price '+p.id);
-   assert.equal(z.regular_price,p.after.regular_price);assert.equal(z.sale_price,p.after.sale_price);
-   assertProtected(wcProtect(z),wcProtect(y),'Protected Woo fields changed '+p.id);
-   assertProtected(protect(w),protect(x),'Protected WP fields changed '+p.id);
-   result.push({id:p.id,slug:p.slug,old:p.current,new:p.target,status:eq(p.before,p.after)?'UNCHANGED':'UPDATED'});
-   save('result',result);console.log('CMS_READBACK_PASS',p.id,p.slug,p.target);
   }
-  for(const p of plan){const z=await wc(p.id),w=await wp(p.id);assert.equal(Number(z.price),p.target,'Final WC price '+p.id);assert.equal(Number(w.prices.price_register_sale),p.target,'Final WP price '+p.id);assert.equal(z.regular_price,p.after.regular_price);assert.equal(z.sale_price,p.after.sale_price);console.log('FINAL_PRICE_PASS',p.id,p.slug,p.target);}
+ }
+ assert.equal(new Set(plan.map(p=>p.id)).size,3);
+ save('plan',plan);save('variation-plan',all.map(({original,...p})=>p));
+ for(const p of all)console.log('PRICE_PLAN',p.slug,p.vid,p.years,JSON.stringify(p.before),'->',JSON.stringify(p.after));
+ const attempted=[];
+ try{
+  for(const p of all){
+   const cur=await record(p);assertProtected(wcProtect(cur),wcProtect(p.original),'Concurrent product/variation '+p.slug+'/'+p.vid);
+   assert.ok(eq(fields(cur),p.before),'Concurrent price change '+p.slug+'/'+p.vid);
+   if(changed(p)){attempted.push(p);await put(p,p.after);}
+   const z=await record(p);
+   assert.ok(eq(fields(z),p.after),'Price readback '+p.slug+'/'+p.vid);
+   assertProtected(wcProtect(z),wcProtect(p.original),'Protected variation fields '+p.slug+'/'+p.vid);
+  }
+  for(const p of plan){
+   const {x,y}=originals.get(p.id),w=await wp(p.id),z=await wc(p.id);
+   assert.equal(Number(w.prices.price_register_sale),p.target,'First year readback '+p.slug);
+   assert.equal(Number(w.prices.price_register),p.regular,'Regular readback '+p.slug);
+   if(w.prices.variations.length>=2){assert.equal(Number(w.prices.price_renew),p.regular,'Renew regular '+p.slug);assert.equal(Number(w.prices.price_renew_sale),p.regular,'Renew active '+p.slug);}
+   assertProtected(protect(w),protect(x),'Protected WP fields '+p.slug);
+   assertProtected(wcProtect(z),wcProtect(y),'Protected parent WC fields '+p.slug);
+   console.log('CMS_READBACK_PASS',p.id,p.slug,p.target,p.regular);
+  }
  }catch(e){
   const errors=[];
   for(const p of attempted.reverse())try{
-   const y=await wc(p.id);
-   if(y.regular_price===p.before.regular_price&&y.sale_price===p.before.sale_price)continue;
-   assert.equal(y.regular_price,p.after.regular_price,'Refuse concurrent rollback');
-   assert.equal(y.sale_price,p.after.sale_price,'Refuse concurrent rollback');
-   await update(p.id,p.before);
-   const z=await wc(p.id);assert.equal(z.regular_price,p.before.regular_price);assert.equal(z.sale_price,p.before.sale_price);
-  }catch(err){errors.push({id:p.id,error:String(err.message)});}
+   const current=await record(p);
+   if(eq(fields(current),p.before))continue;
+   assert.ok(eq(fields(current),p.after),'Refuse concurrent rollback');
+   await put(p,p.before);assert.ok(eq(fields(await record(p)),p.before),'Rollback verification');
+  }catch(err){errors.push({id:p.id,vid:p.vid,error:String(err.message)});}
   save('rollback',{error:String(e.message),errors});console.log('ROLLBACK',JSON.stringify({error:e.message,errors}));throw e;
  }
- writeFileSync(dir+'/changed.txt',String(result.filter(x=>x.status==='UPDATED').length));console.log('CMS_PASS count=3 changed='+attempted.length+' skipped_unchanged='+(plan.length-attempted.length)+' temporary_created=0 cleanup_remaining=0');
+ writeFileSync(dir+'/changed.txt',String(attempted.length));console.log('CMS_PASS products=3 price_records_changed='+attempted.length);
 }
 async function qa(){
  const plan=load('plan');

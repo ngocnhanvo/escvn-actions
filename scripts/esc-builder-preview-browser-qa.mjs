@@ -93,18 +93,32 @@ try {
       return route.continue();
     });
     const preview=popup.frameLocator('#esc-vb-frame');
-    const heading=preview.locator('h1').filter({hasText:'Thêm lớp bảo vệ.'});
-    await heading.waitFor({state:'visible',timeout:45000});
+    const heading=preview.locator('[data-esc-builder-html-part]').filter({hasText:'Thêm lớp bảo vệ.'});
+    try {
+      await preview.locator('html.esc-builder-preview').waitFor({state:'attached',timeout:30000});
+      await heading.first().waitFor({state:'attached',timeout:10000});
+      if(await heading.count()!==1)throw Error('Expected one canonical HTML part for DNS Shield title');
+    }catch(error){
+      const diagnostics=await preview.locator('body').evaluate(el=>({
+        builder:document.documentElement.classList.contains('esc-builder-preview'),
+        parts:el.querySelectorAll('[data-esc-builder-html-part]').length,
+        headings:[...el.querySelectorAll('h1,h2,h3')].slice(0,12).map(n=>({tag:n.tagName,text:n.textContent.trim().slice(0,100)})),
+        titleMatch:el.textContent.includes('Thêm lớp bảo vệ.'),
+        previewError:el.innerText.slice(0,180)
+      }),{},{timeout:3000}).catch(()=>({bodyUnavailable:true}));
+      console.log('ESC_BROWSER_DNS_PREVIEW_DIAGNOSTICS='+JSON.stringify(diagnostics));
+      throw error;
+    }
     const editor=popup.locator('#esc-vb-edit-title');
     const outlines=preview.locator('[data-esc-vb-page-text-outline]');
     if(await outlines.count())throw Error('Page text outlined before selection');
     async function clickPageText(expected){
       const point=await heading.evaluate((el,expected)=>{
-        el.scrollIntoView({block:'center',behavior:'instant'});
         const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
         let node;
         while((node=walker.nextNode())){
-          if(node.nodeValue.trim()!==expected)continue;
+          if(node.nodeValue.trim()!==expected||node.parentElement.closest('[data-tablepress-preview]'))continue;
+          node.parentElement.scrollIntoView({block:'center',behavior:'instant'});
           const range=document.createRange();range.selectNodeContents(node);
           const headerBottom=Math.max(0,document.querySelector('#main-header')?.getBoundingClientRect().bottom||0);
           for(const r of range.getClientRects()){

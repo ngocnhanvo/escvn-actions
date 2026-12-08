@@ -59,7 +59,7 @@ async function apply(){
  const record=async p=>p.vid?variation(p.id,p.vid):wc(p.id);
  const changed=(p)=>!eq(p.before,p.after);
  function termYears(name){
-  const m=String(name).trim().match(/^(\d+)\s*(?:năm|years?|year|nam)$/i);
+  const m=String(name).trim().match(/^(\d+)\s*(?:năm|years?|year|nam)?$/i);
   return m?Number(m[1]):0;
  }
  for(const [slug,key,reported,target,regular,oldMonthly] of targets){
@@ -73,6 +73,12 @@ async function apply(){
   assert.ok(Number(x.prices.price_register)===regular||Math.round(Number(x.prices.price_register)/12)===oldMonthly,'Unexpected current regular '+slug);
   const p={id,slug,key,title:x.title.raw,target,regular,after:{regular_price:String(regular),sale_price:regular>target?String(target):''}};
   plan.push(p);originals.set(id,{x,y});
+  // Starter already matches the approved public prices: never write any of its variations.
+  if(key==='Business Starter'){
+   assert.equal(Number(x.prices.price_register_sale),target,'Starter first year');
+   assert.equal(Number(x.prices.price_register),regular,'Starter retail');
+   console.log('STARTER_UNCHANGED',id);continue;
+  }
   const add=(v,vid,years)=>{
    assert.ok(!v.date_on_sale_from&&!v.date_on_sale_to,'Scheduled sale '+slug+'/'+vid);
    assert.ok(Number(v.regular_price)>0,'Invalid regular '+slug+'/'+vid);
@@ -91,7 +97,9 @@ async function apply(){
    assert.equal(years[0],1,'First variation must be one year '+slug);
    if(years.length>1)assert.equal(years[1],2,'Second variation must be two years '+slug);
    assert.ok(years.every(n=>Number.isInteger(n)&&n>0)&&new Set(years).size===years.length,'Unrecognized or duplicate periods '+slug);
-   for(let i=0;i<vs.length;i++){
+   // Only the first-year and second-year totals define the approved price schedule.
+   // Preserve all other multi-year offers unchanged.
+   for(let i=0;i<Math.min(vs.length,2);i++){
     const v=vs[i],vid=v.variation_id;assert.ok(y.variations.includes(vid),'Unknown variation '+vid);
     const current=await variation(id,vid);
     assert.equal(current.id,vid);
@@ -118,7 +126,7 @@ async function apply(){
    const {x,y}=originals.get(p.id),w=await wp(p.id),z=await wc(p.id);
    assert.equal(Number(w.prices.price_register_sale),p.target,'First year readback '+p.slug);
    assert.equal(Number(w.prices.price_register),p.regular,'Regular readback '+p.slug);
-   if(w.prices.variations.length>=2){assert.equal(Number(w.prices.price_renew),p.regular,'Renew regular '+p.slug);assert.equal(Number(w.prices.price_renew_sale),p.regular,'Renew active '+p.slug);}
+   if(p.key!=='Business Starter'&&w.prices.variations.length>=2){assert.equal(Number(w.prices.price_renew),p.regular,'Renew regular '+p.slug);assert.equal(Number(w.prices.price_renew_sale),p.regular,'Renew active '+p.slug);}
    assertProtected(protect(w),protect(x),'Protected WP fields '+p.slug);
    assertProtected(wcProtect(z),wcProtect(y),'Protected parent WC fields '+p.slug);
    console.log('CMS_READBACK_PASS',p.id,p.slug,p.target,p.regular);

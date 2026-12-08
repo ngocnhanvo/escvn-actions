@@ -1,4 +1,4 @@
 source_repo=ngocnhanvo/escvn-php
 source_branch=master
-source_sha=2fd4f9827fc9a61dbc18d393f85878bc372d1041
-reason=Replace Page Rewrite and Republish with ESC Builder shortcut
+source_sha=fa1a0081f32b25a3dae818c20a3fdfc663201a93
+reason=Verified WordPress Editor text outline

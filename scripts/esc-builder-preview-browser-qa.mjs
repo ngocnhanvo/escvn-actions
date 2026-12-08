@@ -37,6 +37,52 @@ try {
   if(page.url().includes('wp-login.php')||await page.locator('#login_error').isVisible()){
     throw Error('WordPress login was not accepted');
   }
+  // The Pages list must link to the exact authorized Builder route rather
+  // than invoking Duplicate Post. Verify actual row actions and one popup.
+  const pagesListUrl=origin+'/wp-admin/edit.php?post_type=page';
+  await page.goto(pagesListUrl,{waitUntil:'domcontentloaded',timeout:60000});
+  const checkRows=async()=>{
+    const rows=await page.locator('#the-list tr[id^="post-"]').evaluateAll(nodes=>nodes
+      .filter(node=>node.querySelector('.row-actions .edit a')&&!node.classList.contains('status-trash'))
+      .map(node=>{
+        const links=[...node.querySelectorAll('.row-actions .esc_builder a')];
+        const link=links[0],url=link?new URL(link.href):null;
+        return {id:node.id.replace(/^post-/,''),count:links.length,label:link?.textContent.trim(),
+          rewrite:!!node.querySelector('.row-actions .rewrite,.row-actions a[href*="action=duplicate_post_rewrite"]'),
+          route:!!url&&url.origin===location.origin&&url.pathname==='/wp-admin/edit.php'&&
+            url.searchParams.get('post_type')==='page'&&url.searchParams.get('page')==='esc-visual-builder'&&
+            url.searchParams.get('esc_vb_page')===node.id.replace(/^post-/',''),
+          newTab:link?.target==='_blank'&&link.relList.contains('noopener')};
+      }));
+    if(!rows.length||rows.some(row=>row.count!==1||row.label!=='ESC Builder'||row.rewrite||!row.route||!row.newTab))
+      throw Error('Incorrect Pages row actions: '+JSON.stringify(rows));
+    return rows;
+  };
+  const rows=await checkRows();
+  console.log('ESC_BROWSER_PAGE_ROW_ACTIONS=PASS count='+rows.length);
+  const requested=55875;
+  if(!rows.some(row=>Number(row.id)===requested)){
+    await page.goto(pagesListUrl+'&p='+requested,{waitUntil:'domcontentloaded',timeout:60000});
+    const filtered=await checkRows();
+    if(!filtered.some(row=>Number(row.id)===requested))throw Error('Requested Page not found in admin list: '+requested);
+  }
+  const requestedRow=page.locator('#post-'+requested);
+  await requestedRow.hover();
+  const shortcut=requestedRow.locator('.row-actions .esc_builder a');
+  const popupPromise=page.waitForEvent('popup',{timeout:30000});
+  await shortcut.click();
+  const popup=await popupPromise;
+  try{
+    await popup.waitForLoadState('domcontentloaded',{timeout:60000});
+    await popup.waitForURL(url=>url.origin===origin&&url.pathname==='/wp-admin/edit.php'&&
+      url.searchParams.get('page')==='esc-visual-builder'&&url.searchParams.get('esc_vb_page')===String(requested),{timeout:30000});
+    await popup.locator('#esc-vb-frame').waitFor({state:'visible',timeout:30000});
+    const chosen=await popup.locator('#esc-vb-page').inputValue();
+    const src=new URL(await popup.locator('#esc-vb-frame').getAttribute('src'));
+    if(chosen!==String(requested)||src.origin!=='https://esc.vn'||src.pathname!=='/esc-builder/preview/'+requested||!src.searchParams.has('ticket'))
+      throw Error('Builder did not open requested Page '+requested);
+    console.log('ESC_BROWSER_PAGE_SHORTCUT_POPUP=PASS page='+requested);
+  }finally{await popup.close();}
   const builderUrl=origin+'/wp-admin/edit.php?post_type=page&page=esc-visual-builder';
   await page.goto(builderUrl,{waitUntil:'domcontentloaded',timeout:60000});
   await requireVisible(page.locator('#esc-vb-frame'),'Builder iframe');

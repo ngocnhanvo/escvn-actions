@@ -126,8 +126,43 @@ try {
   // Scroll explicitly away from the sticky site header, then use a normal
   // trusted Playwright pointer click (no force or DOM dispatch).
   const clickPreview=async(loc,options={})=>{
-    await loc.evaluate(node=>node.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
-    await loc.click({timeout:20000,...options});
+    // The iframe has a sticky header and an outer scrolling admin layout.
+    // Find a genuinely exposed pixel of the intended element after scrolling,
+    // rather than asking Playwright to keep recentering beneath the header.
+    const deadline=Date.now()+12000;
+    let last;
+    while(Date.now()<deadline){
+      last=await loc.evaluate((node,preferred)=>{
+        const header=document.querySelector('#main-header');
+        const top=Math.max(0,header?.getBoundingClientRect().bottom||0);
+        const initial=node.getBoundingClientRect();
+        const center=top+Math.max(20,(innerHeight-top)/2);
+        window.scrollBy({top:initial.top+Math.min(initial.height/2,80)-center,behavior:'instant'});
+        const r=node.getBoundingClientRect();
+        const minY=Math.max(r.top+3,top+8),maxY=Math.min(r.bottom-3,innerHeight-8);
+        const minX=Math.max(r.left+3,3),maxX=Math.min(r.right-3,innerWidth-8);
+        const candidates=[
+          preferred&&{x:r.left+preferred.x,y:r.top+preferred.y},
+          {x:(minX+maxX)/2,y:(minY+maxY)/2},
+          {x:minX+1,y:minY+1},
+        ].filter(Boolean);
+        for(const p of candidates){
+          if(p.x<minX||p.x>maxX||p.y<minY||p.y>maxY)continue;
+          const hit=document.elementFromPoint(p.x,p.y);
+          if(hit&&(hit===node||node.contains(hit)))
+            return {ok:true,x:p.x-r.left,y:p.y-r.top,top,viewport:innerHeight};
+        }
+        return {ok:false,top,viewport:innerHeight,rect:{top:r.top,bottom:r.bottom}};
+      },options.position||null);
+      if(last.ok){
+        const bounds=await loc.boundingBox();
+        if(!bounds)throw Error('Preview target lost its bounding box');
+        await page.mouse.click(bounds.x+last.x,bounds.y+last.y);
+        return;
+      }
+      await page.waitForTimeout(120);
+    }
+    throw Error('No exposed click point in Preview: '+JSON.stringify(last));
   };
   const select=async(candidate)=>{
     const loc=list.nth(candidate.index);

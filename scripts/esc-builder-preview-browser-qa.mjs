@@ -241,8 +241,12 @@ try {
     throw Error('Verified field lacks a plain exact DOM text for draft/cancel validation');
   }
   const readsBefore=readCounts.get(candidate.table)||0;
-  const blank=frame.locator('[data-tablepress-preview="home_01"]');
-  if(await blank.count()!==1)throw Error('Expected unique home_01 service section');
+  // ExtractHTML emits an outer source wrapper and Home_01 emits its own
+  // inner section marker. Select the actual rendered service section.
+  const blank=frame.locator('section[data-tablepress-preview="home_01"]').filter({
+    has:frame.locator('#home01-grid-anim')
+  });
+  if(await blank.count()!==1)throw Error('Expected unique rendered home_01 service section');
   await page.evaluate(()=>{window.__escQaClick=null});
   await clickPreview(blank,{position:{x:8,y:8},blank:true});
   await page.waitForFunction(()=>window.__escQaClick?.table==='home_01'&&
@@ -317,8 +321,12 @@ try {
   const to=allowedTargets.includes('home_03')?'home_03':allowedTargets[0];
   if(!to||!order.can_reorder||!/^[a-zA-Z0-9_-]+$/.test(to))throw Error('No authorized section target for home_01');
   await frame.locator('[data-esc-vb-swap-source]').first().waitFor({state:'attached',timeout:20000});
-  await clickPreview(frame.locator('[data-tablepress-preview="'+to+'"]').first(),{position:{x:8,y:8},blank:true});
-  await frame.locator('[data-esc-vb-swap-target]').first().waitFor({state:'attached',timeout:10000});
+  // Section pick mode consumes clicks anywhere inside the real destination,
+  // including its inner marker. Unlike normal inspection it does not need
+  // an empty pixel; verify the resulting exact source/target identities.
+  await clickPreview(frame.locator('[data-tablepress-preview="'+to+'"]').first(),{position:{x:8,y:8}});
+  await frame.locator('[data-tablepress-preview="home_01"][data-esc-vb-swap-source]').first().waitFor({state:'attached',timeout:10000});
+  await frame.locator('[data-tablepress-preview="'+to+'"][data-esc-vb-swap-target]').first().waitFor({state:'attached',timeout:10000});
   await page.waitForFunction(()=>!document.querySelector('#esc-vb-section-order-save')?.disabled,null,{timeout:10000});
   await page.locator('#esc-vb-section-order-cancel').click();
   await frame.locator('[data-esc-vb-swap-source],[data-esc-vb-swap-target]').first().waitFor({state:'detached',timeout:10000});

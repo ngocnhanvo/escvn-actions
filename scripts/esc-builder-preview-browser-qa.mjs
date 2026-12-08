@@ -52,6 +52,27 @@ try {
   const ruleSnapshot=await page.evaluate(()=>window.escVBEditableRules);
   if(!ruleSnapshot||typeof ruleSnapshot!=='object')throw Error('Missing authorized editable rule snapshot');
   console.log('ESC_BROWSER_READY_RULE_SNAPSHOT=PASS');
+  // Inspect only the schema of the actual locale-specific shared footer
+  // sources. No values, tickets, URLs or credentials are printed.
+  const footerSchema=await page.evaluate(async()=>{
+    const url=new URL(document.querySelector('#esc-vb-frame').src);
+    const page_id=Number(url.pathname.split('/').filter(Boolean).pop());
+    const ticket=url.searchParams.get('ticket');
+    if(!Number.isSafeInteger(page_id)||!ticket)throw Error('Missing Builder read context');
+    const out=[];
+    for(const table_id of ['pub_footer_00_vi','pub_footer_01_vi','pub_footer_00_en','pub_footer_01_en']){
+      const res=await fetch('/wp-json/esc-builder/v1/table-source',{method:'POST',cache:'no-store',
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({page_id,ticket,table_id})});
+      if(!res.ok){out.push({id:table_id,status:res.status});continue;}
+      const raw=(await res.json()).table;
+      const items=Array.isArray(raw?.items)?raw.items:[];
+      const fields=[...new Set(items.flatMap(item=>Object.keys(item)))];
+      out.push({id:table_id,api:raw?.meta?.api?'configured':'static',fields,count:items.length,
+        plainFields:fields.filter(field=>items.some(item=>typeof item[field]==='string'&&item[field].trim()&&!/<[^>]+>/.test(item[field])))});
+    }
+    return out;
+  });
+  console.log('ESC_BROWSER_FOOTER_SCHEMA='+JSON.stringify(footerSchema));
   // Test the positive permission path, not "editable OR readonly".
   // Never publish a QA string or modify a WordPress record.
   const textReads=new Map();

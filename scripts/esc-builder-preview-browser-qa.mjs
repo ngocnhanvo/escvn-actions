@@ -48,48 +48,120 @@ try {
   const ruleSnapshot=await page.evaluate(()=>window.escVBEditableRules);
   if(!ruleSnapshot||typeof ruleSnapshot!=='object')throw Error('Missing authorized editable rule snapshot');
   console.log('ESC_BROWSER_READY_RULE_SNAPSHOT=PASS');
-  const field=frame.locator('[data-tablepress-preview="home_06"] [data-esc-builder-field="value"]').first();
-  const generic=frame.locator('[data-tablepress-preview] [data-esc-builder-cell-row][data-esc-builder-cell-field]').first();
-  const candidate=await field.count()?field:generic;
-  if(await candidate.count()){
-    await candidate.scrollIntoViewIfNeeded();
-    await candidate.click({timeout:20000});
-    // WordPress may take several seconds to provide canonical source data.
-    // A 1.2-second snapshot is not evidence of a stuck Inspector.
-    try {
-      await page.waitForFunction(
-        () => document.querySelector('.esc-vb-sidebar')?.getAttribute('data-esc-vb-loading') !== 'true',
-        null,{timeout:25000,polling:200}
-      );
-    } catch (error) {
-      const snapshot=await page.evaluate(()=>({
-        busy:document.querySelector('.esc-vb-sidebar')?.getAttribute('data-esc-vb-loading'),
-        label:document.querySelector('#esc-vb-selection-loading-label')?.textContent,
-        source:document.querySelector('#esc-vb-source-state')?.textContent,
-        editorVisible:document.querySelector('#esc-vb-text-editor')?.style.display
-      }));
-      throw Error('Sidebar loading did not settle within 25s: '+JSON.stringify(snapshot),{cause:error});
+  // Test the positive permission path, not "editable OR readonly".
+  // Never publish a QA string or modify a WordPress record.
+  const textReads=new Map();
+  const readCounts=new Map();
+  const pending=[];
+  page.on('response',res=>{
+    const url=new URL(res.url());
+    if(url.origin!==origin||!url.pathname.endsWith('/esc-builder/v1/editable-text'))return;
+    pending.push((async()=>{
+      if(!res.ok())return;
+      const data=await res.json();
+      if(!data?.table_id||!Array.isArray(data.rows))return;
+      textReads.set(data.table_id,data);
+      readCounts.set(data.table_id,(readCounts.get(data.table_id)||0)+1);
+    })().catch(()=>{}));
+  });
+  let blockedWrites=0;
+  await page.route('**/wp-json/esc-builder/v1/**',async route=>{
+    const path=new URL(route.request().url()).pathname.split('/').pop();
+    if(/^(save-|create-|delete-|swap-|duplicate-)/.test(path)){
+      blockedWrites++;
+      return route.abort();
     }
-    const editor=page.locator('#esc-vb-text-editor');
-    const displayed=await editor.isVisible();
-    if(displayed){
-      const textarea=page.locator('#esc-vb-edit-title');
-      if(await textarea.isDisabled())throw Error('Visible text editor has no writable field');
-      const textSelected=await frame.locator('[data-esc-vb-text-selected]').count();
-      if(!textSelected)throw Error('Writable text field not outlined precisely');
-      console.log('ESC_BROWSER_EDITABLE_FIELD_BLUE=PASS');
-    }else{
-      console.log('ESC_BROWSER_NONEDITABLE_FIELD_HIDDEN=PASS');
-    }
-  }else{
-    console.log('ESC_BROWSER_NO_FIELD_FOR_DEFAULT_PAGE=SKIP');
+    return route.continue();
+  });
+  await page.evaluate(()=>{
+    window.__escQaClick=null;
+    window.addEventListener('message',e=>{
+      if(e.source!==document.querySelector('#esc-vb-frame')?.contentWindow ||
+         e.origin!=='https://esc.vn'||e.data?.type!=='esc-vb-section')return;
+      const d=e.data.section||{};
+      window.__escQaClick={table:d.tableId,field:d.field,row:d.row};
+    });
+  });
+  const markers='[data-tablepress-preview] [data-esc-builder-cell-row][data-esc-builder-cell-field], [data-tablepress-preview] [data-esc-builder-field]';
+  const list=frame.locator(markers);
+  const candidates=await list.evaluateAll((nodes,rules)=>nodes.map((node,index)=>{
+    const owner=node.closest('[data-tablepress-preview]');
+    const table=owner?.getAttribute('data-tablepress-preview');
+    const field=node.getAttribute('data-esc-builder-cell-field')||node.getAttribute('data-esc-builder-field');
+    const raw=node.getAttribute('data-esc-builder-cell-row')??node.closest('[data-esc-builder-row]')?.getAttribute('data-esc-builder-row');
+    const row=raw!=null&&raw!==''?Number(raw):null;
+    const rule=rules[table]||{};
+    const allowed=field==='section_title'?rule.section_title===true:
+      rule.text?.includes(field)||(field==='title'&&rule.editor_mode==='rows_title');
+    const visible=node.getClientRects().length>0&&getComputedStyle(node).visibility!=='hidden';
+    return {index,table,field,row,allowed,visible,mode:rule.editor_mode,hasText:!!node.textContent.trim()};
+  }).filter(x=>x.visible&&x.allowed&&x.hasText&&
+    (Number.isSafeInteger(x.row)||x.field==='section_title'||x.mode==='intro')),ruleSnapshot);
+  console.log('ESC_BROWSER_EDITABLE_CANDIDATES='+JSON.stringify(candidates.slice(0,30)));
+  const select=async(candidate)=>{
+    const loc=list.nth(candidate.index);
+    await page.evaluate(()=>{window.__escQaClick=null});
+    await loc.scrollIntoViewIfNeeded();
+    await loc.click({timeout:20000});
+    await page.waitForFunction(
+      c=>window.__escQaClick?.table===c.table&&window.__escQaClick?.field===c.field,
+      candidate,{timeout:10000}
+    );
+    await page.waitForFunction(()=>document.querySelector('.esc-vb-sidebar')?.getAttribute('data-esc-vb-loading')!=='true',null,{timeout:25000,polling:100});
+    await Promise.all(pending);
+    return loc;
+  };
+  const editor=page.locator('#esc-vb-text-editor');
+  const textarea=page.locator('#esc-vb-edit-title');
+  const normalized=v=>String(v??'').replace(/\s+/g,' ').trim();
+  let positive=null;
+  for(const candidate of candidates.slice(0,20)){
+    const loc=await select(candidate);
+    const schema=textReads.get(candidate.table);
+    if(!schema)continue;
+    const row=candidate.field==='section_title'&&candidate.row===null?schema.section_title:
+      schema.rows.find(r=>(candidate.mode==='intro'||r.row===candidate.row)&&
+        (r.field===candidate.field||(!r.field&&candidate.field==='title'&&candidate.mode==='rows_title')));
+    if(!row?.editable||!normalized(row.title))continue;
+    const context=JSON.stringify({table:candidate.table,row:candidate.row,field:candidate.field});
+    if(!await editor.isVisible()||await textarea.isDisabled())
+      throw Error('Canonical editable field not available: '+context);
+    if(await textarea.inputValue()!==row.title)throw Error('Wrong canonical text row selected: '+context);
+    if(await loc.getAttribute('data-esc-vb-text-selected')===null)
+      throw Error('Verified field missing exact blue outline: '+context);
+    console.log('ESC_BROWSER_EDITABLE_FIELD_BLUE=PASS '+context);
+    positive={candidate,loc,row};
+    break;
   }
+  if(!positive)throw Error('No independently verified writable field was tested');
+  const {candidate,loc,row}=positive;
+  const oldValue=await textarea.inputValue();
+  const oldText=normalized(await loc.textContent());
+  // A local draft and its cancel are safe; the actual Save button is not clicked.
+  if(oldText===normalized(oldValue)&&oldValue.length<2700){
+    const draft=oldValue+' [ESC QA DRAFT]';
+    await textarea.fill(draft);
+    await loc.filter({hasText:'[ESC QA DRAFT]'}).waitFor({state:'visible',timeout:10000});
+    if(await page.locator('#esc-vb-edit-save').isDisabled())throw Error('Draft did not enable Save');
+    await page.locator('#esc-vb-edit-cancel').click();
+    await page.waitForFunction(v=>document.querySelector('#esc-vb-edit-title')?.value===v,oldValue);
+    if(normalized(await loc.textContent())!==oldText)throw Error('Cancel did not restore preview');
+    console.log('ESC_BROWSER_DRAFT_CANCEL=PASS');
+  }else{
+    throw Error('Verified field lacks a plain exact DOM text for draft/cancel validation');
+  }
+  const readsBefore=readCounts.get(candidate.table)||0;
   const blank=frame.locator('[data-tablepress-preview]').first();
   await blank.click({position:{x:3,y:3},timeout:20000});
-  await page.waitForTimeout(350);
-  const editorVisible=await page.locator('#esc-vb-text-editor').isVisible();
-  if(editorVisible)throw Error('Section-only click exposed text editor');
+  await page.waitForFunction(()=>document.querySelector('#esc-vb-text-editor')?.style.display==='none',null,{timeout:10000});
   console.log('ESC_BROWSER_SECTION_READONLY=PASS');
+  await select(candidate);
+  if(!await editor.isVisible()||await textarea.inputValue()!==oldValue)
+    throw Error('Cached selection lost canonical editor state');
+  if((readCounts.get(candidate.table)||0)!==readsBefore)throw Error('Repeated selection refetched cached source');
+  console.log('ESC_BROWSER_RESELECT_CACHE=PASS');
+  if(blockedWrites)throw Error('Unexpected CMS write attempted in read-only QA');
+  console.log('ESC_BROWSER_CMS_WRITES=0');
   console.log('ESC_BROWSER_VISUAL_BUILDER_QA_PASS=PASS');
 } finally {
   await browser.close();

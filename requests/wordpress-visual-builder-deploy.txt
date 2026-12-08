@@ -1,4 +1,4 @@
 source_repo=ngocnhanvo/escvn-php
 source_branch=master
-source_sha=3eded9a83900b48d750d2e6e787a1992b9385b0d
-reason=Verify exact homepage field mapping and section title coordinates
+source_sha=a16743548a886001dd605ff219afabf58a5af4ba
+reason=Verify homepage fields and require mapped Preview swaps

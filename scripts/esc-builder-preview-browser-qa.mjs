@@ -78,6 +78,7 @@ try {
   const textReads=new Map();
   const readCounts=new Map();
   const pending=[];
+  const authorizedReads=new Map();
   page.on('response',res=>{
     const url=new URL(res.url());
     if(url.origin!==origin||!url.pathname.endsWith('/esc-builder/v1/editable-text'))return;
@@ -86,13 +87,14 @@ try {
       const data=await res.json();
       if(!data?.table_id||!Array.isArray(data.rows))return;
       textReads.set(data.table_id,data);
+      authorizedReads.set(data.table_id,{url:res.url(),body:res.request().postDataJSON(),nonce:res.request().headers()['x-wp-nonce']});
       readCounts.set(data.table_id,(readCounts.get(data.table_id)||0)+1);
     })().catch(()=>{}));
   });
   let blockedWrites=0;
   await page.route('**/wp-json/esc-builder/v1/**',async route=>{
     const path=new URL(route.request().url()).pathname.split('/').pop();
-    if(/^(save-|create-|delete-|swap-|duplicate-)/.test(path)){
+    if(/^(save-|create-|insert-|add-|delete-|swap-|duplicate-)/.test(path)){
       blockedWrites++;
       return route.abort();
     }
@@ -132,7 +134,8 @@ try {
     const deadline=Date.now()+12000;
     let last;
     while(Date.now()<deadline){
-      last=await loc.evaluate((node,preferred)=>{
+      last=await loc.evaluate((node,options)=>{
+        const preferred=options.position||null;
         const header=document.querySelector('#main-header');
         const top=Math.max(0,header?.getBoundingClientRect().bottom||0);
         const initial=node.getBoundingClientRect();
@@ -145,15 +148,20 @@ try {
           preferred&&{x:r.left+preferred.x,y:r.top+preferred.y},
           {x:(minX+maxX)/2,y:(minY+maxY)/2},
           {x:minX+1,y:minY+1},
+          {x:maxX-1,y:minY+1},
+          {x:minX+1,y:maxY-1},
+          {x:maxX-1,y:maxY-1},
         ].filter(Boolean);
         for(const p of candidates){
           if(p.x<minX||p.x>maxX||p.y<minY||p.y>maxY)continue;
           const hit=document.elementFromPoint(p.x,p.y);
+          const owner=hit?.closest('[data-tablepress-preview]');
+          if(options.blank && (owner!==node || hit?.closest('[data-esc-builder-row],[data-esc-builder-cell-field],[data-esc-builder-field]')))continue;
           if(hit&&(hit===node||node.contains(hit)))
             return {ok:true,x:p.x-r.left,y:p.y-r.top,top,viewport:innerHeight};
         }
         return {ok:false,top,viewport:innerHeight,rect:{top:r.top,bottom:r.bottom}};
-      },options.position||null);
+      },options);
       if(last.ok){
         const bounds=await loc.boundingBox();
         if(!bounds)throw Error('Preview target lost its bounding box');
@@ -227,14 +235,30 @@ try {
   }
   const readsBefore=readCounts.get(candidate.table)||0;
   const blank=frame.locator('[data-tablepress-preview]').first();
-  await blank.click({position:{x:3,y:3},timeout:20000});
+  await clickPreview(blank,{position:{x:8,y:8},blank:true});
   await page.waitForFunction(()=>document.querySelector('#esc-vb-text-editor')?.style.display==='none',null,{timeout:10000});
   console.log('ESC_BROWSER_SECTION_READONLY=PASS');
+  const cacheStart=Date.now();
   await select(candidate);
+  console.log('ESC_BROWSER_CACHE_RESELECT_MS='+(Date.now()-cacheStart));
   if(!await editor.isVisible()||await textarea.inputValue()!==oldValue)
     throw Error('Cached selection lost canonical editor state');
   if((readCounts.get(candidate.table)||0)!==readsBefore)throw Error('Repeated selection refetched cached source');
   console.log('ESC_BROWSER_RESELECT_CACHE=PASS');
+  // The shared Footer is explicitly bound to the current Page's actual locale.
+  for(const [table,field] of [['pub_footer_00_vi','title'],...['label','office','address','tel','email','btn'].map(field=>['pub_footer_01_vi',field])]){
+    const selected=candidates.find(c=>c.table===table&&c.field===field);
+    if(!selected)throw Error('Expected Footer field marker missing: '+table+':'+field);
+    if(!await verifyCandidate(selected))throw Error('Footer literal field not editable: '+table+':'+field);
+  }
+  if(Object.keys(ruleSnapshot).some(id=>/^pub_footer_0[01]_en$/.test(id)))throw Error('English Footer permission leaked into Vietnamese Page');
+  const footerRead=authorizedReads.get('pub_footer_00_vi');
+  if(!footerRead?.nonce||!footerRead?.body?.ticket)throw Error('Missing authorized Footer source read context');
+  for(const [url,table_id] of [[footerRead.url,'pub_footer_00_en'],[footerRead.url.replace(/editable-text$/,'item-schema'),'pub_footer_00_vi']]){
+    const result=await page.request.post(url,{data:{...footerRead.body,table_id},headers:{'X-WP-Nonce':footerRead.nonce}});
+    if(result.status()!==403)throw Error('Footer scope rejection expected: '+table_id+' HTTP '+result.status());
+  }
+  console.log('ESC_BROWSER_FOOTER_SCOPE_READONLY=PASS');
   const settle=()=>page.waitForFunction(()=>document.querySelector('.esc-vb-sidebar')?.getAttribute('data-esc-vb-loading')!=='true',null,{timeout:25000});
   // Exercise the real direct-item picker, but stop before Save.
   const service=frame.locator('[data-tablepress-preview="home_01"] [data-esc-builder-row]');
@@ -279,7 +303,7 @@ try {
   const to=order.swappable?.home_01?.find(id=>initialSections.includes(id));
   if(!to||!order.can_reorder||!/^[a-zA-Z0-9_-]+$/.test(to))throw Error('No authorized section target for home_01');
   await frame.locator('[data-esc-vb-swap-source]').first().waitFor({state:'attached',timeout:20000});
-  await clickPreview(frame.locator('[data-tablepress-preview="'+to+'"]').first());
+  await clickPreview(frame.locator('[data-tablepress-preview="'+to+'"]').first(),{position:{x:8,y:8},blank:true});
   await frame.locator('[data-esc-vb-swap-target]').first().waitFor({state:'attached',timeout:10000});
   await page.waitForFunction(()=>!document.querySelector('#esc-vb-section-order-save')?.disabled,null,{timeout:10000});
   await page.locator('#esc-vb-section-order-cancel').click();

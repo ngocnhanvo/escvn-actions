@@ -60,14 +60,14 @@ try {
     const ticket=url.searchParams.get('ticket');
     if(!Number.isSafeInteger(page_id)||!ticket)throw Error('Missing Builder read context');
     const out=[];
-    for(const table_id of ['pub_footer_00_vi','pub_footer_01_vi','pub_footer_00_en','pub_footer_01_en']){
+    for(const table_id of ['pub_footer_00_vi','pub_footer_01_vi','pub_footer_00_en','pub_footer_01_en','home_01','home_03']){
       const res=await fetch('/wp-json/esc-builder/v1/table-source',{method:'POST',cache:'no-store',
         headers:{'Content-Type':'application/json'},body:JSON.stringify({page_id,ticket,table_id})});
       if(!res.ok){out.push({id:table_id,status:res.status});continue;}
       const raw=(await res.json()).table;
       const items=Array.isArray(raw?.items)?raw.items:[];
       const fields=[...new Set(items.flatMap(item=>Object.keys(item)))];
-      out.push({id:table_id,api:raw?.meta?.api?'configured':'static',fields,count:items.length,
+      out.push({id:table_id,api:['Page','Product','ProductCategory',''].includes(raw?.meta?.api)?raw.meta.api||'static':'other',fields,count:items.length,
         plainFields:fields.filter(field=>items.some(item=>typeof item[field]==='string'&&item[field].trim()&&!/<[^>]+>/.test(item[field])))});
     }
     return out;
@@ -243,8 +243,22 @@ try {
   const initialCardText=await service.allTextContents();
   await clickPreview(sourceCard,{position:{x:6,y:6}});
   await settle();
+  const itemRead=page.waitForResponse(res=>res.url().startsWith(origin+'/')&&new URL(res.url()).pathname.endsWith('/esc-builder/v1/item-schema'),{timeout:15000});
   await page.locator('#esc-vb-item-sort-open').click({timeout:20000});
-  await frame.locator('[data-esc-vb-item-source]').first().waitFor({state:'attached',timeout:25000});
+  const itemResponse=await itemRead;
+  const itemSchema=await itemResponse.json();
+  console.log('ESC_BROWSER_ITEM_SCHEMA='+JSON.stringify({status:itemResponse.status(),code:itemSchema.code||null,count:itemSchema.count??null}));
+  if(!itemResponse.ok())throw Error('Item schema rejected: '+itemResponse.status()+' '+(itemSchema.code||'unknown'));
+  try{
+    await frame.locator('[data-esc-vb-item-source]').first().waitFor({state:'attached',timeout:12000});
+  }catch(error){
+    console.log('ESC_BROWSER_ITEM_PICK_STATUS='+JSON.stringify({
+      status:await page.locator('#esc-vb-item-sort-status').textContent(),
+      context:await page.locator('#esc-vb-item-context').textContent(),
+      rows:await service.evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-esc-builder-row')))
+    }));
+    throw error;
+  }
   await clickPreview(targetCard,{position:{x:6,y:6}});
   await frame.locator('[data-esc-vb-item-target]').first().waitFor({state:'attached',timeout:10000});
   await page.waitForFunction(()=>!document.querySelector('#esc-vb-item-sort-save')?.disabled,null,{timeout:10000});

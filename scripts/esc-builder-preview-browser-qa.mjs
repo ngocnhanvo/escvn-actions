@@ -54,9 +54,22 @@ try {
   if(await candidate.count()){
     await candidate.scrollIntoViewIfNeeded();
     await candidate.click({timeout:20000});
-    await page.waitForTimeout(1200);
-    const selection=await page.locator('.esc-vb-sidebar').getAttribute('data-esc-vb-loading');
-    if(selection==='true')throw Error('Sidebar skeleton stuck after selection');
+    // WordPress may take several seconds to provide canonical source data.
+    // A 1.2-second snapshot is not evidence of a stuck Inspector.
+    try {
+      await page.waitForFunction(
+        () => document.querySelector('.esc-vb-sidebar')?.getAttribute('data-esc-vb-loading') !== 'true',
+        null,{timeout:25000,polling:200}
+      );
+    } catch (error) {
+      const snapshot=await page.evaluate(()=>({
+        busy:document.querySelector('.esc-vb-sidebar')?.getAttribute('data-esc-vb-loading'),
+        label:document.querySelector('#esc-vb-selection-loading-label')?.textContent,
+        source:document.querySelector('#esc-vb-source-state')?.textContent,
+        editorVisible:document.querySelector('#esc-vb-text-editor')?.style.display
+      }));
+      throw Error('Sidebar loading did not settle within 25s: '+JSON.stringify(snapshot),{cause:error});
+    }
     const editor=page.locator('#esc-vb-text-editor');
     const displayed=await editor.isVisible();
     if(displayed){

@@ -51,7 +51,7 @@ try {
           rewrite:!!node.querySelector('.row-actions .rewrite,.row-actions a[href*="action=duplicate_post_rewrite"]'),
           route:!!url&&url.origin===location.origin&&url.pathname==='/wp-admin/edit.php'&&
             url.searchParams.get('post_type')==='page'&&url.searchParams.get('page')==='esc-visual-builder'&&
-            url.searchParams.get('esc_vb_page')===node.id.replace(/^post-/',''),
+            url.searchParams.get('esc_vb_page')===node.id.replace(/^post-/,''),
           newTab:link?.target==='_blank'&&link.relList.contains('noopener')};
       }));
     if(!rows.length||rows.some(row=>row.count!==1||row.label!=='ESC Builder'||row.rewrite||!row.route||!row.newTab))

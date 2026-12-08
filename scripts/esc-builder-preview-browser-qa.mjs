@@ -82,6 +82,32 @@ try {
     if(chosen!==String(requested)||src.origin!=='https://esc.vn'||src.pathname!=='/esc-builder/preview/'+requested||!src.searchParams.has('ticket'))
       throw Error('Builder did not open requested Page '+requested);
     console.log('ESC_BROWSER_PAGE_SHORTCUT_POPUP=PASS page='+requested);
+    const device=popup.locator('#esc-vb-device');
+    await device.waitFor({state:'visible',timeout:30000});
+    const toolbar=await popup.evaluate(()=>{
+      const form=document.querySelector('.esc-vb-page-form'),device=document.getElementById('esc-vb-device'),picker=document.getElementById('esc-vb-page');
+      const item=document.getElementById('esc-vb-item-panel'),sidebar=document.querySelector('.esc-vb-sidebar'),footer=document.getElementById('esc-vb-section-order-panel');
+      const technical=document.getElementById('esc-vb-builder-internal-state');
+      const bounds=[picker,device].map(el=>el.getBoundingClientRect());
+      return {sameForm:form.contains(device)&&form.contains(picker),sameRow:Math.abs(bounds[0].top-bounds[1].top)<4,
+        first:sidebar.firstElementChild===item,last:sidebar.lastElementChild===footer,
+        footerButtons:[...footer.querySelectorAll('.esc-vb-section-footer-actions > button')].map(el=>el.textContent.trim()),
+        technicalHidden:!!technical&&getComputedStyle(technical).display==='none',
+        oldToolbar:!!document.querySelector('.esc-vb-toolbar')};
+    });
+    if(!toolbar.sameForm||!toolbar.sameRow||!toolbar.first||!toolbar.last||!toolbar.technicalHidden||
+       toolbar.oldToolbar||JSON.stringify(toolbar.footerButtons)!==JSON.stringify(['Hoán đổi section','Làm mới section']))
+      throw Error('Aqua workspace parity: '+JSON.stringify(toolbar));
+    for(const id of ['#esc-vb-inspector','#esc-vb-check','#esc-vb-refresh-all','#esc-vb-source-state','#esc-vb-revisions','#esc-vb-item-panel','#esc-vb-text-editor','#esc-vb-image-editor']){
+      if(await popup.locator(id).isVisible())throw Error('Unexpected visible idle tool: '+id);
+    }
+    const initialSrc=await popup.locator('#esc-vb-frame').getAttribute('src');
+    await device.selectOption('mobile');
+    await popup.waitForFunction(()=>document.getElementById('esc-vb-frame').style.width==='390px');
+    if(await popup.locator('#esc-vb-frame').getAttribute('src')!==initialSrc)throw Error('Device change reloaded Preview');
+    await device.selectOption('desktop');
+    await popup.waitForFunction(()=>document.getElementById('esc-vb-frame').style.width==='100%');
+    console.log('ESC_BROWSER_AQUA_WORKSPACE_PARITY=PASS toolbar=PASS hidden=PASS itemFirst=PASS footer=PASS device=PASS');
     // DNS Shield is a real WordPress Editor page. Two text tokens in the
     // same heading must receive independent, canonical selection outlines.
     let pageWrites=0;
@@ -214,11 +240,22 @@ try {
   // Never publish a QA string or modify a WordPress record.
   const textReads=new Map();
   const readCounts=new Map();
+  const itemReads=new Map(),itemReadCounts=new Map(),loadingChecks=[];
   const pending=[];
   const authorizedReads=new Map();
   page.on('response',res=>{
     const url=new URL(res.url());
-    if(url.origin!==origin||!url.pathname.endsWith('/esc-builder/v1/editable-text'))return;
+    if(url.origin!==origin)return;
+    if(url.pathname.endsWith('/esc-builder/v1/item-schema')){
+      pending.push((async()=>{
+        const id=res.request().postDataJSON()?.table_id;
+        if(!id)return;
+        itemReadCounts.set(id,(itemReadCounts.get(id)||0)+1);
+        if(res.ok())itemReads.set(id,await res.json());
+      })().catch(()=>{}));
+      return;
+    }
+    if(!url.pathname.endsWith('/esc-builder/v1/editable-text'))return;
     pending.push((async()=>{
       if(!res.ok())return;
       const data=await res.json();
@@ -231,9 +268,20 @@ try {
   let blockedWrites=0;
   await page.route('**/wp-json/esc-builder/v1/**',async route=>{
     const path=new URL(route.request().url()).pathname.split('/').pop();
-    if(/^(save-|create-|insert-|add-|delete-|swap-|duplicate-)/.test(path)){
+    if(/^(save-|create-|insert-|add-|delete-|swap-|duplicate-|update-)/.test(path)){
       blockedWrites++;
       return route.abort();
+    }
+    if(path==='item-schema'){
+      const id=route.request().postDataJSON()?.table_id;
+      if(id==='home_01'){
+        const result=await page.evaluate(()=>{
+          const sidebar=document.querySelector('.esc-vb-sidebar');
+          return sidebar?.getAttribute('data-esc-vb-loading')==='true'&&
+            [...sidebar.children].every(el=>el.id==='esc-vb-selection-skeleton'?getComputedStyle(el).display!=='none':getComputedStyle(el).display==='none');
+        });
+        loadingChecks.push(result);
+      }
     }
     return route.continue();
   });
@@ -361,6 +409,10 @@ try {
     if(positive)break;
   }
   if(!positive)throw Error('No independently verified writable field was tested');
+  if(!await page.locator('#esc-vb-item-unsupported').isVisible()||await page.locator('#esc-vb-item-actions').isVisible())
+    throw Error('Key-value section exposed unsupported item actions');
+  if(!await page.locator('#esc-vb-text-editor').isVisible())throw Error('Readonly item capability incorrectly hid editable field');
+  console.log('ESC_BROWSER_ITEM_UNSUPPORTED=PASS');
   const {candidate,loc,row}=positive;
   const oldValue=await textarea.inputValue();
   const oldText=normalized(await loc.textContent());
@@ -421,12 +473,22 @@ try {
   const initialCardText=await service.allTextContents();
   await clickPreview(sourceCard,{position:{x:6,y:6}});
   await settle();
-  const itemRead=page.waitForResponse(res=>res.url().startsWith(origin+'/')&&new URL(res.url()).pathname.endsWith('/esc-builder/v1/item-schema'),{timeout:15000});
+  await Promise.all(pending);
+  const itemSchema=itemReads.get('home_01');
+  if(!itemSchema||itemSchema.count<2)throw Error('Missing canonical item schema read on selection');
+  if(!loadingChecks.length||!loadingChecks.every(Boolean))throw Error('Cold item selection failed to mask all inspector tools');
+  const itemPanel=page.locator('#esc-vb-item-panel');
+  if(!await itemPanel.isVisible()||await page.locator('#esc-vb-item-unsupported').isVisible())throw Error('Supported item panel not shown');
+  for(const id of ['#esc-vb-item-new','#esc-vb-item-duplicate','#esc-vb-item-delete','#esc-vb-item-sort-open']){
+    if(!await page.locator(id).isVisible()||await page.locator(id).isDisabled())throw Error('Supported item action unavailable: '+id);
+  }
+  const beforeItemRead=itemReadCounts.get('home_01')||0;
+  await clickPreview(sourceCard,{position:{x:6,y:6}});
+  await settle();
+  await Promise.all(pending);
+  if((itemReadCounts.get('home_01')||0)!==beforeItemRead)throw Error('Cached item selection made a duplicate schema request');
+  console.log('ESC_BROWSER_ITEM_SCHEMA='+JSON.stringify({count:itemSchema.count,cache:'PASS',loading:'PASS',capabilities:'PASS'}));
   await page.locator('#esc-vb-item-sort-open').click({timeout:20000});
-  const itemResponse=await itemRead;
-  const itemSchema=await itemResponse.json();
-  console.log('ESC_BROWSER_ITEM_SCHEMA='+JSON.stringify({status:itemResponse.status(),code:itemSchema.code||null,count:itemSchema.count??null}));
-  if(!itemResponse.ok())throw Error('Item schema rejected: '+itemResponse.status()+' '+(itemSchema.code||'unknown'));
   try{
     await frame.locator('[data-esc-vb-item-source]').first().waitFor({state:'attached',timeout:12000});
   }catch(error){

@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: escvn-visual-builder-php
+  group: escvn-visual-builder-php-v2
   cancel-in-progress: false
 jobs:
   deploy:

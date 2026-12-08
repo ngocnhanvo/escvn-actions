@@ -11,12 +11,15 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-24.04
+    outputs:
+      phase: ${{ steps.request.outputs.phase }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Validate locked source SHAs
+        id: request
         shell: bash
         run: |
           set -euo pipefail
@@ -24,6 +27,9 @@ jobs:
           [[ "$PHP_SHA" =~ ^[a-f0-9]{40}$ && "$ASTRO_SHA" =~ ^[a-f0-9]{40}$ ]]
           echo "PHP_SHA=$PHP_SHA" >> "$GITHUB_ENV"
           echo "ASTRO_SHA=$ASTRO_SHA" >> "$GITHUB_ENV"
+          phase="${QA_PHASE:-production}"
+          [[ "$phase" == source || "$phase" == production ]]
+          echo "phase=$phase" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-php
@@ -47,6 +53,7 @@ jobs:
           find php/wp-content/plugins/esc-visual-builder -name '*.php' -print0 | xargs -0 -n1 php -l > /tmp/builder-php-lint.txt
           tail -n 6 /tmp/builder-php-lint.txt
           php php/wp-content/plugins/esc-visual-builder/tests/key-value-content.php
+          php php/wp-content/plugins/esc-visual-builder/tests/site-config.test.php
       - uses: pnpm/action-setup@v4
         with:
           version: 9.15.9
@@ -60,10 +67,11 @@ jobs:
         run: pnpm install --frozen-lockfile --prefer-offline
       - name: Run Builder REST, Product batch and activation tests
         working-directory: astro
-        run: pnpm exec vitest run src/lib/wordpress/builderLivePage.test.ts
+        run: pnpm exec vitest run src/lib/wordpress/builderLivePage.test.ts src/lib/wordpress/builderSiteConfig.test.ts
 
   browser:
     needs: validate
+    if: needs.validate.outputs.phase == 'production'
     runs-on: ubuntu-24.04
     timeout-minutes: 14
     container:

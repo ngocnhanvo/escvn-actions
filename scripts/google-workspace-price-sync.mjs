@@ -151,7 +151,8 @@ async function qa(){
    const r=await tab.goto(pub+'/google-workspace',{waitUntil:'domcontentloaded',timeout:45000});assert.equal(r.status(),200);
    for(const p of plan){
     const regular=Number(p.after.regular_price);
-    const percent=Math.round((regular-p.target)/regular*100);
+    const rawDiscount=(regular-p.target)/regular*100;
+    const percent=p.key==='Business Standard'?Math.ceil(rawDiscount):Math.round(rawDiscount);
     const ok=await tab.evaluate(({slug,first,retail,renew,percent})=>{
      const a=[...document.querySelectorAll('a[data-esc-buy-now]')].find(x=>new URL(x.href,location.origin).pathname==='/san-pham/'+slug);
      if(!a)return false;

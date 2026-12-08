@@ -1,4 +1,4 @@
 source_repo=ngocnhanvo/escvn-php
 source_branch=master
-source_sha=a16743548a886001dd605ff219afabf58a5af4ba
-reason=Verify homepage fields and require mapped Preview swaps
+source_sha=41270e8296af1eb2f532532c27f053c939ed01e4
+reason=Localized Footer and native ESC item schema

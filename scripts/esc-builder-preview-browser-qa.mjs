@@ -471,20 +471,46 @@ try {
   if(await service.count()<2)throw Error('Service grid lacks two mapped items');
   const sourceCard=service.nth(0),targetCard=service.nth(1);
   const initialCardText=await service.allTextContents();
-  await clickPreview(sourceCard,{position:{x:6,y:6}});
-  await settle();
+  const sourceRow=Number(await sourceCard.getAttribute('data-esc-builder-row'));
+  const selectServiceCard=async()=>{
+    await page.evaluate(()=>{window.__escQaClick=null;});
+    await clickPreview(sourceCard,{position:{x:6,y:6}});
+    // postMessage is asynchronous. An idle sidebar alone can still be
+    // showing the previous Footer selection before the new click arrives.
+    try{
+      await page.waitForFunction(row=>window.__escQaClick?.table==='home_01'&&
+        window.__escQaClick?.row===row&&
+        document.getElementById('esc-vb-item-context')?.textContent.startsWith('home_01 · dòng '+(row+1))&&
+        document.querySelector('.esc-vb-sidebar')?.getAttribute('data-esc-vb-loading')!=='true',
+        sourceRow,{timeout:15000});
+    }catch(error){
+      console.log('ESC_BROWSER_ITEM_SELECTION_DIAGNOSTIC='+JSON.stringify(await page.evaluate(()=>({
+        click:window.__escQaClick,context:document.getElementById('esc-vb-item-context')?.textContent,
+        status:document.getElementById('esc-vb-item-status')?.textContent,
+        unsupported:document.getElementById('esc-vb-item-unsupported-reason')?.textContent,
+        panelHidden:document.getElementById('esc-vb-item-panel')?.hidden,
+        busy:document.querySelector('.esc-vb-sidebar')?.getAttribute('data-esc-vb-loading')
+      }))));
+      throw error;
+    }
+  };
+  await selectServiceCard();
   await Promise.all(pending);
   const itemSchema=itemReads.get('home_01');
   if(!itemSchema||itemSchema.count<2)throw Error('Missing canonical item schema read on selection');
   if(!loadingChecks.length||!loadingChecks.every(Boolean))throw Error('Cold item selection failed to mask all inspector tools');
   const itemPanel=page.locator('#esc-vb-item-panel');
-  if(!await itemPanel.isVisible()||await page.locator('#esc-vb-item-unsupported').isVisible())throw Error('Supported item panel not shown');
+  if(!await itemPanel.isVisible()||await page.locator('#esc-vb-item-unsupported').isVisible())throw Error('Supported item panel not shown: '+JSON.stringify(await page.evaluate(()=>({
+    context:document.getElementById('esc-vb-item-context')?.textContent,
+    status:document.getElementById('esc-vb-item-status')?.textContent,
+    unsupported:document.getElementById('esc-vb-item-unsupported-reason')?.textContent,
+    hidden:document.getElementById('esc-vb-item-panel')?.hidden
+  }))));
   for(const id of ['#esc-vb-item-new','#esc-vb-item-duplicate','#esc-vb-item-delete','#esc-vb-item-sort-open']){
     if(!await page.locator(id).isVisible()||await page.locator(id).isDisabled())throw Error('Supported item action unavailable: '+id);
   }
   const beforeItemRead=itemReadCounts.get('home_01')||0;
-  await clickPreview(sourceCard,{position:{x:6,y:6}});
-  await settle();
+  await selectServiceCard();
   await Promise.all(pending);
   if((itemReadCounts.get('home_01')||0)!==beforeItemRead)throw Error('Cached item selection made a duplicate schema request');
   console.log('ESC_BROWSER_ITEM_SCHEMA='+JSON.stringify({count:itemSchema.count,cache:'PASS',loading:'PASS',capabilities:'PASS'}));
@@ -511,8 +537,7 @@ try {
   // compatible target. Cancel without invoking the write route.
   const sectionOrderResponse=page.waitForResponse(res=>res.url().startsWith(origin+'/')&&
     new URL(res.url()).pathname.endsWith('/esc-builder/v1/section-order')&&res.ok(),{timeout:30000});
-  await clickPreview(sourceCard,{position:{x:6,y:6}});
-  await settle();
+  await selectServiceCard();
   const initialSections=await frame.locator('[data-tablepress-preview]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-tablepress-preview')));
   await page.locator('#esc-vb-section-order-open').click({timeout:20000});
   const order=await (await sectionOrderResponse).json();

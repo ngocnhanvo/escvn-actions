@@ -1,0 +1,42 @@
+name: Remove stuck ESC Visual Builder run
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/remove-stuck-visual-builder-run.yml'
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Force-cancel and delete exact stuck run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARGET_RUN: '47900829058'
+        shell: bash
+        run: |
+          set -euo pipefail
+          api="/repos/$GH_REPO/actions/runs/$TARGET_RUN"
+          status="$(gh api "$api" --jq '.status')"
+          echo "Target run $TARGET_RUN status before cleanup: $status"
+
+          if [ "$status" != "completed" ]; then
+            gh api --method POST "$api/force-cancel" >/dev/null 2>&1 || \
+              gh api --method POST "$api/cancel" >/dev/null 2>&1 || true
+
+            for _ in $(seq 1 20); do
+              status="$(gh api "$api" --jq '.status' 2>/dev/null || true)"
+              [ "$status" = "completed" ] && break
+              sleep 2
+            done
+          fi
+
+          gh api --method DELETE "$api"
+          echo "Deleted workflow run $TARGET_RUN"

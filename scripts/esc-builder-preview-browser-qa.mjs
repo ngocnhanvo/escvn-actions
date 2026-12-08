@@ -152,11 +152,18 @@ try {
           {x:minX+1,y:maxY-1},
           {x:maxX-1,y:maxY-1},
         ].filter(Boolean);
+        // A section may have no empty corner, but still have real padding
+        // or inter-card gaps. Probe the exposed area without clicking it.
+        if(options.blank){
+          for(let y=minY;y<=maxY;y+=8){
+            for(let x=minX;x<=maxX;x+=8)candidates.push({x,y});
+          }
+        }
         for(const p of candidates){
           if(p.x<minX||p.x>maxX||p.y<minY||p.y>maxY)continue;
           const hit=document.elementFromPoint(p.x,p.y);
           const owner=hit?.closest('[data-tablepress-preview]');
-          if(options.blank && (owner!==node || hit?.closest('[data-esc-builder-row],[data-esc-builder-cell-field],[data-esc-builder-field]')))continue;
+          if(options.blank && (owner!==node || hit?.closest('[data-esc-builder-row],[data-esc-builder-cell-field],[data-esc-builder-field],[data-esc-builder-image-row],article,li,a,button,input,select,textarea,[role="button"],[role="tab"]')))continue;
           if(hit&&(hit===node||node.contains(hit)))
             return {ok:true,x:p.x-r.left,y:p.y-r.top,top,viewport:innerHeight};
         }
@@ -234,8 +241,14 @@ try {
     throw Error('Verified field lacks a plain exact DOM text for draft/cancel validation');
   }
   const readsBefore=readCounts.get(candidate.table)||0;
-  const blank=frame.locator('[data-tablepress-preview]').first();
+  const blank=frame.locator('[data-tablepress-preview="home_01"]');
+  if(await blank.count()!==1)throw Error('Expected unique home_01 service section');
+  await page.evaluate(()=>{window.__escQaClick=null});
   await clickPreview(blank,{position:{x:8,y:8},blank:true});
+  await page.waitForFunction(()=>window.__escQaClick?.table==='home_01'&&
+    window.__escQaClick.field===null&&window.__escQaClick.row===null,null,{timeout:10000});
+  await blank.locator('xpath=self::*[@data-esc-builder-selected]').waitFor({state:'attached',timeout:10000});
+  if(await blank.locator('[data-esc-vb-text-selected]').count())throw Error('Unexpected editable selection on section background');
   await page.waitForFunction(()=>document.querySelector('#esc-vb-text-editor')?.style.display==='none',null,{timeout:10000});
   console.log('ESC_BROWSER_SECTION_READONLY=PASS');
   const cacheStart=Date.now();
@@ -300,7 +313,8 @@ try {
   const initialSections=await frame.locator('[data-tablepress-preview]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-tablepress-preview')));
   await page.locator('#esc-vb-section-order-open').click({timeout:20000});
   const order=await (await sectionOrderResponse).json();
-  const to=order.swappable?.home_01?.find(id=>initialSections.includes(id));
+  const allowedTargets=(order.swappable?.home_01||[]).filter(id=>initialSections.includes(id));
+  const to=allowedTargets.includes('home_03')?'home_03':allowedTargets[0];
   if(!to||!order.can_reorder||!/^[a-zA-Z0-9_-]+$/.test(to))throw Error('No authorized section target for home_01');
   await frame.locator('[data-esc-vb-swap-source]').first().waitFor({state:'attached',timeout:20000});
   await clickPreview(frame.locator('[data-tablepress-preview="'+to+'"]').first(),{position:{x:8,y:8},blank:true});

@@ -29,7 +29,10 @@ try {
       await requireVisible(captcha,'Arithmetic login field');
       await captcha.fill(String(result));
     }
-    await Promise.all([page.waitForLoadState('domcontentloaded'),page.locator('#wp-submit').click()]);
+    await Promise.all([
+      page.waitForURL(u=>u.origin===origin&&u.pathname.startsWith('/wp-admin/'),{waitUntil:'domcontentloaded',timeout:90000}),
+      page.locator('#wp-submit').click({timeout:90000})
+    ]);
   }
   if(page.url().includes('wp-login.php')||await page.locator('#login_error').isVisible()){
     throw Error('WordPress login was not accepted');
@@ -45,6 +48,7 @@ try {
   console.log('ESC_BROWSER_ADMIN_INSPECTOR=PASS');
   const frame=page.frameLocator('#esc-vb-frame');
   await frame.locator('[data-tablepress-preview]').first().waitFor({state:'attached',timeout:45000});
+  await page.waitForFunction(()=>window.escVBEditableRules&&typeof window.escVBEditableRules==='object',null,{timeout:20000});
   const ruleSnapshot=await page.evaluate(()=>window.escVBEditableRules);
   if(!ruleSnapshot||typeof ruleSnapshot!=='object')throw Error('Missing authorized editable rule snapshot');
   console.log('ESC_BROWSER_READY_RULE_SNAPSHOT=PASS');

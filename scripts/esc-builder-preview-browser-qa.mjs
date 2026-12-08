@@ -102,13 +102,18 @@ try {
   }).filter(x=>x.visible&&x.allowed&&x.hasText&&
     (Number.isSafeInteger(x.row)||x.field==='section_title'||x.mode==='intro')),ruleSnapshot);
   console.log('ESC_BROWSER_EDITABLE_CANDIDATES='+JSON.stringify(candidates.slice(0,30)));
+  // Scroll explicitly away from the sticky site header, then use a normal
+  // trusted Playwright pointer click (no force or DOM dispatch).
+  const clickPreview=async(loc,options={})=>{
+    await loc.evaluate(node=>node.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
+    await loc.click({timeout:20000,...options});
+  };
   const select=async(candidate)=>{
     const loc=list.nth(candidate.index);
     await page.evaluate(()=>{window.__escQaClick=null});
-    await loc.scrollIntoViewIfNeeded();
-    await loc.click({timeout:20000});
+    await clickPreview(loc);
     await page.waitForFunction(
-      c=>window.__escQaClick?.table===c.table&&window.__escQaClick?.field===c.field,
+      c=>window.__escQaClick?.table===c.table&&window.__escQaClick?.field===c.field&&window.__escQaClick?.row===c.row,
       candidate,{timeout:10000}
     );
     await page.waitForFunction(()=>document.querySelector('.esc-vb-sidebar')?.getAttribute('data-esc-vb-loading')!=='true',null,{timeout:25000,polling:100});
@@ -180,11 +185,11 @@ try {
   if(await service.count()<2)throw Error('Service grid lacks two mapped items');
   const sourceCard=service.nth(0),targetCard=service.nth(1);
   const initialCardText=await service.allTextContents();
-  await sourceCard.click({position:{x:6,y:6},timeout:20000});
+  await clickPreview(sourceCard,{position:{x:6,y:6}});
   await settle();
   await page.locator('#esc-vb-item-sort-open').click({timeout:20000});
   await frame.locator('[data-esc-vb-item-source]').first().waitFor({state:'attached',timeout:25000});
-  await targetCard.click({position:{x:6,y:6},timeout:20000});
+  await clickPreview(targetCard,{position:{x:6,y:6}});
   await frame.locator('[data-esc-vb-item-target]').first().waitFor({state:'attached',timeout:10000});
   await page.waitForFunction(()=>!document.querySelector('#esc-vb-item-sort-save')?.disabled,null,{timeout:10000});
   if(await page.locator('#esc-vb-item-sort-preview-list').isVisible())throw Error('Unexpected list fallback in direct item picker');
@@ -196,7 +201,7 @@ try {
   // compatible target. Cancel without invoking the write route.
   const sectionOrderResponse=page.waitForResponse(res=>res.url().startsWith(origin+'/')&&
     new URL(res.url()).pathname.endsWith('/esc-builder/v1/section-order')&&res.ok(),{timeout:30000});
-  await sourceCard.click({position:{x:6,y:6},timeout:20000});
+  await clickPreview(sourceCard,{position:{x:6,y:6}});
   await settle();
   const initialSections=await frame.locator('[data-tablepress-preview]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-tablepress-preview')));
   await page.locator('#esc-vb-section-order-open').click({timeout:20000});
@@ -204,7 +209,7 @@ try {
   const to=order.swappable?.home_01?.find(id=>initialSections.includes(id));
   if(!to||!order.can_reorder||!/^[a-zA-Z0-9_-]+$/.test(to))throw Error('No authorized section target for home_01');
   await frame.locator('[data-esc-vb-swap-source]').first().waitFor({state:'attached',timeout:20000});
-  await frame.locator('[data-tablepress-preview="'+to+'"]').first().click({position:{x:6,y:6},timeout:20000});
+  await clickPreview(frame.locator('[data-tablepress-preview="'+to+'"]').first());
   await frame.locator('[data-esc-vb-swap-target]').first().waitFor({state:'attached',timeout:10000});
   await page.waitForFunction(()=>!document.querySelector('#esc-vb-section-order-save')?.disabled,null,{timeout:10000});
   await page.locator('#esc-vb-section-order-cancel').click();

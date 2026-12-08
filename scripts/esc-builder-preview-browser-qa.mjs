@@ -82,6 +82,83 @@ try {
     if(chosen!==String(requested)||src.origin!=='https://esc.vn'||src.pathname!=='/esc-builder/preview/'+requested||!src.searchParams.has('ticket'))
       throw Error('Builder did not open requested Page '+requested);
     console.log('ESC_BROWSER_PAGE_SHORTCUT_POPUP=PASS page='+requested);
+    // DNS Shield is a real WordPress Editor page. Two text tokens in the
+    // same heading must receive independent, canonical selection outlines.
+    let pageWrites=0;
+    await popup.route('**/wp-json/esc-builder/v1/**',async route=>{
+      const action=new URL(route.request().url()).pathname.split('/').pop();
+      if(/^(save-|create-|insert-|add-|delete-|swap-|duplicate-)/.test(action)){
+        pageWrites++;return route.abort();
+      }
+      return route.continue();
+    });
+    const preview=popup.frameLocator('#esc-vb-frame');
+    const heading=preview.locator('h1').filter({hasText:'Thêm lớp bảo vệ.'});
+    await heading.waitFor({state:'visible',timeout:45000});
+    const editor=popup.locator('#esc-vb-edit-title');
+    const outlines=preview.locator('[data-esc-vb-page-text-outline]');
+    if(await outlines.count())throw Error('Page text outlined before selection');
+    async function clickPageText(expected){
+      const point=await heading.evaluate((el,expected)=>{
+        el.scrollIntoView({block:'center',behavior:'instant'});
+        const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+        let node;
+        while((node=walker.nextNode())){
+          if(node.nodeValue.trim()!==expected)continue;
+          const range=document.createRange();range.selectNodeContents(node);
+          const headerBottom=Math.max(0,document.querySelector('#main-header')?.getBoundingClientRect().bottom||0);
+          for(const r of range.getClientRects()){
+            const x=(r.left+r.right)/2,y=(r.top+r.bottom)/2;
+            const hit=document.elementFromPoint(x,y);
+            if(y>headerBottom&&y<innerHeight&&x>=0&&x<innerWidth&&hit&&node.parentElement.contains(hit))
+              return {x,y};
+          }
+        }
+        return null;
+      },expected);
+      if(!point)throw Error('No exposed native text token in DNS Shield: '+expected);
+      const box=await popup.locator('#esc-vb-frame').boundingBox();
+      if(!box)throw Error('Preview iframe has no bounds');
+      await popup.mouse.click(box.x+point.x,box.y+point.y);
+      await popup.waitForFunction(v=>{
+        const e=document.getElementById('esc-vb-edit-title');
+        return e&&!e.disabled&&e.value.trim()===v&&e.getClientRects().length>0;
+      },expected,{timeout:25000});
+      await outlines.first().waitFor({state:'visible',timeout:10000});
+      // Geometry is independently taken from the real text node's Range.
+      const painted=await heading.evaluate((el,expected)=>{
+        const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+        let node;
+        while((node=walker.nextNode())){
+          if(node.nodeValue.trim()!==expected)continue;
+          const range=document.createRange();range.selectNodeContents(node);
+          const rects=[...range.getClientRects()].filter(r=>r.width>0&&r.height>0);
+          const marks=[...document.querySelectorAll('[data-esc-vb-page-text-outline]')];
+          return rects.length>0&&marks.length===rects.length&&rects.every((r,i)=>{
+            const m=marks[i],b=m.getBoundingClientRect(),s=getComputedStyle(m);
+            return s.borderTopStyle==='dashed'&&s.borderTopColor==='rgb(37, 99, 235)'&&
+              s.pointerEvents==='none'&&Math.abs(b.top-(r.top-3))<2&&
+              Math.abs(b.left-Math.max(0,r.left-3))<2&&Math.abs(b.width-(r.width+6))<2&&
+              Math.abs(b.height-(r.height+6))<2;
+          });
+        }
+        return false;
+      },expected);
+      if(!painted)throw Error('Page outline did not match the selected text token: '+expected);
+    }
+    await clickPageText('Thêm lớp bảo vệ.');
+    await clickPageText('Hạn chế lộ IP gốc.');
+    const before=await editor.inputValue();
+    const draft=before+' [ESC QA DRAFT]';
+    await editor.fill(draft);
+    await heading.filter({hasText:'[ESC QA DRAFT]'}).waitFor({state:'visible',timeout:10000});
+    await popup.locator('#esc-vb-edit-cancel').click();
+    await popup.waitForFunction(v=>document.getElementById('esc-vb-edit-title')?.value===v,before);
+    if((await heading.textContent()).includes('[ESC QA DRAFT]'))throw Error('Page draft was not restored');
+    await outlines.first().waitFor({state:'visible',timeout:10000});
+    if(pageWrites)throw Error('Unexpected CMS mutation during Page outline QA');
+    console.log('ESC_BROWSER_WP_EDITOR_TEXT_OUTLINE=PASS page='+requested+' tokens=2 cancel=PASS writes=0');
+
   }finally{await popup.close();}
   const builderUrl=origin+'/wp-admin/edit.php?post_type=page&page=esc-visual-builder';
   await page.goto(builderUrl,{waitUntil:'domcontentloaded',timeout:60000});

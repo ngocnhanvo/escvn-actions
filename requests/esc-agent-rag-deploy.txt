@@ -1,2 +1,2 @@
-Deploy ESC Agent service-code product lookup
-source_sha=b420ffc21820c4ec310282701fd475c0664882f9
+Deploy ESC Agent synthesis fallback
+source_sha=da7eb9178065e18f9dc7323ab8ddb09349ace1b7

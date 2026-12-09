@@ -24,6 +24,12 @@ async function waitForChatText(page, needle, timeout = 30000) {
   await page.waitForFunction((needle) => document.querySelector('#chat-messages')?.textContent?.includes(needle), needle, { timeout });
 }
 
+async function clearChat(page) {
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#clear-chat-btn').click();
+  await page.getByRole('button', { name: 'Tên miền', exact: true }).waitFor({ timeout: 15000 });
+}
+
 async function ask(page, message, expectedDomain) {
   const responsePromise = page.waitForResponse(r => r.url().includes('/api/agent/chat') && r.request().method() === 'POST', { timeout: 60000 });
   await page.locator('#chat-input').fill(message);
@@ -167,7 +173,7 @@ try {
 
   // Hosting and SSL renewals skip public ownership lookup and send visitors to
   // Member login, where authenticated service ownership is authoritative.
-  await ctaPage.locator('#clear-chat-btn').click();
+  await clearChat(ctaPage);
   await ctaPage.getByRole('button', { name: 'Hosting', exact: true }).click();
   await ctaPage.getByRole('button', { name: 'Gia hạn', exact: true }).click();
   const hostingRenew = ctaPage.getByRole('link', { name: 'Đăng nhập Member để gia hạn' });
@@ -176,7 +182,7 @@ try {
     'Hosting renewal Member URL mismatch');
   console.log('ESC_AGENT_HOSTING_RENEWAL_QA=PASS');
 
-  await ctaPage.locator('#clear-chat-btn').click();
+  await clearChat(ctaPage);
   await ctaPage.getByRole('button', { name: 'SSL', exact: true }).click();
   await ctaPage.getByRole('button', { name: 'Gia hạn', exact: true }).click();
   const sslRenew = ctaPage.getByRole('link', { name: 'Đăng nhập Member để gia hạn' });
@@ -188,7 +194,7 @@ try {
   // Support must collect service + issue locally, then prefill the same contact
   // fields as the site form. We intentionally do NOT submit so QA never sends
   // an email or creates support side effects.
-  await ctaPage.locator('#clear-chat-btn').click();
+  await clearChat(ctaPage);
   await ctaPage.getByRole('button', { name: 'Hỗ trợ', exact: true }).click();
   for (const label of ['Tên miền', 'Hosting', 'SSL', 'Khác']) {
     await ctaPage.getByRole('button', { name: label, exact: true }).waitFor({ timeout: 10000 });

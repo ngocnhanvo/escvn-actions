@@ -1,1 +1,1 @@
-2026-12-09: Final production rerun for CV FTPS subdomain guidance after aligning QA session counter with the intentional DNS diagnosis request. Astro production source 6d229d5f9a90e07151c6546a0d26a7d62a0c0ea6. Mock-only FTPS APIs; no real FTP credentials or transfers.
+2026-12-09: Verify production CV FTPS default host matches FileZilla Quickconnect. Astro source 9b66115afbc9e6c7b3942127aa7183cab1dd615c. Confirm template.thegioihosting.io.vn is used directly with no invented ftp. prefix; mock-only publisher, no real FTP credentials or transfers.

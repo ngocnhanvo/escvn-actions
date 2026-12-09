@@ -127,3 +127,16 @@ jobs:
               except ftplib.all_errors:
                   ftp.close()
           PY
+      - name: Measure read-only WordPress and Astro API baselines
+        shell: bash
+        run: |
+          set -euo pipefail
+          measure() {
+            label="$1"
+            url="$2"
+            curl --fail --silent --show-error --max-time 20 -o /dev/null \
+              -w "HTTP_TIMING label=$label code=%{http_code} connect_s=%{time_connect} ttfb_s=%{time_starttransfer} total_s=%{time_total}\n" \
+              "$url"
+          }
+          measure wordpress_rest_root "https://admin.esc.vn/wp-json/"
+          measure astro_agent_history "https://esc.vn/api/agent/history?sessionId=esc-perf-readonly"

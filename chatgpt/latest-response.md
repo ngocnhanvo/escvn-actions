@@ -5,16 +5,22 @@
 - Branch: main
 - Trạng thái: PARTIAL
 
-Tui đã đi tới điểm cuối có thể làm tự động mà **không mạo hiểm làm gián đoạn production**. Hiện còn đúng **1 blocker bên ngoài quyền truy cập hiện có: credential Cloudflare**.
+Đúng chỗ rồi ông. Ở giao diện mới này **“Permissions” chưa hiện ngay** vì ông đang ở bước chọn **Policy template**.
 
-Phần đã hoàn tất:
-- Linux Gateway đang **active + enabled**, local health/HMAC PASS, bộ regression **7/7 PASS**; `cloudflared 2026.12.0` đã cài xong và cố ý chưa kết nối khi chưa có token.
-- Tui vừa nghiệm thu lại production bằng [run #48224733224](https://github.com/ngocnhanvo/escvn-actions/actions/runs/48224733224): WordPress Gateway enabled, HMAC configured, handshake verified; Windows Gateway vẫn phục vụ bình thường và **chưa bị tắt**.
-- Bộ cutover zero-downtime đã sẵn sàng: rotate tunnel token → nối Linux → xác nhận connector mới → ngắt các connector cũ → xác nhận Linux tự reconnect bằng token mới. Cloudflare xác nhận tunnel remote cần token để chạy, và thao tác rotate/disconnect cần `Cloudflare One Connectors Write` hoặc `Cloudflare Tunnel Write`. citeturn561208view0
+Làm tiếp như sau:
 
-Tui đã kiểm tra cả `webnvnesc/vps-buildweb` và `ngocnhanvo/escvn-actions`: hiện **không có Cloudflare API token/account ID và cũng không có credential Windows** để lấy lại token cũ. Vì vậy tui không tắt Windows trước — làm vậy có thể cắt luôn `esc.webnvn.com`.
+1. **Bấm dòng `Start from scratch`** ở đầu danh sách — chính dòng có nhãn `Custom` trong ảnh của ông.
+2. Màn tiếp theo chọn **Start with an Account policy**.
+3. Ở phạm vi tài khoản chọn:
+   **Include → Specific account → tài khoản đang chứa ESC / tunnel `esc-gateway`**.
+4. Sau đó phần permission sẽ xuất hiện. Chọn:
+   **Cloudflare Tunnel → Edit**.
+   Nếu giao diện dùng tên mới thì chọn **Cloudflare One Connector: cloudflared → Edit** hoặc **Cloudflare One Connectors → Edit**. Chỉ cần **một** trong các quyền ghi này. citeturn120894search1turn120894search5
+5. **Không cần chọn DNS**, Workers, Billing hay `Read all resources`.
 
-Để hoàn tất, bạn chỉ cần vào **GitHub → `webnvnesc/vps-buildweb` → Settings → Secrets and variables → Actions** và thêm hai Actions secrets: `CLOUDFLARE_API_TOKEN` (scope account, quyền `Cloudflare One Connectors Write` hoặc `Cloudflare Tunnel Write`) và `CLOUDFLARE_ACCOUNT_ID`. **Đừng gửi token vào chat.** Sau khi thêm, nhắn **“đã thêm”**; phần còn lại tui đã chuẩn bị để chạy cutover và loại Windows khỏi tunnel.
+Cloudflare hiện xác nhận quy trình custom token là: **Start from scratch → Account policy → chọn account → chọn permission**. citeturn120894search6
+
+Ông bấm **Start from scratch** trước. Nếu màn kế tiếp hiện ra, chụp tiếp cho tui; tui chỉ đúng từng ô để tránh cấp dư quyền.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

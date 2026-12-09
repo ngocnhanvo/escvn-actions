@@ -1,4 +1,4 @@
-ESC Agent production QA after sticky scroll race fix
-astro_source_sha=79b79375cb9507a44706036033a3fb46d2050fe2
+ESC Agent production QA after live Markdown and manual scroll fix
+astro_source_sha=49ffbd2dcbaebd512bd71ba01af55a3d58f1fe48
 php_source_sha=b8fc4f6975b55feff8dbbb21f62e9e3ecb82247e
-qa_source_sha=6588d247716b66077a56ac5d7e20ba56dfab36a3
+qa_source_sha=5beaa42aa43f740f96031539ca764cad98984f7e

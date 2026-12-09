@@ -117,6 +117,41 @@ def main():
             raise RuntimeError('Concrete domain registration intent did not return usable Member cart actions')
         print('ESC_DOMAIN_REGISTER_LIVE_QA=PASS', flush=True)
 
+        legal_domain = load(CHAT_URL, 'POST', {
+            'message': (
+                'Tôi muốn dùng tên miền tinhhaiphong.vn cho trang giới thiệu địa phương miễn phí. '
+                'Tên ghép tên tỉnh như vậy có được phép đăng ký hay vi phạm pháp luật không?'
+            ),
+            'sessionId': SESSION,
+        })
+        legal_text = str(legal_domain.get('reply', '')) if isinstance(legal_domain, dict) else ''
+        legal_source = 'vnnic.vn/' in legal_text.lower()
+        legal_meaning = bool(re.search(
+            r'địa\s*giới|đăng\s*ký|được\s*phép|quy\s*định|thông\s*tư|nghị\s*định|vnnic|bảo\s*vệ|pháp\s*luật',
+            legal_text,
+            re.I,
+        ))
+        legal_pending_only = (
+            bool(re.search(r'đang kiểm tra trạng thái', legal_text, re.I))
+            and not legal_source
+        )
+        legal_actions = legal_domain.get('actions', []) if isinstance(legal_domain, dict) else []
+        availability_leak = any(
+            isinstance(action, dict) and action.get('type') in ('domain_check', 'member_domain_add')
+            for action in legal_actions
+        )
+        print(
+            f'ESC_VNNIC_FALLBACK_LIVE_QA source={int(legal_source)} '
+            f'domain_law={int(legal_meaning)} pending_only={int(legal_pending_only)} '
+            f'availability_actions={int(availability_leak)}',
+            flush=True,
+        )
+        if not (legal_source and legal_meaning and not legal_pending_only and not availability_leak):
+            print('ESC_VNNIC_FALLBACK_REPLY=' + re.sub(r'\s+', ' ', legal_text)[:1600], flush=True)
+            print('ESC_VNNIC_FALLBACK_ACTIONS=' + json.dumps(legal_actions, ensure_ascii=False)[:700], flush=True)
+            raise RuntimeError('Domain legal question did not fall back to official VNNIC evidence')
+        print('ESC_VNNIC_FALLBACK_LIVE_QA=PASS', flush=True)
+
         # Conversation QA: the second turn is intentionally ambiguous and must
         # recover .ad.vn from the immediately preceding user turn. The answer
         # must remain grounded in public ESC sources, not just conversation text.

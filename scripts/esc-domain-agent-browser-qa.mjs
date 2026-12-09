@@ -220,6 +220,24 @@ try {
   }
   console.log('ESC_AGENT_STARTER_CTA_QA=PASS count=4');
 
+  // Safe production diagnostic for the exact S100 Woo record. This reads only
+  // public REST fields needed to distinguish missing product vs lookup filtering.
+  const s100WpResponse = await fetch(
+    'https://admin.esc.vn/wp-json/wp/v2/product?slug=standard-hosting-s100&status=publish&per_page=1&_fields=id,slug,status,title,acf.product_lang',
+    { headers: { accept: 'application/json' } }
+  );
+  const s100WpJson = await s100WpResponse.json().catch(() => null);
+  const s100WpItem = Array.isArray(s100WpJson) ? s100WpJson[0] : null;
+  console.log('ESC_S100_WP_DIAG=' + JSON.stringify({
+    status: s100WpResponse.status,
+    count: Array.isArray(s100WpJson) ? s100WpJson.length : -1,
+    id: Number(s100WpItem?.id || 0),
+    slug: String(s100WpItem?.slug || ''),
+    postStatus: String(s100WpItem?.status || ''),
+    productLang: String(s100WpItem?.acf?.product_lang?.value || s100WpItem?.acf?.product_lang || ''),
+    title: String(s100WpItem?.title?.rendered || ''),
+  }));
+
   // Product comparison regression: legacy Hosting products keep their technical
   // specs in Woo post_content. The Agent must expose those specs instead of
   // claiming only price/term data is available.

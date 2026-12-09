@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Verify live WordPress config and Windows Gateway HMAC with empty challenge
+      - name: Verify live WordPress config and Gateway HMAC with empty challenge
         shell: bash
         run: |
           set -euo pipefail
@@ -48,5 +48,5 @@ jobs:
               raise SystemExit("Live wp-config.php HMAC key missing or invalid.")
           if not data.get('hmac_verified'):
               raise SystemExit("WordPress and Windows Gateway HMAC keys did not verify.")
-          print("WordPress Windows Gateway authentication: PASS")
+          print("WordPress Gateway authentication: PASS")
           PY

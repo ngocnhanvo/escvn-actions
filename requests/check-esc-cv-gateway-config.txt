@@ -1,4 +1,4 @@
-check=pdf-publish-gateway-compatibility-post-vps-upgrade
-as_of=2026-10-19T15:00+07:00
+check=linux-migration-precutover-baseline
+as_of=2026-12-09T10:05+07:00
 no_ftp_credentials=true
-php_master_sha=6363dc8d3cb39424740f416d7867ed00d2da850c
+php_master_sha=current

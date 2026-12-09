@@ -255,6 +255,36 @@ try {
     `Hidden flow metadata leaked into stored history: ${JSON.stringify(lastContextUser)}`);
   console.log('ESC_AGENT_HOSTING_FLOW_CONTEXT_QA=PASS service=hosting operation=register history_clean=1');
 
+  // Product comparison regression: legacy Hosting products keep their technical
+  // specs in Woo post_content. The Agent must expose those specs instead of
+  // claiming only price/term data is available.
+  const comparison = await ctaPage.evaluate(async () => {
+    const sid = 'qa-hosting-specs-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+    const response = await fetch('/api/agent/chat', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      cache: 'no-store',
+      body: JSON.stringify({
+        message: 'Hãy so sánh B100, Basic Hosting (S50), STANDARD HOSTING (S100) theo dung lượng, database, số website, email, băng thông và giá.',
+        sessionId: sid,
+        flowContext: { service: 'hosting', operation: 'consult' },
+      }),
+    });
+    return { status: response.status, body: await response.json() };
+  });
+  assert(comparison.status === 200,
+    `Hosting product comparison HTTP ${comparison.status}: ${JSON.stringify(comparison.body).slice(0,1600)}`);
+  const comparisonReply = String(comparison.body?.reply || '');
+  assert(/2\.000\s*MB|2000\s*MB/iu.test(comparisonReply),
+    `B100 storage missing from comparison: ${JSON.stringify(comparison.body).slice(0,1800)}`);
+  assert(/4\.000\s*MB|4000\s*MB/iu.test(comparisonReply),
+    `S50 storage missing from comparison: ${JSON.stringify(comparison.body).slice(0,1800)}`);
+  assert(/database|website|email|băng\s*thông/iu.test(comparisonReply),
+    `Hosting technical specs missing from comparison: ${JSON.stringify(comparison.body).slice(0,1800)}`);
+  assert(!/(chưa\s+có\s+thông\s+số|chưa\s+có\s+dữ\s+liệu|dữ\s+liệu\s+hiện\s+có\s+chỉ\s+nêu\s+giá)/iu.test(comparisonReply),
+    `Agent still reports missing Hosting specs: ${JSON.stringify(comparison.body).slice(0,1800)}`);
+  console.log('ESC_AGENT_HOSTING_PRODUCT_SPECS_QA=PASS b100=1 s50=1 comparison=1');
+
   await clearChat(ctaPage);
   await ctaPage.getByRole('button', { name: 'Tên miền', exact: true }).click();
   for (const label of ['Đăng ký mới', 'Gia hạn', 'Tư vấn']) {

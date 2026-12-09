@@ -1,2 +1,2 @@
-Deploy ESC Agent navigation flow context
-source_sha=ae2391c3919f7c1a2515cbd0fea22295862176c3
+Deploy ESC Agent product description specs
+source_sha=b18e44a45cdb1fa785ac10f3eaae844ae6c94c08

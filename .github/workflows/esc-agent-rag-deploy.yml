@@ -60,7 +60,9 @@ jobs:
           php -l wp-content/mu-plugins/esc-agent/src/Core/Agent.php
           php -l wp-content/mu-plugins/esc-agent/src/Core/SkillExecutor.php
           php -l wp-content/mu-plugins/esc-agent/src/Core/RagIndex.php
+          php -l wp-content/mu-plugins/esc-agent/src/Core/ProductSpecExtractor.php
           php -l wp-content/mu-plugins/esc-agent/src/Skills/CheckDomainSkill.php
+          php -l wp-content/mu-plugins/esc-agent/src/Skills/ProductSkill.php
           php -l wp-content/mu-plugins/esc-agent/src/Skills/ProductDetailSkill.php
           php -l wp-content/mu-plugins/esc-agent/src/Skills/KnowledgeSearchSkill.php
           php -l wp-content/mu-plugins/esc-zz-agent-rag.php
@@ -68,9 +70,11 @@ jobs:
           php -l wp-content/mu-plugins/tests/esc-domain-agent-regression.php
           php -l wp-content/mu-plugins/tests/esc-rag-regression.php
           php -l wp-content/mu-plugins/tests/esc-agent-contextual-suggestions-regression.php
+          php -l wp-content/mu-plugins/tests/esc-product-spec-extractor-regression.php
           php wp-content/mu-plugins/tests/esc-domain-agent-regression.php
           php wp-content/mu-plugins/tests/esc-rag-regression.php
           php wp-content/mu-plugins/tests/esc-agent-contextual-suggestions-regression.php
+          php wp-content/mu-plugins/tests/esc-product-spec-extractor-regression.php
           php wp-content/mu-plugins/tests/esc-rag-tablepress-addon-regression.php
       - name: Publish RAG code by authenticated FTPS with checksum and rollback
         shell: bash
@@ -99,8 +103,10 @@ jobs:
               'esc-agent.php',
               'esc-agent/src/Core/Context.php',
               'esc-agent/src/Core/RagIndex.php',
+              'esc-agent/src/Core/ProductSpecExtractor.php',
               'esc-agent/src/Core/SkillExecutor.php',
               'esc-agent/src/Skills/CheckDomainSkill.php',
+              'esc-agent/src/Skills/ProductSkill.php',
               'esc-agent/src/Skills/ProductDetailSkill.php',
               'esc-agent/src/Skills/KnowledgeSearchSkill.php',
               'esc-agent/src/Core/Agent.php',
@@ -161,7 +167,7 @@ jobs:
                   if entry['backup']:
                       chdir(entry['relative'])
                       ftp.delete(entry['backup'])
-              print('ESC_RAG_FTPS=PASS published=' + str(len(published)) + ' verified_all=10')
+              print('ESC_RAG_FTPS=PASS published=' + str(len(published)) + ' verified_all=12')
           except Exception:
               for entry in reversed(published):
                   try:

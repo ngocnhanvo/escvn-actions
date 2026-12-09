@@ -1,1 +1,1 @@
-2026-12-09: Rerun production CV FTPS subdomain guidance regression after removing stale Member/FTPS mode-switch assumptions from QA. Astro production source 6d229d5f9a90e07151c6546a0d26a7d62a0c0ea6. Mock esc_cv_cert_dns only; no real FTP credentials or transfers.
+2026-12-09: Final production rerun for CV FTPS subdomain guidance after aligning QA session counter with the intentional DNS diagnosis request. Astro production source 6d229d5f9a90e07151c6546a0d26a7d62a0c0ea6. Mock-only FTPS APIs; no real FTP credentials or transfers.

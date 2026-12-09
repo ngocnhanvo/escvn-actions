@@ -162,6 +162,35 @@ try {
   assert((await renewLink.getAttribute('href')) === 'https://member.esc.vn/member/myaccount.php',
     'Domain renewal Member URL mismatch');
   console.log(`ESC_AGENT_DOMAIN_RENEWAL_LIVE_QA=PASS expiry=${renewalBody.expiryDate} source=${renewalBody.expirySource || 'unknown'}`);
+  const genericProbe = await ctaPage.evaluate(async () => {
+    const post = async (url, body) => {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+        cache: 'no-store',
+      });
+      const text = await response.text();
+      let parsed = null;
+      try { parsed = JSON.parse(text); } catch {}
+      return { status: response.status, body: parsed ?? text.slice(0, 1200) };
+    };
+    return {
+      whois: await post('/api/checkdomain', { domain: 'webnvn.com', act: 'getwhois' }),
+      availability: await post('/api/checkdomain', { domain: 'webnvn.com', act: '' }),
+      renewal: await post('/api/agent/domain-renewal', { domain: 'webnvn.com' }),
+    };
+  });
+  const whoisText = String(genericProbe?.whois?.body?.whois || '');
+  console.log('ESC_GENERIC_RENEWAL_DIAG=' + JSON.stringify({
+    whoisStatus: genericProbe?.whois?.status,
+    whoisHasExpiry: /expiry|expiration|expire/i.test(whoisText),
+    whoisHasDomain: /webnvn\.com/i.test(whoisText),
+    whoisLength: whoisText.length,
+    availability: genericProbe?.availability,
+    renewal: genericProbe?.renewal,
+  }));
+
 
   // Hosting and SSL renewals skip public ownership lookup and send visitors to
   // Member login, where authenticated service ownership is authoritative.

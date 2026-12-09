@@ -1,4 +1,5 @@
-check=linux-migration-precutover-baseline
-as_of=2026-12-09T10:05+07:00
+check=linux-migration-precutover-final
+as_of=2026-12-09T11:34+07:00
 no_ftp_credentials=true
-php_master_sha=current
+linux_local_gateway_ready=true
+public_cutover_not_started=true

@@ -1,2 +1,2 @@
-Deploy ESC Agent coverage-scored VNNIC fallback
-source_sha=bf8c9cfdba77d9084d0de496ebc0cf6232005f19
+Deploy ESC Agent navigation flow context
+source_sha=4ec214023352aee75f6355c95ca49ca5a4caf518

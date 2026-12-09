@@ -220,6 +220,42 @@ try {
   }
   console.log('ESC_AGENT_STARTER_CTA_QA=PASS count=4');
 
+  // Context regression: local navigation is intentionally not stored as chat
+  // history, so flowContext must keep Hosting when the visitor types a short
+  // operation after previously choosing "Gia hạn".
+  await ctaPage.getByRole('button', { name: 'Hosting', exact: true }).click();
+  await ctaPage.getByRole('button', { name: 'Gia hạn', exact: true }).click();
+  await ctaPage.getByRole('link', { name: 'Đăng nhập Member để gia hạn' }).waitFor({ timeout: 10000 });
+  const hostingContextResponsePromise = ctaPage.waitForResponse(r =>
+    r.url().includes('/api/agent/chat') && r.request().method() === 'POST',
+    { timeout: 60000 });
+  await ctaPage.locator('#chat-input').fill('đăng ký mới');
+  await ctaPage.locator('#chat-form').evaluate(form => form.requestSubmit());
+  const hostingContextResponse = await hostingContextResponsePromise;
+  assert(hostingContextResponse.ok(), `Hosting context Agent HTTP ${hostingContextResponse.status()}`);
+  const hostingContextRequest = hostingContextResponse.request().postDataJSON();
+  assert(hostingContextRequest?.flowContext?.service === 'hosting',
+    `Flow context lost Hosting service: ${JSON.stringify(hostingContextRequest)}`);
+  assert(hostingContextRequest?.flowContext?.operation === 'register',
+    `Typed "đăng ký mới" did not override prior renewal operation: ${JSON.stringify(hostingContextRequest)}`);
+  const hostingContextBody = await hostingContextResponse.json();
+  const hostingContextReply = String(hostingContextBody?.reply || '').toLowerCase();
+  assert(hostingContextReply.includes('hosting'),
+    `Agent did not stay in Hosting context: ${JSON.stringify(hostingContextBody).slice(0,1400)}`);
+  assert(!/(đăng\s*ký\s+tên\s*miền|tên\s*miền\s+mới)/iu.test(hostingContextReply),
+    `Agent drifted from Hosting to Domain: ${JSON.stringify(hostingContextBody).slice(0,1400)}`);
+  const contextAiStorageKey = await ctaPage.locator('#ai-chat-box').getAttribute('data-ai-id');
+  const contextSessionId = await ctaPage.evaluate((key) => localStorage.getItem(key) || '', contextAiStorageKey);
+  const contextHistory = await ctaPage.evaluate(async (sid) => {
+    const response = await fetch(`/api/agent/history?sessionId=${encodeURIComponent(sid)}`, { cache: 'no-store' });
+    return { status: response.status, body: await response.json() };
+  }, contextSessionId);
+  const lastContextUser = [...contextHistory.body].reverse().find(item => item?.sender === 'user');
+  assert(lastContextUser?.message === 'đăng ký mới',
+    `Hidden flow metadata leaked into stored history: ${JSON.stringify(lastContextUser)}`);
+  console.log('ESC_AGENT_HOSTING_FLOW_CONTEXT_QA=PASS service=hosting operation=register history_clean=1');
+
+  await clearChat(ctaPage);
   await ctaPage.getByRole('button', { name: 'Tên miền', exact: true }).click();
   for (const label of ['Đăng ký mới', 'Gia hạn', 'Tư vấn']) {
     await ctaPage.getByRole('button', { name: label, exact: true }).waitFor({ timeout: 10000 });

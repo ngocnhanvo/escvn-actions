@@ -1,2 +1,2 @@
-source_sha=3e9e42009c052857e0cfd316cb317807ca9a1665
-reason=Reduce GPT-6.2 Agent latency with low reasoning and add per-stage timing
+source_sha=a025d71e9a642e901547b19690db4a767daa7460
+reason=Deploy Agent response streaming transport

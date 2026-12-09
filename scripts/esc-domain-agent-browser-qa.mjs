@@ -137,39 +137,31 @@ try {
   }
   console.log('ESC_AGENT_DOMAIN_SUBFLOW_QA=PASS');
 
-  // Domain renewal is deterministic and must not ask the LLM. Mock only the
-  // renewal result so UI/business routing can be verified without depending on
-  // a specific real customer's domain expiry data.
-  await ctaPage.route('**/api/agent/domain-renewal', async route => {
-    const body = route.request().postDataJSON();
-    assert(String(body?.domain || '').toLowerCase() === 'esc.vn', 'Renewal request domain mismatch');
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        ok: true,
-        domain: 'esc.vn',
-        registered: true,
-        expiryDate: '2027-12-09',
-        daysRemaining: 365,
-        isExpiringSoon: false,
-        isExpired: false,
-        expirySource: 'member-whois',
-      }),
-    });
-  });
+  // Domain renewal must use the live ESC WHOIS path. This check is read-only:
+  // it verifies esc.vn itself and never creates a cart/order/support side effect.
   await ctaPage.getByRole('button', { name: 'Gia hạn', exact: true }).click();
   const renewInput = ctaPage.locator('#chat-input');
   assert((await renewInput.getAttribute('placeholder'))?.includes('Nhập tên miền'),
     'Domain renewal did not switch composer to domain input');
+  const renewalResponsePromise = ctaPage.waitForResponse(r =>
+    r.url().includes('/api/agent/domain-renewal') && r.request().method() === 'POST',
+    { timeout: 30000 });
   await renewInput.fill('esc.vn');
   await ctaPage.locator('#chat-form').evaluate(form => form.requestSubmit());
+  const renewalResponse = await renewalResponsePromise;
+  const renewalBody = await renewalResponse.json();
+  assert(renewalResponse.ok(),
+    `Live domain renewal HTTP ${renewalResponse.status()}: ${JSON.stringify(renewalBody).slice(0,900)}`);
+  assert(renewalBody?.ok === true && renewalBody?.registered === true,
+    `Live domain renewal did not recognize esc.vn: ${JSON.stringify(renewalBody).slice(0,900)}`);
+  assert(/^\d{4}-\d{2}-\d{2}$/.test(String(renewalBody?.expiryDate || '')),
+    `Live WHOIS did not return an expiry date for esc.vn: ${JSON.stringify(renewalBody).slice(0,900)}`);
   await waitForChatText(ctaPage, 'Ngày hết hạn');
   const renewLink = ctaPage.getByRole('link', { name: 'Đăng nhập Member để gia hạn' });
   await renewLink.waitFor({ timeout: 10000 });
   assert((await renewLink.getAttribute('href')) === 'https://member.esc.vn/member/myaccount.php',
     'Domain renewal Member URL mismatch');
-  console.log('ESC_AGENT_DOMAIN_RENEWAL_QA=PASS');
+  console.log(`ESC_AGENT_DOMAIN_RENEWAL_LIVE_QA=PASS expiry=${renewalBody.expiryDate} source=${renewalBody.expirySource || 'unknown'}`);
 
   // Hosting and SSL renewals skip public ownership lookup and send visitors to
   // Member login, where authenticated service ownership is authoritative.

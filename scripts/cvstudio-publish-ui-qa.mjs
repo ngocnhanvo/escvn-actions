@@ -187,7 +187,7 @@ try{
     'Backdrop click lost the FTPS form values');
   assert(await certButton.isDisabled(),'Invalid advanced FTPS hostname must disable cert inspection');
   assert(await submit.isDisabled(),'Without a verified fingerprint, publishing stays locked');
-  assert(issued===0&&published===null,'Invalid host must not reach certificate or FTP API');
+  assert(issued===1&&published===null,'Invalid manual host must not add a certificate session or reach the FTP publisher after the expected DNS diagnosis');
   assert(await form.locator('input[name=password]').inputValue()==='dummy-qa-secret-not-real',
     'Form editing must preserve unsent password');
   await override.fill('');

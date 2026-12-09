@@ -83,6 +83,68 @@ def read_json(ftp: ftplib.FTP_TLS, name: str) -> dict | None:
     return data
 
 
+
+def verify_vnnic_index(ftp: ftplib.FTP_TLS) -> bool:
+    ready = read_json(ftp, 'vnnic-ready.json')
+    if ready is None:
+        state = read_json(ftp, 'vnnic-build.json')
+        if state is not None:
+            print(
+                'ESC_VNNIC_INDEX_STATUS=PENDING '
+                f"processed={int(state.get('processed', 0))} "
+                f"documents={len(state.get('documents', {})) if isinstance(state.get('documents'), dict) else 0} "
+                f"errors={int(state.get('errors', 0))}",
+                flush=True,
+            )
+        else:
+            print('ESC_VNNIC_INDEX_STATUS=PENDING bootstrap_not_ready', flush=True)
+        return False
+    if ready.get('provider') != 'VNNIC':
+        raise RuntimeError('VNNIC ready metadata provider mismatch')
+    documents = int(ready.get('documents', 0))
+    expected_chunks = int(ready.get('chunks', 0))
+    if documents <= 0 or expected_chunks <= 0:
+        print('ESC_VNNIC_INDEX_STATUS=PENDING ready_metadata_empty', flush=True)
+        return False
+    blob = read_file(ftp, 'vnnic-search.json.gz', 16 * 1024 * 1024)
+    if not blob:
+        raise RuntimeError('Published VNNIC index data missing')
+    decoded = gzip.decompress(blob)
+    if len(decoded) > 64 * 1024 * 1024:
+        raise RuntimeError('Decoded VNNIC index unexpectedly large')
+    index = json.loads(decoded)
+    if index.get('provider') != 'VNNIC':
+        raise RuntimeError('VNNIC index provider mismatch')
+    chunks = index.get('chunks', {})
+    postings = index.get('postings', {})
+    if not isinstance(chunks, dict) or not isinstance(postings, dict) or len(chunks) != expected_chunks:
+        raise RuntimeError('Invalid VNNIC index chunk inventory')
+    urls = set()
+    searchable = 0
+    regulatory = 0
+    for chunk_id, chunk in chunks.items():
+        if not isinstance(chunk, dict):
+            raise RuntimeError('Malformed VNNIC index chunk')
+        url = str(chunk.get('url', ''))
+        if not url.startswith('https://www.vnnic.vn/'):
+            raise RuntimeError('VNNIC index contains an untrusted source URL')
+        urls.add(url)
+        if any(chunk_id in refs for refs in postings.values() if isinstance(refs, dict)):
+            searchable += 1
+        text = (str(chunk.get('title', '')) + ' ' + str(chunk.get('text', ''))).lower()
+        if any(term in text for term in ('thông tư', 'nghị định', 'quy định', 'địa giới', 'tên miền được bảo vệ')):
+            regulatory += 1
+    if len(urls) != documents:
+        raise RuntimeError('VNNIC document count does not match indexed source URLs')
+    if searchable <= 0 or regulatory <= 0:
+        raise RuntimeError('VNNIC index lacks searchable regulatory evidence')
+    print(
+        f'ESC_VNNIC_INDEX_STATUS=PASS documents={documents} chunks={expected_chunks} '
+        f'urls={len(urls)} searchable={searchable} regulatory_chunks={regulatory}',
+        flush=True,
+    )
+    return True
+
 def verify_index(ftp: ftplib.FTP_TLS, ready: dict) -> bool:
     documents = int(ready.get('documents', 0))
     locales = ready.get('locales', {})
@@ -128,6 +190,8 @@ def verify_index(ftp: ftplib.FTP_TLS, ready: dict) -> bool:
         return False
     print('ESC_RAG_TABLEPRESS_QA=PASS', flush=True)
     print(f'ESC_RAG_INDEX_STATUS=PASS documents={documents} vi_chunks={vi_count} verified_index=1', flush=True)
+    if not verify_vnnic_index(ftp):
+        return False
     return True
 
 

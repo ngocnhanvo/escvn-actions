@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=deploy Agent progress streaming and sticky scroll
-astro_sha=db5c8b99a5935048a918d9dfff4c2c9300e95c3a
+reason=deploy live Agent progress polling and partial answer stream
+astro_sha=ce48361ee66a71946db5282501b8f9c8fb283746
 controller_sha=current-vps-buildweb
 force=1

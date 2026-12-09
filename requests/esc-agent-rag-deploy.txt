@@ -1,2 +1,2 @@
-Deploy ESC Agent VNNIC domain fallback
-source_sha=61cccc799baf52f69dfd69b7dc6c3066439bd68c
+Deploy ESC Agent exact VNNIC legal fallback
+source_sha=3884665d3abeb7daf2731040df305b5fea676e42

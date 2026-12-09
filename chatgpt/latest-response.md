@@ -3,19 +3,21 @@
 - Project: ESC.VN
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
-- Trạng thái công việc: STAGE_3_BLOCKED_AT_WORDPRESS_AUTH
-- Run: https://github.com/ngocnhanvo/escvn-actions/actions/runs/48259311382
+- Trạng thái công việc: STAGE3_CMS_DONE
+- Run: https://github.com/ngocnhanvo/escvn-actions/actions/runs/48263574471/attempts/2
 
-## Giai đoạn 3 — Cập nhật Microsoft Licenses EN
+## Giai đoạn 3 — Microsoft Licenses EN: WordPress PASS
 
-Đã đưa bản dịch Stage 2 và FAQ tiếng Anh vào repo Actions, xây dựng writer có giới hạn chỉ tới WordPress Page 47206 và bảng banquyenmicrosoft_00_en, có hash guard, backup, native ESC Table Insert Code và readback. Workflow preflight đã xác thực schema và checksum; không kích hoạt build Giai đoạn 4.
+Sau khi retry authentication, đã khôi phục import TablePress banquyenmicrosoft_136 thành banquyenmicrosoft_00_en (5 câu EN, giữ ảnh FAQ gốc, cleanup 0) và cập nhật WordPress Page EN ID 47206 bằng native Insert Code.
 
-Run 48259311382 dừng tại preflight đăng nhập WordPress: NEEDS_MANUAL_AUTH (CAPTCHA/challenge/second factor). Không ghi Page hay TablePress; các bước apply và verify đều skipped. Chưa sửa website.
+Đọc lại WordPress: Page EN hash e00bf52c38c0957db13f9ee383fd1329ab747ef356df6e8c47f9258754f948a9, 6 ảnh nội dung giống Page VI, 11 CTA /contact, FAQ EN độc lập; Page VI ID 47204 giữ nguyên.
 
-Checkpoint đầy đủ: https://github.com/ngocnhanvo/escvn-actions/blob/main/reports/microsoft-licenses-stage3-2026-12-09.md
+Run khôi phục bảng PASS: https://github.com/ngocnhanvo/escvn-actions/actions/runs/48264846318
+Run Page/FAQ readback PASS: https://github.com/ngocnhanvo/escvn-actions/actions/runs/48263574471/attempts/2
+Checkpoint chi tiết: https://github.com/ngocnhanvo/escvn-actions/blob/main/reports/microsoft-licenses-stage3-2026-12-09.md
 
-Để tiếp tục cần xác thực WordPress chính thức cho runner hoặc kết nối WordPress có quyền, không bypass CAPTCHA. Sau đó chạy lại plan, kiểm tra nguồn rồi apply; rà soát sai thông tin mốc Office 2021 và VAT 0% trước công bố.
+Giai đoạn 4 chưa chủ động chạy build/kiểm thử public; không đồng nhất CMS PASS với website production đã được phát hành. FAQ 2021/VAT nguồn VI còn cần rà soát nghiệp vụ riêng.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass
-Trạng thái: PARTIAL — chưa hoàn tất
+Trạng thái: DONE — hoàn tất

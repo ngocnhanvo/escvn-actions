@@ -134,45 +134,6 @@ async function probeGenericUpstreams() {
   console.log('ESC_GENERIC_UPSTREAM_DIAG=' + JSON.stringify({ smartWhois, smartAjaxWhois, memberWhois, memberCart, rdapOrg, verisign }));
 }
 
-async function probeMemberSmart(domain) {
-  const url = new URL('https://member.esc.vn/domain/checkdomain_smart.php');
-  url.searchParams.set('action', 'ajax_get_whois_detail');
-  url.searchParams.set('domain', domain);
-  const response = await fetch(url, {
-    method: 'GET',
-    headers: { accept: 'application/json, text/html;q=0.9, */*;q=0.8' },
-    redirect: 'follow',
-  });
-  const raw = await response.text();
-  let parsed = null;
-  try { parsed = JSON.parse(raw); } catch {}
-  const compact = parsed && typeof parsed === 'object'
-    ? {
-        keys: Object.keys(parsed),
-        status: parsed.status,
-        success: parsed.success,
-        domain: parsed.domain,
-        is_html: parsed.is_html,
-        dataType: typeof parsed.data,
-        dataKeys: parsed.data && typeof parsed.data === 'object' ? Object.keys(parsed.data) : [],
-        raw_whois: typeof parsed.raw_whois === 'string' ? parsed.raw_whois.slice(0, 500) : undefined,
-        whois: typeof parsed.whois === 'string' ? parsed.whois.slice(0, 500) : undefined,
-        html: typeof parsed.html === 'string' ? parsed.html.slice(0, 500) : undefined,
-        detail: typeof parsed.detail === 'string' ? parsed.detail.slice(0, 500) : undefined,
-        data: typeof parsed.data === 'string' ? parsed.data.slice(0, 500) : parsed.data,
-      }
-    : raw.slice(0, 1000);
-  console.log('ESC_MEMBER_SMART_RAW=' + JSON.stringify({
-    domain,
-    httpStatus: response.status,
-    contentType: response.headers.get('content-type'),
-    payload: compact,
-  }));
-}
-
-await probeMemberSmart('esc.vn');
-await probeMemberSmart('webnvn.com');
-
 const browser = await chromium.launch({ headless: true });
 try {
   await probeGenericUpstreams();
@@ -260,34 +221,29 @@ try {
   assert((await renewLink.getAttribute('href')) === 'https://member.esc.vn/member/myaccount.php',
     'Domain renewal Member URL mismatch');
   console.log(`ESC_AGENT_DOMAIN_RENEWAL_LIVE_QA=PASS expiry=${renewalBody.expiryDate} source=${renewalBody.expirySource || 'unknown'}`);
-  const genericProbe = await ctaPage.evaluate(async () => {
-    const post = async (url, body) => {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-        cache: 'no-store',
-      });
-      const text = await response.text();
-      let parsed = null;
-      try { parsed = JSON.parse(text); } catch {}
-      return { status: response.status, body: parsed ?? text.slice(0, 1200) };
-    };
-    return {
-      whois: await post('/api/checkdomain', { domain: 'webnvn.com', act: 'getwhois' }),
-      renewal: await post('/api/agent/domain-renewal', { domain: 'webnvn.com' }),
-    };
-  });
-  const whoisText = String(genericProbe?.whois?.body?.whois || '');
-  assert(genericProbe?.whois?.status === 200 && /webnvn\.com/i.test(whoisText),
-    `Smart WHOIS did not return webnvn.com: ${JSON.stringify(genericProbe?.whois).slice(0,1000)}`);
-  assert(genericProbe?.renewal?.status === 200 &&
-    genericProbe?.renewal?.body?.ok === true &&
-    genericProbe?.renewal?.body?.registered === true,
-    `Generic domain renewal failed for webnvn.com: ${JSON.stringify(genericProbe?.renewal).slice(0,1000)}`);
-  assert(/^\d{4}-\d{2}-\d{2}$/.test(String(genericProbe?.renewal?.body?.expiryDate || '')),
-    `Generic WHOIS did not return expiry for webnvn.com: ${JSON.stringify(genericProbe?.renewal).slice(0,1000)}`);
-  console.log(`ESC_GENERIC_RENEWAL_LIVE_QA=PASS domain=webnvn.com expiry=${genericProbe.renewal.body.expiryDate} source=${genericProbe.renewal.body.expirySource || 'unknown'}`);
+  // Generic TLD renewal must pass through the same UI path a visitor uses.
+  // Use one renewal request only; do not pre-probe WHOIS for the same domain.
+  await clearChat(ctaPage);
+  await ctaPage.getByRole('button', { name: 'Tên miền', exact: true }).click();
+  await ctaPage.getByRole('button', { name: 'Gia hạn', exact: true }).click();
+  const genericRenewInput = ctaPage.locator('#chat-input');
+  const genericRenewResponsePromise = ctaPage.waitForResponse(r =>
+    r.url().includes('/api/agent/domain-renewal') && r.request().method() === 'POST',
+    { timeout: 30000 });
+  await genericRenewInput.fill('webnvn.com');
+  await ctaPage.locator('#chat-form').evaluate(form => form.requestSubmit());
+  const genericRenewResponse = await genericRenewResponsePromise;
+  const genericRenewBody = await genericRenewResponse.json();
+  assert(genericRenewResponse.ok(),
+    `Live generic renewal HTTP ${genericRenewResponse.status()}: ${JSON.stringify(genericRenewBody).slice(0,1000)}`);
+  assert(genericRenewBody?.ok === true && genericRenewBody?.registered === true,
+    `Generic domain renewal did not recognize webnvn.com: ${JSON.stringify(genericRenewBody).slice(0,1000)}`);
+  assert(/^\d{4}-\d{2}-\d{2}$/.test(String(genericRenewBody?.expiryDate || '')),
+    `Generic WHOIS did not return expiry for webnvn.com: ${JSON.stringify(genericRenewBody).slice(0,1000)}`);
+  await waitForChatText(ctaPage, 'Ngày hết hạn');
+  const genericRenewLink = ctaPage.getByRole('link', { name: 'Đăng nhập Member để gia hạn' });
+  await genericRenewLink.waitFor({ timeout: 10000 });
+  console.log(`ESC_GENERIC_RENEWAL_LIVE_QA=PASS domain=webnvn.com expiry=${genericRenewBody.expiryDate} source=${genericRenewBody.expirySource || 'unknown'}`);
 
 
   // Hosting and SSL renewals skip public ownership lookup and send visitors to

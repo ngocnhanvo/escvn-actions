@@ -70,7 +70,7 @@ await page.route('https://admin.esc.vn/wp-json/esc-cv/v1/publish/**',async route
     certificateChecked=req.postDataJSON();
     assert(Object.keys(certificateChecked).sort().join(',')==='host,token',
       'Certificate inspection must not send FTP username or password');
-    if(certificateChecked.host==='ftp.template.thegioihosting.io.vn'){
+    if(certificateChecked.host==='missing-ftps.example.com'){
       return route.fulfill({status:400,headers,body:JSON.stringify({
         code:'esc_cv_cert_dns',
         message:'Hostname FTPS không trỏ tới địa chỉ IPv4 công khai hợp lệ.',
@@ -126,12 +126,23 @@ try{
   const derivedHost=dialog.locator('[data-cv-publish-derived-host]');
   const publishError=dialog.locator('[data-cv-publish-error]');
 
-  // A public subdomain is valid even when the automatically derived FTPS host
-  // does not exist. The UI must explain the distinction and open the override.
+  // Match FileZilla Quickconnect: the public hostname itself is the default
+  // FTPS host. Never invent an ftp. prefix for a valid domain/subdomain.
   await form.locator('input[name=domain]').fill('template.thegioihosting.io.vn');
-  assert((await derivedHost.textContent())==='ftp.template.thegioihosting.io.vn',
-    'Public subdomain must derive the full ftp.<subdomain> hostname');
+  assert((await derivedHost.textContent())==='template.thegioihosting.io.vn',
+    'Public subdomain itself must be the default FTPS hostname');
   assert(await certButton.isEnabled(),'Valid public subdomain must allow certificate inspection');
+  await certButton.click();
+  await certPanel.waitFor({state:'visible',timeout:10000});
+  assert(certificateChecked?.host==='template.thegioihosting.io.vn',
+    'Certificate inspection must use the exact public hostname by default');
+  assert(await publishError.isHidden(),'Working direct hostname must not show an FTPS DNS error');
+
+  // A DNS failure on the default host still keeps the public domain valid and
+  // opens the explicit provider-host override.
+  await form.locator('input[name=domain]').fill('missing-ftps.example.com');
+  assert((await derivedHost.textContent())==='missing-ftps.example.com',
+    'Default FTPS hostname must remain identical to the public hostname');
   await certButton.click();
   await publishError.waitFor({state:'visible',timeout:10000});
   const dnsGuidance=await publishError.textContent();
@@ -140,13 +151,13 @@ try{
   assert(dnsGuidance?.includes('không cần đổi tên miền CV'),
     'FTPS DNS failure must explicitly preserve the public CV domain');
   assert(await advanced.evaluate(el=>el.open===true),
-    'Derived FTPS DNS failure must automatically open advanced hostname configuration');
+    'Default-host DNS failure must automatically open advanced hostname configuration');
 
   // Continue the normal publication flow with a fresh domain.
   await form.locator('input[name=domain]').fill('example.com');
   assert(await certButton.isEnabled(),'Valid domain must enable certificate-only inspection');
-  assert((await derivedHost.textContent())==='ftp.example.com',
-    'Domain must derive ftp.example.com automatically');
+  assert((await derivedHost.textContent())==='example.com',
+    'Domain itself must be the default FTPS hostname');
   if(!(await advanced.evaluate(el=>el.open===true)))await advanced.locator('summary').click();
   const override=advanced.locator('input[name=host_override]');
   await override.fill('ftps.hosting-provider.example');
@@ -187,17 +198,17 @@ try{
     'Backdrop click lost the FTPS form values');
   assert(await certButton.isDisabled(),'Invalid advanced FTPS hostname must disable cert inspection');
   assert(await submit.isDisabled(),'Without a verified fingerprint, publishing stays locked');
-  assert(issued===1&&published===null,'Invalid manual host must not add a certificate session or reach the FTP publisher after the expected DNS diagnosis');
+  assert(issued===2&&published===null,'Invalid manual host must not add a certificate session or reach the FTP publisher after the direct-host check and DNS diagnosis');
   assert(await form.locator('input[name=password]').inputValue()==='dummy-qa-secret-not-real',
     'Form editing must preserve unsent password');
   await override.fill('');
-  assert((await derivedHost.textContent())==='ftp.example.com',
-    'Clearing override must restore derived hostname');
+  assert((await derivedHost.textContent())==='example.com',
+    'Clearing override must restore the public hostname');
   assert(await certButton.isEnabled(),'Valid public domain and FTPS host must enable inspection');
   await certButton.click();
   const certPanel=dialog.locator('[data-cv-publish-cert-panel]');
   await certPanel.waitFor({state:'visible',timeout:20000});
-  assert(certificateChecked?.host==='ftp.example.com','Certificate-only inspection must use derived FTPS host');
+  assert(certificateChecked?.host==='example.com','Certificate-only inspection must use the public hostname by default');
   assert((await dialog.locator('[data-cv-publish-cert-fingerprint]').textContent()).includes('FF:FF'),
     'Public SHA-256 fingerprint must be visible to compare with FileZilla');
   assert(await submit.isDisabled(),'Before fingerprint confirmation the publish button must remain disabled');
@@ -227,8 +238,8 @@ try{
   assert(await submit.isEnabled(),'Reconfirmed fingerprint must enable publish');
   await submit.click();
   await dialog.locator('[data-cv-publish-finish]').waitFor({state:'visible',timeout:20000});
-  assert(issued===4,'One DNS diagnosis, two successful certificate inspections and one FTPS publish must each get a signed session');
-  assert(published?.host==='ftp.example.com','Correct FTP host missing from payload');
+  assert(issued===5,'One direct-host check, one DNS diagnosis, two later certificate inspections and one FTPS publish must each get a signed session');
+  assert(published?.host==='example.com','Correct FTPS host missing from payload');
   assert(published.cert_fingerprint==='f'.repeat(64)&&published.cert_proof==='c'.repeat(64),
     'Published payload must carry the explicitly confirmed fingerprint proof');
   assert(published?.username==='qa-user' && published?.password==='dummy-qa-secret-not-real',

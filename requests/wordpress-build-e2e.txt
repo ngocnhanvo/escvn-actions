@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=fix Agent sticky scroll race during live updates
-astro_sha=79b79375cb9507a44706036033a3fb46d2050fe2
+reason=fix live Agent markdown rendering and manual scroll lock
+astro_sha=49ffbd2dcbaebd512bd71ba01af55a3d58f1fe48
 controller_sha=current-vps-buildweb
 force=1

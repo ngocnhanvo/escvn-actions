@@ -1,2 +1,2 @@
-source_sha=961ad11c84d6375ed7b5bd2f95cfdeecb8bd4027
-purpose=Verify actual TablePress chunks and recent domains in RAG public index after production deployment
+source_sha=61cccc799baf52f69dfd69b7dc6c3066439bd68c
+purpose=Build and verify official VNNIC fallback index after production deployment

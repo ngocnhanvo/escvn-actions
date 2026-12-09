@@ -40,8 +40,11 @@ def cleanup():
 def main():
     try:
         question = (
-            'Tôi muốn dùng tên miền tinhhaiphong.vn cho trang giới thiệu địa phương miễn phí. '
-            'Tên ghép tên tỉnh như vậy có được phép đăng ký hay vi phạm pháp luật không?'
+            'AE cho hỏi ví dụ đăng ký tên miền .v n ví dụ tên tỉnh như Tinh Hai Phong.v n hay '
+            'Tinh zzzzz.v n mà không có nội dung gì phạm pháp, hay không thương mại hay thu phí gì, '
+            'không tin tức kiểu dạng giới thiệu tỉnh, hướng dẫn, hay các tiện ích vặt cho người dùng '
+            'kiểu trang công nghệ thì liệu có vi phạm pháp luật gì không ạ, có được phép mua không ạ '
+            'trả lời giúp bạn ấy'
         )
         result = load(CHAT_URL, 'POST', {'message': question, 'sessionId': SESSION})
         text = str(result.get('reply', '')) if isinstance(result, dict) else ''

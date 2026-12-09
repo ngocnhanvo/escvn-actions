@@ -5,18 +5,22 @@
 - Branch: main
 - Trạng thái: DONE
 
-Đã xong ông. GitHub đã nhận đủ 2 secret và toàn bộ cutover đã hoàn tất.
+Đã nghiệm thu lại Gateway sau cutover bằng hai lượt kiểm tra mới:
 
-- Readiness: `CLOUDFLARE_API_TOKEN=YES`, `CLOUDFLARE_ACCOUNT_ID=YES` — run #48232970935.
-- Linux Gateway: active/enabled, local health PASS, regression 7/7 PASS.
-- Cutover resume: SUCCESS — run #48233566414.
-- Audit độc lập: chỉ còn **1 connector `linux_amd64`**, `cloudflared 2026.12.0`; `WINDOWS_CONNECTOR_VISIBLE=NO`; public health PASS — run #48233717569.
-- WordPress → public Gateway HMAC sau cutover: PASS — run #48233814179.
-- Nhãn test cũ “Windows Gateway” đã đổi sang generic; workflow và architecture check đều PASS.
+- Cloudflare connector audit #48235129228: PASS
+  - AUDIT_CONNECTOR_ROWS=1
+  - AUDIT_ARCHES=linux_amd64
+  - AUDIT_CLIENT_VERSIONS=2026.12.0
+  - WINDOWS_CONNECTOR_VISIBLE=NO
+  - LINUX_CONNECTOR_VISIBLE=YES
+  - PUBLIC_HEALTH_AUDIT=PASS
+- WordPress Gateway HMAC reverify #48235134004: PASS
+  - Gateway enabled=True
+  - HMAC configured=True
+  - Live HMAC handshake verified=True
+  - Check status=verified
 
-Về production, Gateway Windows cũ đã bị **retire khỏi Cloudflare Tunnel bằng token rotation**, nên không thể reconnect bằng token cũ. Linux hiện là connector duy nhất phục vụ `esc.webnvn.com`.
-
-Token API Cloudflare chỉ dùng cho migration; nếu ông đã chọn hết hạn 7 ngày thì có thể để tự hết hạn, hoặc revoke sớm cũng được.
+Kết luận: esc.webnvn.com hiện chỉ còn Cloudflare connector Linux phục vụ. Windows connector không còn visible trong tunnel. WordPress vẫn xác thực được public Gateway sau cutover.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

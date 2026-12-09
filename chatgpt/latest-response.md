@@ -3,19 +3,21 @@
 - Project: ESC.VN
 - Repository: ngocnhanvo/escvn-actions + webnvnesc/vps-buildweb
 - Branch: main
-- Trạng thái: PARTIAL
+- Trạng thái: DONE
 
-Ngon, vậy token đã có. Bây giờ ông làm **2 secret trong repo `webnvnesc/vps-buildweb`**:
+Đã xong ông. GitHub đã nhận đủ 2 secret và toàn bộ cutover đã hoàn tất.
 
-1. Vào **Settings → Secrets and variables → Actions → New repository secret**.
-2. Tạo:
-   - `CLOUDFLARE_API_TOKEN` = dán token vừa tạo.
-   - `CLOUDFLARE_ACCOUNT_ID` = Account ID của Cloudflare account đang chứa tunnel `esc-gateway`.
+- Readiness: `CLOUDFLARE_API_TOKEN=YES`, `CLOUDFLARE_ACCOUNT_ID=YES` — run #48232970935.
+- Linux Gateway: active/enabled, local health PASS, regression 7/7 PASS.
+- Cutover resume: SUCCESS — run #48233566414.
+- Audit độc lập: chỉ còn **1 connector `linux_amd64`**, `cloudflared 2026.12.0`; `WINDOWS_CONNECTOR_VISIBLE=NO`; public health PASS — run #48233717569.
+- WordPress → public Gateway HMAC sau cutover: PASS — run #48233814179.
+- Nhãn test cũ “Windows Gateway” đã đổi sang generic; workflow và architecture check đều PASS.
 
-Lấy `CLOUDFLARE_ACCOUNT_ID`: vào Cloudflare Dashboard, mở đúng account đó; Account ID thường nằm trong phần **Account details / Overview**. Nó không phải secret nhạy cảm như token, nhưng cứ lưu vào GitHub Secret cho đồng bộ.
+Về production, Gateway Windows cũ đã bị **retire khỏi Cloudflare Tunnel bằng token rotation**, nên không thể reconnect bằng token cũ. Linux hiện là connector duy nhất phục vụ `esc.webnvn.com`.
 
-**Đừng gửi token vào chat.** Khi ông đã thêm đủ **2 secret**, chỉ cần nhắn **“đã thêm 2 secret”**. Tui sẽ chạy readiness check rồi thực hiện cutover Linux → xác minh public health/publish → loại connector Windows cũ.
+Token API Cloudflare chỉ dùng cho migration; nếu ông đã chọn hết hạn 7 ngày thì có thể để tự hết hạn, hoặc revoke sớm cũng được.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass
-Trạng thái: PARTIAL — chưa hoàn tất
+Trạng thái: DONE — hoàn tất

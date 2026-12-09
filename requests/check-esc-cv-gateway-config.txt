@@ -1,5 +1,5 @@
-check=linux-migration-precutover-final
-as_of=2026-12-09T11:34+07:00
+check=linux-migration-precutover-reverify
+request_nonce=20261209-1051
 no_ftp_credentials=true
 linux_local_gateway_ready=true
 public_cutover_not_started=true

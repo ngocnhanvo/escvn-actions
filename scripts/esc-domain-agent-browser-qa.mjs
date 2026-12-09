@@ -114,47 +114,116 @@ try {
   await verifyEmbedSide('right');
   console.log('ESC_AGENT_EMBED_SIDE_QA=PASS left=1 right=1');
 
-  // CTA system: fresh chat exposes starter actions; a normal informational
-  // response exposes contextual prompt chips without turning them into navigation.
+  // Guided service navigation: fresh chat exposes exactly the four approved
+  // entry points, then local deterministic subflows before the Agent is needed.
   const ctaContext = await browser.newContext();
   const ctaPage = await ctaContext.newPage();
   attachDiagnostics(ctaPage, 'cta');
   await openChat(ctaPage);
-  for (const label of ['Tìm tên miền', 'Tư vấn Hosting', 'Chọn SSL', 'Tôi cần hỗ trợ']) {
-    await ctaPage.getByRole('button', { name: label }).waitFor({ timeout: 15000 });
+  for (const label of ['Tên miền', 'Hosting', 'SSL', 'Hỗ trợ']) {
+    await ctaPage.getByRole('button', { name: label, exact: true }).waitFor({ timeout: 15000 });
   }
   console.log('ESC_AGENT_STARTER_CTA_QA=PASS count=4');
 
-  const contactResponsePromise = ctaPage.waitForResponse(r => r.url().includes('/api/agent/chat') && r.request().method() === 'POST', { timeout: 60000 });
-  await ctaPage.locator('#chat-input').fill('hotline');
+  await ctaPage.getByRole('button', { name: 'Tên miền', exact: true }).click();
+  for (const label of ['Đăng ký mới', 'Gia hạn', 'Tư vấn']) {
+    await ctaPage.getByRole('button', { name: label, exact: true }).waitFor({ timeout: 10000 });
+  }
+  console.log('ESC_AGENT_DOMAIN_SUBFLOW_QA=PASS');
+
+  // Domain renewal is deterministic and must not ask the LLM. Mock only the
+  // renewal result so UI/business routing can be verified without depending on
+  // a specific real customer's domain expiry data.
+  await ctaPage.route('**/api/agent/domain-renewal', async route => {
+    const body = route.request().postDataJSON();
+    assert(String(body?.domain || '').toLowerCase() === 'esc.vn', 'Renewal request domain mismatch');
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        ok: true,
+        domain: 'esc.vn',
+        registered: true,
+        expiryDate: '2027-12-09',
+        daysRemaining: 365,
+        isExpiringSoon: false,
+        isExpired: false,
+        expirySource: 'member-whois',
+      }),
+    });
+  });
+  await ctaPage.getByRole('button', { name: 'Gia hạn', exact: true }).click();
+  const renewInput = ctaPage.locator('#chat-input');
+  assert((await renewInput.getAttribute('placeholder'))?.includes('Nhập tên miền'),
+    'Domain renewal did not switch composer to domain input');
+  await renewInput.fill('esc.vn');
   await ctaPage.locator('#chat-form').evaluate(form => form.requestSubmit());
-  const contactResponse = await contactResponsePromise;
-  assert(contactResponse.ok(), `CTA contact chat HTTP ${contactResponse.status()}`);
-  const contactBody = await contactResponse.json();
-  assert(Array.isArray(contactBody?.suggestions) && contactBody.suggestions.length >= 1, `Contextual suggestions missing from API: ${JSON.stringify(contactBody).slice(0,1000)}`);
-  await ctaPage.getByRole('button', { name: 'Tư vấn Hosting' }).waitFor({ timeout: 30000 });
-  await ctaPage.getByRole('button', { name: 'Tìm tên miền' }).waitFor({ timeout: 30000 });
-  console.log('ESC_AGENT_CONTEXTUAL_CTA_QA=PASS');
+  await waitForChatText(ctaPage, 'Ngày hết hạn');
+  const renewLink = ctaPage.getByRole('link', { name: 'Đăng nhập Member để gia hạn' });
+  await renewLink.waitFor({ timeout: 10000 });
+  assert((await renewLink.getAttribute('href')) === 'https://member.esc.vn/member/myaccount.php',
+    'Domain renewal Member URL mismatch');
+  console.log('ESC_AGENT_DOMAIN_RENEWAL_QA=PASS');
+
+  // Hosting and SSL renewals skip public ownership lookup and send visitors to
+  // Member login, where authenticated service ownership is authoritative.
+  await ctaPage.locator('#clear-chat-btn').click();
+  await ctaPage.getByRole('button', { name: 'Hosting', exact: true }).click();
+  await ctaPage.getByRole('button', { name: 'Gia hạn', exact: true }).click();
+  const hostingRenew = ctaPage.getByRole('link', { name: 'Đăng nhập Member để gia hạn' });
+  await hostingRenew.waitFor({ timeout: 10000 });
+  assert((await hostingRenew.getAttribute('href')) === 'https://member.esc.vn/member/myaccount.php',
+    'Hosting renewal Member URL mismatch');
+  console.log('ESC_AGENT_HOSTING_RENEWAL_QA=PASS');
+
+  await ctaPage.locator('#clear-chat-btn').click();
+  await ctaPage.getByRole('button', { name: 'SSL', exact: true }).click();
+  await ctaPage.getByRole('button', { name: 'Gia hạn', exact: true }).click();
+  const sslRenew = ctaPage.getByRole('link', { name: 'Đăng nhập Member để gia hạn' });
+  await sslRenew.waitFor({ timeout: 10000 });
+  assert((await sslRenew.getAttribute('href')) === 'https://member.esc.vn/member/myaccount.php',
+    'SSL renewal Member URL mismatch');
+  console.log('ESC_AGENT_SSL_RENEWAL_QA=PASS');
+
+  // Support must collect service + issue locally, then prefill the same contact
+  // fields as the site form. We intentionally do NOT submit so QA never sends
+  // an email or creates support side effects.
+  await ctaPage.locator('#clear-chat-btn').click();
+  await ctaPage.getByRole('button', { name: 'Hỗ trợ', exact: true }).click();
+  for (const label of ['Tên miền', 'Hosting', 'SSL', 'Khác']) {
+    await ctaPage.getByRole('button', { name: label, exact: true }).waitFor({ timeout: 10000 });
+  }
+  await ctaPage.getByRole('button', { name: 'Hosting', exact: true }).click();
+  const supportInput = ctaPage.locator('#chat-input');
+  await supportInput.fill('Website báo lỗi 502 khi truy cập dịch vụ hosting');
+  await ctaPage.locator('#chat-form').evaluate(form => form.requestSubmit());
+  await ctaPage.getByRole('button', { name: 'Gửi liên hệ support', exact: true }).click();
+  const supportForm = ctaPage.locator('form[data-support-form="true"]');
+  await supportForm.waitFor({ timeout: 10000 });
+  const supportSubject = await supportForm.locator('input[name="subject"]').inputValue();
+  const supportMessage = await supportForm.locator('textarea[name="message"]').inputValue();
+  assert(supportSubject.includes('Hosting') && supportSubject.includes('502'),
+    'Support subject was not auto-generated from service/issue');
+  assert(supportMessage.includes('Hosting') && supportMessage.includes('Website báo lỗi 502'),
+    'Support message was not auto-generated from service/issue');
+  assert(await supportForm.locator('input[name="name"]').count() === 1, 'Support name field missing');
+  assert(await supportForm.locator('input[name="phone"]').count() === 1, 'Support phone field missing');
+  assert(await supportForm.locator('input[name="email"]').count() === 1, 'Support email field missing');
+  console.log('ESC_AGENT_SUPPORT_PREFILL_QA=PASS');
   await ctaContext.close();
 
-  // Direct domain-input CTA: visitor clicks one chip, types the desired domain in
-  // the normal composer, and the UI converts it into an explicit check-domain turn.
+  // New domain registration keeps the existing Agent + live status + Member cart
+  // business path; only the entry navigation changed.
   const domainInputContext = await browser.newContext();
   const domainInputPage = await domainInputContext.newPage();
   attachDiagnostics(domainInputPage, 'domain-input');
   await mockMember(domainInputPage, 'taken', 'nhanesc.vn');
   await openChat(domainInputPage);
-  const domainStarterResponse = domainInputPage.waitForResponse(r =>
-    r.url().includes('/api/agent/chat') && r.request().method() === 'POST',
-    { timeout: 60000 });
-  await domainInputPage.getByRole('button', { name: 'Tìm tên miền' }).click();
-  const domainStarter = await domainStarterResponse;
-  assert(domainStarter.ok(), `Domain starter HTTP ${domainStarter.status()}`);
-  await domainInputPage.getByRole('button', { name: 'Kiểm tra tên miền tôi muốn' }).waitFor({ timeout: 30000 });
-  await domainInputPage.getByRole('button', { name: 'Kiểm tra tên miền tôi muốn' }).click();
+  await domainInputPage.getByRole('button', { name: 'Tên miền', exact: true }).click();
+  await domainInputPage.getByRole('button', { name: 'Đăng ký mới', exact: true }).click();
   const domainInput = domainInputPage.locator('#chat-input');
   assert((await domainInput.getAttribute('placeholder'))?.includes('Nhập tên miền'),
-    `Domain input CTA did not switch composer placeholder: ${await domainInput.getAttribute('placeholder')}`);
+    `Domain registration did not switch composer placeholder: ${await domainInput.getAttribute('placeholder')}`);
   const directCheckResponsePromise = domainInputPage.waitForResponse(r =>
     r.url().includes('/api/agent/chat') && r.request().method() === 'POST',
     { timeout: 60000 });
@@ -164,11 +233,11 @@ try {
   assert(directCheckResponse.ok(), `Direct domain check HTTP ${directCheckResponse.status()}`);
   const directCheckRequest = directCheckResponse.request().postDataJSON();
   assert(String(directCheckRequest?.message || '') === 'Kiểm tra tên miền nhanesc.vn',
-    `Domain input CTA submitted wrong intent: ${JSON.stringify(directCheckRequest)}`);
+    `Domain registration submitted wrong intent: ${JSON.stringify(directCheckRequest)}`);
   const directCheckBody = await directCheckResponse.json();
   assert(Array.isArray(directCheckBody?.actions) && directCheckBody.actions.some(a =>
     a?.type === 'domain_check' && String(a?.domain || '').toLowerCase() === 'nhanesc.vn'),
-    `Direct domain CTA did not emit domain_check: ${JSON.stringify(directCheckBody).slice(0,1200)}`);
+    `Domain registration did not emit domain_check: ${JSON.stringify(directCheckBody).slice(0,1200)}`);
   console.log('ESC_DOMAIN_INPUT_CTA_QA=PASS domain=nhanesc.vn');
   await domainInputContext.close();
 

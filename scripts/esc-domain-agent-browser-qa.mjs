@@ -285,9 +285,8 @@ try {
     `Expected status -> delta -> done order: ${JSON.stringify(streamProbe.events)}`);
   assert(/B100/i.test(streamProbe.doneReply) && /S50/i.test(streamProbe.doneReply),
     'Stream done reply lost compared products');
-  const firstDeltaMs = streamProbe.events[firstDeltaIndex]?.ms || 0;
   console.log('ESC_AGENT_STREAM_QA=PASS status=' + statusEvents.map(item => item.code).join(',') +
-    ' first_delta_ms=' + firstDeltaMs + ' delta_before_done=1');
+    ' event_order=1 delta_before_done=1');
 
   // ChatGPT-like scroll: once the visitor scrolls upward during generation,
   // incoming status/delta/final DOM updates must not drag the viewport to bottom.
@@ -308,14 +307,42 @@ try {
     }
     messages.scrollTop = messages.scrollHeight;
   });
+  let streamHeadersResolved = false;
   const scrollStreamResponse = scrollPage.waitForResponse(r =>
     r.url().includes('/api/agent/chat-stream') && r.request().method() === 'POST',
-    { timeout: 60000 });
+    { timeout: 60000 }).then(response => {
+      streamHeadersResolved = true;
+      return response;
+    });
+
+  const waitForProgressState = async (accept, timeout = 30000) => {
+    const deadline = Date.now() + timeout;
+    while (Date.now() < deadline) {
+      const response = await scrollPage.waitForResponse(r =>
+        r.url().includes('/api/agent/progress') && r.request().method() === 'GET',
+        { timeout: Math.min(5000, Math.max(1000, deadline - Date.now())) });
+      if (!response.ok()) continue;
+      const state = await response.json().catch(() => ({}));
+      if (accept(state)) return state;
+    }
+    throw new Error('Timed out waiting for live Agent progress state');
+  };
+
+  const firstProgressPromise = scrollPage.waitForResponse(r =>
+    r.url().includes('/api/agent/progress') && r.request().method() === 'GET',
+    { timeout: 15000 });
   await scrollPage.locator('#chat-input').fill('So sánh B100, S50 và S100 giúp tôi.');
   await scrollPage.locator('#chat-form').evaluate(form => form.requestSubmit());
-  const startedStreamResponse = await scrollStreamResponse;
-  assert(startedStreamResponse.ok(), `Sticky-scroll stream HTTP ${startedStreamResponse.status()}`);
-  await scrollPage.locator('[data-agent-status="true"]').waitFor({ state: 'visible', timeout: 15000 });
+  await firstProgressPromise;
+
+  const livePhase = await waitForProgressState(state =>
+    ['reviewing_products', 'collecting_products', 'comparing', 'answering'].includes(String(state?.code || ''))
+  );
+  assert(!streamHeadersResolved,
+    `Live progress arrived only after buffered stream headers: ${JSON.stringify(livePhase)}`);
+  console.log('ESC_AGENT_LIVE_PROGRESS_QA=PASS phase=' + String(livePhase.code || '') +
+    ' before_stream_headers=1');
+
   await scrollPage.evaluate(() => {
     const messages = document.querySelector('#chat-messages');
     if (!messages) return;
@@ -324,6 +351,32 @@ try {
   });
   await scrollPage.waitForTimeout(200);
   const scrollBefore = await scrollPage.locator('#chat-messages').evaluate(el => el.scrollTop);
+
+  const livePartial = await waitForProgressState(state =>
+    typeof state?.partial === 'string' && state.partial.length >= 20
+  , 45000);
+  assert(!streamHeadersResolved,
+    `Partial answer was not live before buffered stream completion: ${JSON.stringify({
+      code: livePartial?.code, partialLength: String(livePartial?.partial || '').length
+    })}`);
+  await scrollPage.waitForFunction(() => {
+    const bots = [...document.querySelectorAll('#chat-messages > [data-message-sender="bot"]')];
+    const last = bots[bots.length - 1];
+    const content = last?.querySelector('[data-message-content]');
+    return (content?.textContent || '').trim().length >= 20;
+  }, null, { timeout: 10000 });
+  const scrollDuringPartial = await scrollPage.locator('#chat-messages').evaluate(el => ({
+    top: el.scrollTop,
+    distanceFromBottom: el.scrollHeight - el.scrollTop - el.clientHeight,
+  }));
+  assert(scrollBefore < 80, `Could not establish scrolled-up state: ${scrollBefore}`);
+  assert(scrollDuringPartial.top < 120 && scrollDuringPartial.distanceFromBottom > 120,
+    `Agent dragged user to bottom while partial answer arrived: ${JSON.stringify(scrollDuringPartial)}`);
+  console.log('ESC_AGENT_LIVE_PARTIAL_QA=PASS partial_chars=' +
+    String(livePartial.partial || '').length + ' before_stream_headers=1');
+
+  const startedStreamResponse = await scrollStreamResponse;
+  assert(startedStreamResponse.ok(), `Sticky-scroll stream HTTP ${startedStreamResponse.status()}`);
   await scrollPage.waitForFunction(() => {
     const bots = [...document.querySelectorAll('#chat-messages > [data-message-sender="bot"]')];
     const last = bots[bots.length - 1];
@@ -333,10 +386,10 @@ try {
     top: el.scrollTop,
     distanceFromBottom: el.scrollHeight - el.scrollTop - el.clientHeight,
   }));
-  assert(scrollBefore < 80, `Could not establish scrolled-up state: ${scrollBefore}`);
   assert(scrollAfter.top < 120 && scrollAfter.distanceFromBottom > 120,
-    `Agent dragged user to bottom during stream: ${JSON.stringify(scrollAfter)}`);
+    `Agent dragged user to bottom when final response rendered: ${JSON.stringify(scrollAfter)}`);
   console.log('ESC_AGENT_STICKY_SCROLL_QA=PASS before=' + Math.round(scrollBefore) +
+    ' during=' + Math.round(scrollDuringPartial.top) +
     ' after=' + Math.round(scrollAfter.top) + ' bottom_gap=' + Math.round(scrollAfter.distanceFromBottom));
   await scrollContext.close();
 

@@ -70,6 +70,13 @@ await page.route('https://admin.esc.vn/wp-json/esc-cv/v1/publish/**',async route
     certificateChecked=req.postDataJSON();
     assert(Object.keys(certificateChecked).sort().join(',')==='host,token',
       'Certificate inspection must not send FTP username or password');
+    if(certificateChecked.host==='ftp.template.thegioihosting.io.vn'){
+      return route.fulfill({status:400,headers,body:JSON.stringify({
+        code:'esc_cv_cert_dns',
+        message:'Hostname FTPS không trỏ tới địa chỉ IPv4 công khai hợp lệ.',
+        data:{status:400}
+      })});
+    }
     return route.fulfill({status:200,headers,body:JSON.stringify({
       host:certificateChecked.host,
       subject:'selfsigned.directadmin.test',
@@ -119,14 +126,32 @@ try{
   await dialog.locator('[data-cv-publish-choice="ftps"]').click();
   const form=dialog.locator('[data-cv-publish-ftps-form]');
   assert(await form.isVisible(),'Switching back to FTPS must restore form');
-  // Only the publication domain is entered by default; FTPS host is derived.
+  const advanced=dialog.locator('[data-cv-publish-host-advanced]');
+  const derivedHost=dialog.locator('[data-cv-publish-derived-host]');
+  const publishError=dialog.locator('[data-cv-publish-error]');
+
+  // A public subdomain is valid even when the automatically derived FTPS host
+  // does not exist. The UI must explain the distinction and open the override.
+  await form.locator('input[name=domain]').fill('template.thegioihosting.io.vn');
+  assert((await derivedHost.textContent())==='ftp.template.thegioihosting.io.vn',
+    'Public subdomain must derive the full ftp.<subdomain> hostname');
+  assert(await certButton.isEnabled(),'Valid public subdomain must allow certificate inspection');
+  await certButton.click();
+  await publishError.waitFor({state:'visible',timeout:10000});
+  const dnsGuidance=await publishError.textContent();
+  assert(dnsGuidance?.includes('Tên miền/subdomain công khai vẫn hợp lệ'),
+    'FTPS DNS failure must not imply that the public subdomain is invalid');
+  assert(dnsGuidance?.includes('không cần đổi tên miền CV'),
+    'FTPS DNS failure must explicitly preserve the public CV domain');
+  assert(await advanced.evaluate(el=>el.open===true),
+    'Derived FTPS DNS failure must automatically open advanced hostname configuration');
+
+  // Continue the normal publication flow with a fresh domain.
   await form.locator('input[name=domain]').fill('example.com');
   assert(await certButton.isEnabled(),'Valid domain must enable certificate-only inspection');
-  const derivedHost=dialog.locator('[data-cv-publish-derived-host]');
   assert((await derivedHost.textContent())==='ftp.example.com',
     'Domain must derive ftp.example.com automatically');
-  const advanced=dialog.locator('[data-cv-publish-host-advanced]');
-  await advanced.locator('summary').click();
+  if(!(await advanced.evaluate(el=>el.open===true)))await advanced.locator('summary').click();
   const override=advanced.locator('input[name=host_override]');
   await override.fill('ftps.hosting-provider.example');
   assert((await derivedHost.textContent())==='ftps.hosting-provider.example',
@@ -206,7 +231,7 @@ try{
   assert(await submit.isEnabled(),'Reconfirmed fingerprint must enable publish');
   await submit.click();
   await dialog.locator('[data-cv-publish-finish]').waitFor({state:'visible',timeout:20000});
-  assert(issued===3,'Two certificate inspections and one FTPS publish must each get a signed session');
+  assert(issued===4,'One DNS diagnosis, two successful certificate inspections and one FTPS publish must each get a signed session');
   assert(published?.host==='ftp.example.com','Correct FTP host missing from payload');
   assert(published.cert_fingerprint==='f'.repeat(64)&&published.cert_proof==='c'.repeat(64),
     'Published payload must carry the explicitly confirmed fingerprint proof');

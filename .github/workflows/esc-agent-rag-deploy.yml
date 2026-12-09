@@ -71,10 +71,12 @@ jobs:
           php -l wp-content/mu-plugins/tests/esc-rag-regression.php
           php -l wp-content/mu-plugins/tests/esc-agent-contextual-suggestions-regression.php
           php -l wp-content/mu-plugins/tests/esc-product-spec-extractor-regression.php
+          php -l wp-content/mu-plugins/tests/esc-product-detail-lookup-regression.php
           php wp-content/mu-plugins/tests/esc-domain-agent-regression.php
           php wp-content/mu-plugins/tests/esc-rag-regression.php
           php wp-content/mu-plugins/tests/esc-agent-contextual-suggestions-regression.php
           php wp-content/mu-plugins/tests/esc-product-spec-extractor-regression.php
+          php wp-content/mu-plugins/tests/esc-product-detail-lookup-regression.php
           php wp-content/mu-plugins/tests/esc-rag-tablepress-addon-regression.php
       - name: Publish RAG code by authenticated FTPS with checksum and rollback
         shell: bash

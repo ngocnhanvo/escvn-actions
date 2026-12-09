@@ -3,54 +3,32 @@
 - Project: ESC.VN
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
-- Trạng thái công việc: GIAI_DOAN_1_DA_HOAN_TAT
-- Run kiểm kê: https://github.com/ngocnhanvo/escvn-actions/actions/runs/48255751085
+- Trạng thái công việc: STAGE_2_TRANSLATION_DRAFT_READY
+- Source capture run: https://github.com/ngocnhanvo/escvn-actions/actions/runs/48257179314
 
-## Giai đoạn 1 — Đối chiếu dữ liệu Microsoft Licenses
+## Giai đoạn 2 — Chuẩn hóa nội dung tiếng Anh
 
-Đã xác định cấu trúc kỹ thuật: Hai trang sử dụng nội dung WordPress, được Astro hiển thị qua PublicPage.astro. FAQ sử dụng component Banquyenmicrosoft_00.astro và lấy dữ liệu từ ESC Table. Phạm vi kiểm kê: section, sản phẩm, giá, CTA, Page ID, locale, bảng FAQ và ảnh nguồn. Chưa có thay đổi nào đối với hai trang website.
+Đã hoàn tất bộ nội dung tiếng Anh, sẵn sàng cho Giai đoạn 3. Đã lấy dữ liệu Page VI 47204 và Page EN 47206 trực tiếp từ WordPress, khóa SHA nguồn và xây dựng bản nháp EN đầy đủ từ cấu trúc HTML VI.
 
-## 1. Kết quả kiểm kê WordPress trực tiếp
+| Hạng mục | Kết quả |
+| --- | --- |
+| Cấu trúc HTML | 322/322 thẻ được giữ nguyên |
+| Nhóm nội dung | 8 mục khi render |
+| Sản phẩm và gói dịch vụ | 13/13 |
+| Giá bán | Giữ đúng bản VI |
+| Ảnh nội dung | 6/6 giữ nguyên |
+| ALT ảnh | Đã dịch |
+| FAQ | 5/5 câu hỏi và trả lời, ID đích banquyenmicrosoft_00_en |
+| Nút đăng ký | 11 nút, tuyến EN /contact |
+| Tiếng Việt còn sót | Không có trong các đoạn hiển thị, ngoại trừ ký hiệu tiền tệ |
 
-| Thuộc tính | Tiếng Việt | Tiếng Anh |
-|---|---|---|
-| Page ID | 47204 | 47206 |
-| Slug | ban-quyen-microsoft | microsoft-licenses |
-| product_lang | vi | en |
-| origin_page_id | rỗng | 47204 |
-| Trạng thái | publish | publish |
-| Lần sửa CMS | 2026-10-01T07:19:44 GMT | 2026-09-01T21:10:25 GMT |
-| FAQ shortcode | banquyenmicrosoft_00 | banquyenmicrosoft_00 |
+Bộ giao: /mnt/data/ESC_Microsoft_Licenses_EN_Stage2_2026-12-09.zip
+Báo cáo: /mnt/data/esc_stage2/microsoft-licenses-stage2-report.md
+Run nguồn WordPress chỉ đọc: https://github.com/ngocnhanvo/escvn-actions/actions/runs/48257179314
 
-FAQ tiếng Việt gồm 5 câu, được cả hai Page dùng chung. Bảng banquyenmicrosoft_00_en chưa tồn tại. Cần tạo bảng EN độc lập, dịch 5 Q/A và thay shortcode Page 47206.
+Lưu ý khi triển khai: (1) FAQ VI ghi Office 2021 kết thúc hỗ trợ năm 2025; Microsoft xác nhận thực tế 13/10/2026 (Office 2019 là 14/10/2025). Cần duyệt sửa hai bản đồng bộ thay vì tự sửa riêng EN. (2) Rà soát VAT 0% và đơn vị /máy đối với User CAL. Bộ dịch theo sát VI, không tự đổi nghiệp vụ.
 
-Ảnh nội dung: 6 vị trí trên mỗi trang, cùng srcset, đúng thứ tự, tất cả tải thành công. Trong WordPress Editor có 7 thẻ img kể cả ảnh preview ESC Table; các ảnh ở hai Page giống nhau. Văn bản ALT của ảnh trang EN còn tiếng Việt; chỉ dịch ALT, không đổi ảnh.
-
-## 2. Chênh lệch nội dung đã xác minh trên production
-
-| Hạng mục | VI nguồn chuẩn | EN hiện tại |
-|---|---|---|
-| Windows 11 Home | 3.430.000đ | 3.170.000đ |
-| Windows 11 Pro | 5.130.000đ | 3.570.000đ |
-| Windows 11 Pro for Workstations | 5.240.000đ | 5.240.000đ |
-| Windows Server 2025 User CAL | 1.340.000đ | Thiếu |
-| Windows Server 2025 Standard 16 Core | 25.450.000đ | Thiếu |
-| Office Home 2024 | 2.970.000đ | Thiếu |
-| Office Home & Business 2024 ESD | 5.450.000đ | Thiếu |
-| Office 2024 | Hai gói Office đúng | Hiển thị nhầm ba Windows 11 |
-| Microsoft 365 Personal | 1.680.000đ/năm | Thiếu, còn khối so sánh chung |
-| Microsoft 365 Family | 1.980.000đ/năm | Thiếu, còn khối so sánh chung |
-| Visio 2024 | 2 gói | 2 gói, chữ VI |
-| Project 2024 | 2 gói | 2 gói, chữ VI |
-| FAQ | 5 câu VI | 5 câu VI cùng bảng |
-
-Section H2: VI 8, EN 7. H1, html lang đúng hai phiên bản, nhưng phần thân EN vẫn chủ yếu tiếng Việt. CTA: VI 11, EN 10; tất cả nút đăng ký trên EN hiện trỏ /lien-he, cần chuyển sang tuyến EN /contact sau kiểm tra identity. Responsive 390px: không xuất hiện tràn ngang.
-
-## 3. Bằng chứng và bước tiếp theo
-
-GitHub Actions run 48255751085 PASS, CMS errors=0, public problems=0. Snapshot artifacts gồm cms.json, public.json, vi/en desktop screenshots và vi/en mobile screenshots. Link run: https://github.com/ngocnhanvo/escvn-actions/actions/runs/48255751085
-
-Giai đoạn 1 đã hoàn thành, chưa cập nhật WordPress/Page/TablePress, chưa build/deploy Astro. Bước tiếp theo là Giai đoạn 2 chuẩn hóa bản dịch EN, lập mapping chính xác và sao lưu raw dữ liệu trước khi có thao tác ghi.
+Chưa ghi/sửa WordPress hoặc build production. Có thêm workflow chỉ đọc trong repo escvn-actions để lấy nguồn HTML và FAQ. Đã hoàn thành Giai đoạn 2; Giai đoạn 3 chưa thực hiện.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

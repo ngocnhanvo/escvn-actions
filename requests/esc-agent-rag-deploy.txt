@@ -1,2 +1,2 @@
-Deploy Agent comparison planner bypass
-source_sha=f3537ca7b4907b0b5b906e8fa295f5959104c792
+Deploy Agent SSE progress hooks
+source_sha=a025d71e9a642e901547b19690db4a767daa7460

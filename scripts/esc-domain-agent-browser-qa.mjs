@@ -7,13 +7,33 @@ const runAttempt = String(process.env.GITHUB_RUN_ATTEMPT || '1');
 
 function assert(ok, message) { if (!ok) throw new Error(message); }
 
-function isAgentJsonChatResponse(response) {
+function isAgentStreamResponse(response) {
   try {
-    return new URL(response.url()).pathname === '/api/agent/chat' &&
+    return new URL(response.url()).pathname === '/api/agent/chat-stream' &&
       response.request().method() === 'POST';
   } catch (_) {
     return false;
   }
+}
+
+async function readAgentStreamDone(response) {
+  const raw = await response.text();
+  let done = null;
+  for (const block of raw.replace(/\r\n/g, '\n').split('\n\n')) {
+    let event = 'message';
+    const dataLines = [];
+    for (const line of block.split('\n')) {
+      if (line.startsWith('event:')) event = line.slice(6).trim();
+      if (line.startsWith('data:')) dataLines.push(line.slice(5).trimStart());
+    }
+    if (!dataLines.length) continue;
+    let data = {};
+    try { data = JSON.parse(dataLines.join('\n')); } catch (_) { continue; }
+    if (event === 'error') throw new Error(String(data?.message || 'Agent stream error'));
+    if (event === 'done') done = data;
+  }
+  assert(done && typeof done === 'object', `Agent stream missing done event: ${raw.slice(0,1200)}`);
+  return done;
 }
 
 function attachDiagnostics(page, label) {
@@ -40,12 +60,12 @@ async function clearChat(page) {
 }
 
 async function ask(page, message, expectedDomain) {
-  const responsePromise = page.waitForResponse(isAgentJsonChatResponse, { timeout: 60000 });
+  const responsePromise = page.waitForResponse(isAgentStreamResponse, { timeout: 60000 });
   await page.locator('#chat-input').fill(message);
   await page.locator('#chat-form').evaluate(form => form.requestSubmit());
   const response = await responsePromise;
   assert(response.ok(), `Agent chat HTTP ${response.status()}`);
-  const body = await response.json();
+  const body = await readAgentStreamDone(response);
   const actions = Array.isArray(body?.actions) ? body.actions : [];
   assert(actions.some(a => a?.type === 'domain_check' && String(a?.domain || '').toLowerCase() === expectedDomain),
     `Agent did not emit domain_check for ${expectedDomain}: ${JSON.stringify(body).slice(0,900)}`);
@@ -447,7 +467,7 @@ try {
   await ctaPage.getByRole('button', { name: 'Hosting', exact: true }).click();
   await ctaPage.getByRole('button', { name: 'Gia hạn', exact: true }).click();
   await ctaPage.getByRole('link', { name: 'Đăng nhập Member để gia hạn' }).waitFor({ timeout: 10000 });
-  const hostingContextResponsePromise = ctaPage.waitForResponse(isAgentJsonChatResponse,
+  const hostingContextResponsePromise = ctaPage.waitForResponse(isAgentStreamResponse,
     { timeout: 60000 });
   await ctaPage.locator('#chat-input').fill('đăng ký mới');
   await ctaPage.locator('#chat-form').evaluate(form => form.requestSubmit());
@@ -458,7 +478,7 @@ try {
     `Flow context lost Hosting service: ${JSON.stringify(hostingContextRequest)}`);
   assert(hostingContextRequest?.flowContext?.operation === 'register',
     `Typed "đăng ký mới" did not override prior renewal operation: ${JSON.stringify(hostingContextRequest)}`);
-  const hostingContextBody = await hostingContextResponse.json();
+  const hostingContextBody = await readAgentStreamDone(hostingContextResponse);
   const hostingContextReply = String(hostingContextBody?.reply || '').toLowerCase();
   assert(hostingContextReply.includes('hosting'),
     `Agent did not stay in Hosting context: ${JSON.stringify(hostingContextBody).slice(0,1400)}`);
@@ -593,7 +613,7 @@ try {
   const domainInput = domainInputPage.locator('#chat-input');
   assert((await domainInput.getAttribute('placeholder'))?.includes('Nhập tên miền'),
     `Domain registration did not switch composer placeholder: ${await domainInput.getAttribute('placeholder')}`);
-  const directCheckResponsePromise = domainInputPage.waitForResponse(isAgentJsonChatResponse,
+  const directCheckResponsePromise = domainInputPage.waitForResponse(isAgentStreamResponse,
     { timeout: 60000 });
   await domainInput.fill('nhanesc.vn');
   await domainInputPage.locator('#chat-form').evaluate(form => form.requestSubmit());
@@ -602,7 +622,7 @@ try {
   const directCheckRequest = directCheckResponse.request().postDataJSON();
   assert(String(directCheckRequest?.message || '') === 'Kiểm tra tên miền nhanesc.vn',
     `Domain registration submitted wrong intent: ${JSON.stringify(directCheckRequest)}`);
-  const directCheckBody = await directCheckResponse.json();
+  const directCheckBody = await readAgentStreamDone(directCheckResponse);
   assert(Array.isArray(directCheckBody?.actions) && directCheckBody.actions.some(a =>
     a?.type === 'domain_check' && String(a?.domain || '').toLowerCase() === 'nhanesc.vn'),
     `Domain registration did not emit domain_check: ${JSON.stringify(directCheckBody).slice(0,1200)}`);
@@ -692,12 +712,12 @@ try {
   // the original user text contains no literal domain. The resolved bot reply must
   // still be persisted and survive reopen.
   const multiMessage = 'tôi tên võ ngọc nhân thì có những tên miền .vn nào còn';
-  const multiResponsePromise = takenPage.waitForResponse(isAgentJsonChatResponse, { timeout: 60000 });
+  const multiResponsePromise = takenPage.waitForResponse(isAgentStreamResponse, { timeout: 60000 });
   await takenPage.locator('#chat-input').fill(multiMessage);
   await takenPage.locator('#chat-form').evaluate(form => form.requestSubmit());
   const multiResponse = await multiResponsePromise;
   assert(multiResponse.ok(), `Multi-domain chat HTTP ${multiResponse.status()}`);
-  const multiBody = await multiResponse.json();
+  const multiBody = await readAgentStreamDone(multiResponse);
   const multiActions = Array.isArray(multiBody?.actions) ? multiBody.actions.filter(a => a?.type === 'domain_check') : [];
   assert(multiActions.length >= 1, `Multi-domain query emitted no runtime checks: ${JSON.stringify(multiBody).slice(0,1200)}`);
   await takenPage.waitForTimeout(9000);
@@ -763,13 +783,13 @@ try {
   attachDiagnostics(servicePage, 'service');
   await openChat(servicePage);
 
-  const serviceResponsePromise = servicePage.waitForResponse(isAgentJsonChatResponse,
+  const serviceResponsePromise = servicePage.waitForResponse(isAgentStreamResponse,
     { timeout: 60000 });
   await servicePage.locator('#chat-input').fill('Tôi muốn mua Sectigo PositiveSSL DV');
   await servicePage.locator('#chat-form').evaluate(form => form.requestSubmit());
   const serviceResponse = await serviceResponsePromise;
   assert(serviceResponse.ok(), `Service Agent chat HTTP ${serviceResponse.status()}`);
-  const serviceBody = await serviceResponse.json();
+  const serviceBody = await readAgentStreamDone(serviceResponse);
   const serviceActions = Array.isArray(serviceBody?.actions) ? serviceBody.actions : [];
   const serviceAction = serviceActions.find(a =>
     a?.type === 'member_service_add' &&

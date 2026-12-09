@@ -3,33 +3,37 @@
 - Project: ESC.VN
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
-- Trạng thái công việc: STAGE_2_TRANSLATION_DRAFT_READY
-- Source capture run: https://github.com/ngocnhanvo/escvn-actions/actions/runs/48257179314
+- Trạng thái: CHECKPOINT_1_VERIFIED; CHATBOX_AGENT_PENDING
+- Phạm vi: chỉ xác minh, không sửa mã/build/deploy
 
-## Giai đoạn 2 — Chuẩn hóa nội dung tiếng Anh
+## Phản hồi cuối
 
-Đã hoàn tất bộ nội dung tiếng Anh, sẵn sàng cho Giai đoạn 3. Đã lấy dữ liệu Page VI 47204 và Page EN 47206 trực tiếp từ WordPress, khóa SHA nguồn và xây dựng bản nháp EN đầy đủ từ cấu trúc HTML VI.
+## Checkpoint 1 — Đã xác minh repository ESC.vn
 
-| Hạng mục | Kết quả |
-| --- | --- |
-| Cấu trúc HTML | 322/322 thẻ được giữ nguyên |
-| Nhóm nội dung | 8 mục khi render |
-| Sản phẩm và gói dịch vụ | 13/13 |
-| Giá bán | Giữ đúng bản VI |
-| Ảnh nội dung | 6/6 giữ nguyên |
-| ALT ảnh | Đã dịch |
-| FAQ | 5/5 câu hỏi và trả lời, ID đích banquyenmicrosoft_00_en |
-| Nút đăng ký | 11 nút, tuyến EN /contact |
-| Tiếng Việt còn sót | Không có trong các đoạn hiển thị, ngoại trừ ký hiệu tiền tệ |
+Đã đọc `llm-operating-rules`, `knowledge@main` (AGENTS.md và 9 CORE), kiểm tra lịch sử commit và đối chiếu checkpoint từ chat trước.
 
-Bộ giao: /mnt/data/ESC_Microsoft_Licenses_EN_Stage2_2026-12-09.zip
-Báo cáo: /mnt/data/esc_stage2/microsoft-licenses-stage2-report.md
-Run nguồn WordPress chỉ đọc: https://github.com/ngocnhanvo/escvn-actions/actions/runs/48257179314
+### HEAD thực tế ngày 09/12/2026
 
-Lưu ý khi triển khai: (1) FAQ VI ghi Office 2021 kết thúc hỗ trợ năm 2025; Microsoft xác nhận thực tế 13/10/2026 (Office 2019 là 14/10/2025). Cần duyệt sửa hai bản đồng bộ thay vì tự sửa riêng EN. (2) Rà soát VAT 0% và đơn vị /máy đối với User CAL. Bộ dịch theo sát VI, không tự đổi nghiệp vụ.
+| Repository | Branch | HEAD hiện tại |
+|---|---|---|
+| `escvn-astro` | master | `9b66115a` |
+| `escvn-php` | master | `bf8c9cfd` |
+| `escvn-actions` | main | `7b238477` |
+| `knowledge` | main | `c7165ea2` |
 
-Chưa ghi/sửa WordPress hoặc build production. Có thêm workflow chỉ đọc trong repo escvn-actions để lấy nguồn HTML và FAQ. Đã hoàn thành Giai đoạn 2; Giai đoạn 3 chưa thực hiện.
+**Điểm khác biệt:** Actions đã có thêm các commit xử lý nội dung Microsoft EN kể từ checkpoint cũ `1c732cc9`. Đây là công việc riêng, không phải thay đổi Chatbox Agent.
+
+Các commit gần nhất liên quan Agent cho thấy phần UI sao chép phản hồi/hội thoại đã được cập nhật trên Astro; backend có thêm các thay đổi RAG về quy định tên miền và VNNIC. Chưa có cơ sở để kết luận tất cả thay đổi backend đã được phát hành production.
+
+### Xác minh QA và phần việc còn thiếu
+
+- **PASS:** Copy phản hồi/hội thoại trên ESC.vn desktop/mobile và Agent nhúng VI/EN — [run 47889929226](https://github.com/ngocnhanvo/escvn-actions/actions/runs/47889929226).
+- **PASS:** Deploy RAG PHP và QA VNNIC production — [run 48217477252](https://github.com/ngocnhanvo/escvn-actions/actions/runs/48217477252), [run 48217620329](https://github.com/ngocnhanvo/escvn-actions/actions/runs/48217620329).
+- **FAIL chưa xác minh lại:** Live RAG [run 48215514411](https://github.com/ngocnhanvo/escvn-actions/actions/runs/48215514411) không dùng đúng evidence khuyến mãi tháng 11/2026.
+- **Chưa triển khai:** cả Chatbox chính và bản nhúng vẫn có 4 CTA khởi đầu cố định; chưa có luồng rõ ràng **Đăng ký mới / Gia hạn / Tư vấn / hỗ trợ theo dịch vụ**.
+
+**Checkpoint kế tiếp:** đối chiếu API hiện có cho tên miền, gia hạn, Member và hỗ trợ; sau đó triển khai luồng CTA mới kèm regression và Playwright. Không làm lại skeleton, copy hoặc nhánh VNNIC đã PASS. Lượt này không sửa mã, build hay deploy; chỉ cập nhật bản ghi checkpoint.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass
-Trạng thái: DONE — hoàn tất
+Trạng thái: PARTIAL — chưa hoàn tất

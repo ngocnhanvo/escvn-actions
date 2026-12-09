@@ -1,17 +1,19 @@
 # Phản hồi ChatGPT mới nhất — ESC.VN
 - Ngày: 2026-12-09 (Asia/Ho_Chi_Minh)
 - Project: ESC.VN
-- Repository: ngocnhanvo/escvn-actions
-- Branch: main
+- Repository: ngocnhanvo/escvn-astro + ngocnhanvo/escvn-actions + webnvnesc/vps-buildweb
+- Branch: master + main
 - Trạng thái: DONE
 
-Đúng rồi ông, ảnh mới cho thấy bản production mới đã được tải sau F5.
+Đã xác nhận từ ảnh FileZilla: Quickconnect dùng trực tiếp `template.thegioihosting.io.vn`, TLS established và đăng nhập thành công. ESC trước đó sai ở chỗ tự thêm `ftp.`.
 
-Thông báo hiện tại không còn nói subdomain sai. Nó xác nhận `template.thegioihosting.io.vn` vẫn hợp lệ và chỉ báo rằng hostname FTPS tự suy ra `ftp.template.thegioihosting.io.vn` không có IPv4 public.
+Đã sửa production: hostname FTPS mặc định giờ chính là domain/subdomain người dùng nhập; “Cấu hình nâng cao” chỉ dùng khi hosting cấp hostname khác.
 
-Bước tiếp theo là mở “Máy chủ FTPS khác? Cấu hình nâng cao” và nhập đúng hostname FTPS do hosting cấp trong DirectAdmin/cPanel/FileZilla. Không nhập `template.thegioihosting.io.vn`, không nhập IP, và cũng không nên đoán `ftp.<subdomain>`.
-
-Sau khi nhập đúng hostname FTPS, bấm “Xem chứng chỉ FTPS để xác nhận”. Nếu hostname đúng, hệ thống sẽ chuyển sang bước fingerprint/chứng chỉ thay vì lỗi DNS này.
+Kiểm chứng:
+- Astro master: `9b66115afbc9e6c7b3942127aa7183cab1dd615c`.
+- Build-only `#48246889739`: PASS, 16/16 tests.
+- Production Build Website `#48247083857`: PASS.
+- Chromium live `#48247609673`: PASS; xác nhận `template.thegioihosting.io.vn` được dùng nguyên xi, không có tiền tố `ftp.`.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

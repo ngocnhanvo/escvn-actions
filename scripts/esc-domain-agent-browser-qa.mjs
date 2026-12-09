@@ -447,8 +447,7 @@ try {
   await ctaPage.getByRole('button', { name: 'Hosting', exact: true }).click();
   await ctaPage.getByRole('button', { name: 'Gia hạn', exact: true }).click();
   await ctaPage.getByRole('link', { name: 'Đăng nhập Member để gia hạn' }).waitFor({ timeout: 10000 });
-  const hostingContextResponsePromise = ctaPage.waitForResponse(r =>
-    r.url().includes('/api/agent/chat') && r.request().method() === 'POST',
+  const hostingContextResponsePromise = ctaPage.waitForResponse(isAgentJsonChatResponse,
     { timeout: 60000 });
   await ctaPage.locator('#chat-input').fill('đăng ký mới');
   await ctaPage.locator('#chat-form').evaluate(form => form.requestSubmit());
@@ -594,8 +593,7 @@ try {
   const domainInput = domainInputPage.locator('#chat-input');
   assert((await domainInput.getAttribute('placeholder'))?.includes('Nhập tên miền'),
     `Domain registration did not switch composer placeholder: ${await domainInput.getAttribute('placeholder')}`);
-  const directCheckResponsePromise = domainInputPage.waitForResponse(r =>
-    r.url().includes('/api/agent/chat') && r.request().method() === 'POST',
+  const directCheckResponsePromise = domainInputPage.waitForResponse(isAgentJsonChatResponse,
     { timeout: 60000 });
   await domainInput.fill('nhanesc.vn');
   await domainInputPage.locator('#chat-form').evaluate(form => form.requestSubmit());
@@ -765,8 +763,7 @@ try {
   attachDiagnostics(servicePage, 'service');
   await openChat(servicePage);
 
-  const serviceResponsePromise = servicePage.waitForResponse(r =>
-    r.url().includes('/api/agent/chat') && r.request().method() === 'POST',
+  const serviceResponsePromise = servicePage.waitForResponse(isAgentJsonChatResponse,
     { timeout: 60000 });
   await servicePage.locator('#chat-input').fill('Tôi muốn mua Sectigo PositiveSSL DV');
   await servicePage.locator('#chat-form').evaluate(form => form.requestSubmit());

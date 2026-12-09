@@ -220,6 +220,126 @@ try {
   }
   console.log('ESC_AGENT_STARTER_CTA_QA=PASS count=4');
 
+  // The streaming transport must expose real high-level progress before answer
+  // deltas, without exposing Planner JSON, then finish with a done envelope.
+  const streamProbe = await ctaPage.evaluate(async () => {
+    const response = await fetch('/api/agent/chat-stream', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'text/event-stream' },
+      cache: 'no-store',
+      body: JSON.stringify({
+        message: 'So sánh B100, S50 và S100 theo dung lượng, database, email, băng thông và giá.',
+        sessionId: 'qa-stream-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+        flowContext: { service: 'hosting', operation: 'consult' },
+      }),
+    });
+    if (!response.body) return { status: response.status, events: [], doneReply: '' };
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    const started = performance.now();
+    const events = [];
+    let buffer = '';
+    let doneReply = '';
+    while (true) {
+      const part = await reader.read();
+      if (part.value) {
+        buffer += decoder.decode(part.value, { stream: !part.done });
+        buffer = buffer.replace(/\r\n/g, '\n');
+      }
+      let boundary = buffer.indexOf('\n\n');
+      while (boundary >= 0) {
+        const block = buffer.slice(0, boundary);
+        buffer = buffer.slice(boundary + 2);
+        boundary = buffer.indexOf('\n\n');
+        let event = 'message';
+        const dataLines = [];
+        for (const line of block.split('\n')) {
+          if (line.startsWith('event:')) event = line.slice(6).trim();
+          if (line.startsWith('data:')) dataLines.push(line.slice(5).trimStart());
+        }
+        if (!dataLines.length) continue;
+        let data = {};
+        try { data = JSON.parse(dataLines.join('\n')); } catch (_) { continue; }
+        events.push({
+          event,
+          code: String(data?.code || ''),
+          textLength: String(data?.text || '').length,
+          ms: Math.round(performance.now() - started),
+        });
+        if (event === 'done') doneReply = String(data?.reply || '');
+      }
+      if (part.done) break;
+    }
+    return { status: response.status, events, doneReply };
+  });
+  assert(streamProbe.status === 200, `Agent stream HTTP ${streamProbe.status}`);
+  const statusEvents = streamProbe.events.filter(item => item.event === 'status');
+  const firstDeltaIndex = streamProbe.events.findIndex(item => item.event === 'delta' && item.textLength > 0);
+  const doneIndex = streamProbe.events.findIndex(item => item.event === 'done');
+  assert(statusEvents.length >= 2, `Missing Agent progress events: ${JSON.stringify(streamProbe.events)}`);
+  assert(statusEvents.some(item => ['reviewing_products', 'collecting_products'].includes(item.code)),
+    `Product collection progress missing: ${JSON.stringify(statusEvents)}`);
+  assert(statusEvents.some(item => item.code === 'comparing'),
+    `Comparison progress missing: ${JSON.stringify(statusEvents)}`);
+  assert(firstDeltaIndex > 0 && doneIndex > firstDeltaIndex,
+    `Expected status -> delta -> done order: ${JSON.stringify(streamProbe.events)}`);
+  assert(/B100/i.test(streamProbe.doneReply) && /S50/i.test(streamProbe.doneReply),
+    'Stream done reply lost compared products');
+  const firstDeltaMs = streamProbe.events[firstDeltaIndex]?.ms || 0;
+  console.log('ESC_AGENT_STREAM_QA=PASS status=' + statusEvents.map(item => item.code).join(',') +
+    ' first_delta_ms=' + firstDeltaMs + ' delta_before_done=1');
+
+  // ChatGPT-like scroll: once the visitor scrolls upward during generation,
+  // incoming status/delta/final DOM updates must not drag the viewport to bottom.
+  const scrollContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const scrollPage = await scrollContext.newPage();
+  attachDiagnostics(scrollPage, 'stream-scroll');
+  await openChat(scrollPage);
+  await scrollPage.getByRole('button', { name: 'Tên miền', exact: true }).waitFor({ timeout: 15000 });
+  await scrollPage.evaluate(() => {
+    const messages = document.querySelector('#chat-messages');
+    if (!messages) return;
+    for (let i = 0; i < 18; i += 1) {
+      const filler = document.createElement('div');
+      filler.textContent = 'QA scroll filler ' + i;
+      filler.style.minHeight = '48px';
+      filler.style.flex = '0 0 auto';
+      messages.appendChild(filler);
+    }
+    messages.scrollTop = messages.scrollHeight;
+  });
+  const scrollStreamResponse = scrollPage.waitForResponse(r =>
+    r.url().includes('/api/agent/chat-stream') && r.request().method() === 'POST',
+    { timeout: 60000 });
+  await scrollPage.locator('#chat-input').fill('So sánh B100, S50 và S100 giúp tôi.');
+  await scrollPage.locator('#chat-form').evaluate(form => form.requestSubmit());
+  const startedStreamResponse = await scrollStreamResponse;
+  assert(startedStreamResponse.ok(), `Sticky-scroll stream HTTP ${startedStreamResponse.status()}`);
+  await scrollPage.locator('[data-agent-status="true"]').waitFor({ state: 'visible', timeout: 15000 });
+  await scrollPage.evaluate(() => {
+    const messages = document.querySelector('#chat-messages');
+    if (!messages) return;
+    messages.scrollTop = 0;
+    messages.dispatchEvent(new Event('scroll'));
+  });
+  await scrollPage.waitForTimeout(200);
+  const scrollBefore = await scrollPage.locator('#chat-messages').evaluate(el => el.scrollTop);
+  await scrollPage.waitForFunction(() => {
+    const bots = [...document.querySelectorAll('#chat-messages > [data-message-sender="bot"]')];
+    const last = bots[bots.length - 1];
+    return !!last?.querySelector('[data-copy-message]');
+  }, null, { timeout: 60000 });
+  const scrollAfter = await scrollPage.locator('#chat-messages').evaluate(el => ({
+    top: el.scrollTop,
+    distanceFromBottom: el.scrollHeight - el.scrollTop - el.clientHeight,
+  }));
+  assert(scrollBefore < 80, `Could not establish scrolled-up state: ${scrollBefore}`);
+  assert(scrollAfter.top < 120 && scrollAfter.distanceFromBottom > 120,
+    `Agent dragged user to bottom during stream: ${JSON.stringify(scrollAfter)}`);
+  console.log('ESC_AGENT_STICKY_SCROLL_QA=PASS before=' + Math.round(scrollBefore) +
+    ' after=' + Math.round(scrollAfter.top) + ' bottom_gap=' + Math.round(scrollAfter.distanceFromBottom));
+  await scrollContext.close();
+
   // Product comparison regression: legacy Hosting products keep their technical
   // specs in Woo post_content. The Agent must expose those specs instead of
   // claiming only price/term data is available.

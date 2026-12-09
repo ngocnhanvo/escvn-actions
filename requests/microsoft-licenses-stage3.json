@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "request_id": "microsoft-en-stage3-20261209-plan",
-  "mode": "plan",
+  "request_id": "microsoft-en-stage3-20261209-apply",
+  "mode": "apply",
   "source_page_id": 47204,
   "target_page_id": 47206,
   "source_table_id": "banquyenmicrosoft_00",

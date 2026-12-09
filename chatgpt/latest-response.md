@@ -3,20 +3,51 @@
 - Project: ESC.VN
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
-- Trạng thái công việc: STAGE3_CMS_DONE
-- Run: https://github.com/ngocnhanvo/escvn-actions/actions/runs/48263574471/attempts/2
+- Trạng thái công việc: STAGE4_QA_PASS
+- Production build: https://github.com/ngocnhanvo/escvn-actions/actions/runs/48268223152
+- Public QA: https://github.com/ngocnhanvo/escvn-actions/actions/runs/48270854302
+- Checkpoint: https://github.com/ngocnhanvo/escvn-actions/blob/main/reports/microsoft-licenses-stage4-2026-12-09.md
 
-## Giai đoạn 3 — Microsoft Licenses EN: WordPress PASS
+## Nguyên văn phản hồi cuối cùng
 
-Sau khi retry authentication, đã khôi phục import TablePress banquyenmicrosoft_136 thành banquyenmicrosoft_00_en (5 câu EN, giữ ảnh FAQ gốc, cleanup 0) và cập nhật WordPress Page EN ID 47206 bằng native Insert Code.
+## Giai đoạn 4 — Build production và kiểm thử
 
-Đọc lại WordPress: Page EN hash e00bf52c38c0957db13f9ee383fd1329ab747ef356df6e8c47f9258754f948a9, 6 ảnh nội dung giống Page VI, 11 CTA /contact, FAQ EN độc lập; Page VI ID 47204 giữ nguyên.
+**Đã xác nhận bản tiếng Anh trên production chưa đồng bộ với dữ liệu CMS vừa cập nhật.**
 
-Run khôi phục bảng PASS: https://github.com/ngocnhanvo/escvn-actions/actions/runs/48264846318
-Run Page/FAQ readback PASS: https://github.com/ngocnhanvo/escvn-actions/actions/runs/48263574471/attempts/2
-Checkpoint chi tiết: https://github.com/ngocnhanvo/escvn-actions/blob/main/reports/microsoft-licenses-stage3-2026-12-09.md
+Ví dụ, trước khi build:
 
-Giai đoạn 4 chưa chủ động chạy build/kiểm thử public; không đồng nhất CMS PASS với website production đã được phát hành. FAQ 2021/VAT nguồn VI còn cần rà soát nghiệp vụ riêng.
+| Nội dung | Bản VI | Bản EN đang hiển thị |
+|---|---:|---:|
+| Windows 11 Home | 3.430.000đ | 3.170.000đ |
+| Windows 11 Pro | 5.130.000đ | 3.570.000đ |
+| Windows Server 2025 | Có | Thiếu |
+
+Bản EN vẫn còn nhiều nội dung tiếng Việt. Vì vậy, việc thực hiện Giai đoạn 4 là cần thiết.
+
+**Đã kích hoạt build production** qua workflow WordPress Build Website hiện có.
+
+- Commit yêu cầu build: `3bdbb4fe`
+- [GitHub Actions — Build Microsoft Licenses EN](https://github.com/ngocnhanvo/escvn-actions/actions/runs/48268223152)
+
+Yêu cầu build đã được tiếp nhận; kết quả triển khai và kiểm thử sẽ được xác minh riêng.
+
+## Kết quả nghiệm thu Giai đoạn 4
+
+**QA PASS — 94/94 kiểm tra**
+
+Trang [Microsoft Licenses tiếng Anh](https://esc.vn/microsoft-licenses) đã được cập nhật trên production. Kiểm thử Playwright xác nhận:
+
+- Nội dung tiếng Anh, 13 nhóm sản phẩm và 9 mức giá đạt.
+- **6/6 ảnh** kế thừa từ bản tiếng Việt, không có ảnh lỗi.
+- **5 câu FAQ** bằng tiếng Anh và **11 liên kết** `/contact` hoạt động đúng về mặt hiển thị và URL.
+- Chuyển đổi VI/EN, canonical và bố cục mobile không tràn ngang.
+- Trang tiếng Việt vẫn giữ nguyên nội dung.
+
+[GitHub Actions — QA PASS](https://github.com/ngocnhanvo/escvn-actions/actions/runs/48270854302)
+
+**Báo cáo nghiệm thu:** [Giai đoạn 4](https://github.com/ngocnhanvo/escvn-actions/blob/main/reports/microsoft-licenses-stage4-2026-12-09.md).
+
+Các thông tin nghiệp vụ trong bản VI về thời hạn hỗ trợ Office và VAT 0% được giữ nguyên để rà soát riêng, ngoài phạm vi đồng bộ ngôn ngữ.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

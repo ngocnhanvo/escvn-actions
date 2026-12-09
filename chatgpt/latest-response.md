@@ -5,16 +5,16 @@
 - Branch: main
 - Trạng thái: PARTIAL
 
-**Đúng rồi ông. Cấu hình trong ảnh là chuẩn cho việc của mình.** citeturn435412search0turn435412search1
+Ngon, vậy token đã có. Bây giờ ông làm **2 secret trong repo `webnvnesc/vps-buildweb`**:
 
-Tui chỉ chỉnh **1 điểm nhỏ để an toàn hơn**:
+1. Vào **Settings → Secrets and variables → Actions → New repository secret**.
+2. Tạo:
+   - `CLOUDFLARE_API_TOKEN` = dán token vừa tạo.
+   - `CLOUDFLARE_ACCOUNT_ID` = Account ID của Cloudflare account đang chứa tunnel `esc-gateway`.
 
-- Account: đang `Include` đúng **một account cụ thể** → chuẩn.
-- Permission: `Cloudflare Tunnel` với **Edit** → chuẩn. `Edit` là quyền đầy đủ cần cho thao tác tunnel; UI của ông đang tick cả Read + Edit cũng không sao vì vẫn chỉ giới hạn trong nhóm Cloudflare Tunnel. citeturn435412search5
-- **Token expiration:** thay `No expiration` thành **7 days**. Mình chỉ cần token này để di chuyển Gateway, xong sẽ thu hồi nó. Cloudflare hỗ trợ trực tiếp mốc 7 ngày. citeturn435412search2
-- **Client IP address filtering:** để trống. GitHub Actions có thể chạy từ IP thay đổi, khóa IP lúc này dễ làm cutover thất bại.
+Lấy `CLOUDFLARE_ACCOUNT_ID`: vào Cloudflare Dashboard, mở đúng account đó; Account ID thường nằm trong phần **Account details / Overview**. Nó không phải secret nhạy cảm như token, nhưng cứ lưu vào GitHub Secret cho đồng bộ.
 
-Sau đó bấm **Review token → Create token → copy token**. Token chỉ hiện **một lần**. **Không gửi token vào chat**; lát nữa tui chỉ ông dán thẳng vào GitHub Secret `CLOUDFLARE_API_TOKEN`. citeturn435412search3
+**Đừng gửi token vào chat.** Khi ông đã thêm đủ **2 secret**, chỉ cần nhắn **“đã thêm 2 secret”**. Tui sẽ chạy readiness check rồi thực hiện cutover Linux → xác minh public health/publish → loại connector Windows cũ.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

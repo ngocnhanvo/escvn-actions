@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/microsoft-licenses-stage4-qa.yml'
+      - 'scripts/microsoft-licenses-stage4-qa.mjs'
   workflow_dispatch:
 
 permissions:

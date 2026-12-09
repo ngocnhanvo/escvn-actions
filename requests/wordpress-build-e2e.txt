@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=deploy Agent history no-store reopen fix
-astro_sha=e99725d3886c65b96f2aea641646766cd63a4e2d
+reason=deploy Agent progress streaming and sticky scroll
+astro_sha=db5c8b99a5935048a918d9dfff4c2c9300e95c3a
 controller_sha=current-vps-buildweb
 force=1

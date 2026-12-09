@@ -118,7 +118,7 @@ try{
     'secu-icon-Photoroom.png',
     '24-7-icon-Photoroom.png',
   ];
-  const actualAssetNames=imageVi.map(p=>p.split('/').pop()?.replace(/-\\d+w\\.webp$/u,'')??'');
+  const actualAssetNames=imageVi.map(p=>p.split('/').pop()?.replace(/-\d+w\.webp$/u,'')??'');
   check(prefix+'vi_six_original_images',
     imageVi.length===6&&imageVi.every(x=>x.startsWith('/images/pages/'))&&eq(actualAssetNames,expectedAssetNames),
     expectedAssetNames,actualAssetNames);

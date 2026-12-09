@@ -384,10 +384,6 @@ try {
     ' before_stream_headers=1');
 
   const messagesLocator = scrollPage.locator('#chat-messages');
-  await messagesLocator.hover();
-  await scrollPage.mouse.wheel(0, -1800);
-  await scrollPage.waitForTimeout(250);
-  const scrollBefore = await messagesLocator.evaluate(el => el.scrollTop);
 
   const livePartial = await waitForProgressState(state =>
     typeof state?.partial === 'string' && state.partial.length >= 20
@@ -421,6 +417,39 @@ try {
     `Agent stream was not visually smoothed across animation frames: ${JSON.stringify(partialRender)}`);
   console.log('ESC_AGENT_SMOOTH_STREAM_QA=PASS frames=' + partialRender.frameCount +
     ' max_step=' + partialRender.maxStep);
+
+  const readingHoldStart = await messagesLocator.evaluate(el => {
+    const bots = [...el.querySelectorAll(':scope > [data-message-sender="bot"]')];
+    const last = bots[bots.length - 1];
+    return {
+      top: el.scrollTop,
+      frameCount: Number(last?.getAttribute('data-stream-frame-count') || 0),
+      viewportLocked: last?.getAttribute('data-stream-viewport-locked') === 'true',
+    };
+  });
+  assert(readingHoldStart.viewportLocked,
+    `Stream did not lock the reading viewport: ${JSON.stringify(readingHoldStart)}`);
+  await scrollPage.waitForFunction(({ frameStart }) => {
+    const messages = document.querySelector('#chat-messages');
+    const bots = [...(messages?.querySelectorAll(':scope > [data-message-sender="bot"]') || [])];
+    const last = bots[bots.length - 1];
+    return Number(last?.getAttribute('data-stream-frame-count') || 0) >= frameStart + 6;
+  }, { frameStart: readingHoldStart.frameCount }, { timeout: 10000 });
+  const readingHoldAfter = await messagesLocator.evaluate(el => ({
+    top: el.scrollTop,
+    distanceFromBottom: el.scrollHeight - el.scrollTop - el.clientHeight,
+  }));
+  assert(Math.abs(readingHoldAfter.top - readingHoldStart.top) <= 2,
+    `Agent moved the viewport while the reader was following the streamed answer: ${JSON.stringify({
+      before: readingHoldStart, after: readingHoldAfter
+    })}`);
+  console.log('ESC_AGENT_READING_VIEWPORT_QA=PASS before=' + Math.round(readingHoldStart.top) +
+    ' after=' + Math.round(readingHoldAfter.top) + ' growth_without_scroll=1');
+
+  await messagesLocator.hover();
+  await scrollPage.mouse.wheel(0, -1800);
+  await scrollPage.waitForTimeout(250);
+  const scrollBefore = await messagesLocator.evaluate(el => el.scrollTop);
   const scrollDuringPartial = await messagesLocator.evaluate(el => ({
     top: el.scrollTop,
     distanceFromBottom: el.scrollHeight - el.scrollTop - el.clientHeight,

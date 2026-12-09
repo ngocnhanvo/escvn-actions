@@ -217,19 +217,19 @@ try {
     };
     return {
       whois: await post('/api/checkdomain', { domain: 'webnvn.com', act: 'getwhois' }),
-      availability: await post('/api/checkdomain', { domain: 'webnvn.com', act: '' }),
       renewal: await post('/api/agent/domain-renewal', { domain: 'webnvn.com' }),
     };
   });
   const whoisText = String(genericProbe?.whois?.body?.whois || '');
-  console.log('ESC_GENERIC_RENEWAL_DIAG=' + JSON.stringify({
-    whoisStatus: genericProbe?.whois?.status,
-    whoisHasExpiry: /expiry|expiration|expire/i.test(whoisText),
-    whoisHasDomain: /webnvn\.com/i.test(whoisText),
-    whoisLength: whoisText.length,
-    availability: genericProbe?.availability,
-    renewal: genericProbe?.renewal,
-  }));
+  assert(genericProbe?.whois?.status === 200 && /webnvn\.com/i.test(whoisText),
+    `Smart WHOIS did not return webnvn.com: ${JSON.stringify(genericProbe?.whois).slice(0,1000)}`);
+  assert(genericProbe?.renewal?.status === 200 &&
+    genericProbe?.renewal?.body?.ok === true &&
+    genericProbe?.renewal?.body?.registered === true,
+    `Generic domain renewal failed for webnvn.com: ${JSON.stringify(genericProbe?.renewal).slice(0,1000)}`);
+  assert(/^\d{4}-\d{2}-\d{2}$/.test(String(genericProbe?.renewal?.body?.expiryDate || '')),
+    `Generic WHOIS did not return expiry for webnvn.com: ${JSON.stringify(genericProbe?.renewal).slice(0,1000)}`);
+  console.log(`ESC_GENERIC_RENEWAL_LIVE_QA=PASS domain=webnvn.com expiry=${genericProbe.renewal.body.expiryDate} source=${genericProbe.renewal.body.expirySource || 'unknown'}`);
 
 
   // Hosting and SSL renewals skip public ownership lookup and send visitors to

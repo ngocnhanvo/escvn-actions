@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=smooth Agent stream reveal independent of network chunk size
-astro_sha=be77860a4a8c369c6bc705e1f85839629804b7d5
+reason=hold Agent reading viewport while answer grows
+astro_sha=beff38a2271eed99271d9f19eb797da02405c423
 controller_sha=current-vps-buildweb
 force=1

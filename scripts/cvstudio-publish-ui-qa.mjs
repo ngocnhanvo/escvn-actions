@@ -118,14 +118,10 @@ try{
     'Redundant ownership checkbox must be removed');
   assert(await dialog.locator('[data-cv-publish-login]').count()===0,
     'Old hard-coded demo credentials must never be used.');
-  await dialog.locator('[data-cv-publish-choice="member"]').click();
-  assert(await dialog.locator('[data-cv-publish-member]').isVisible(),
-    'Missing truthful Member integration status.');
-  assert((await dialog.locator('[data-cv-publish-member]').textContent()).includes('Chưa kết nối'),
-    'Must not pretend that Member authentication is active.');
-  await dialog.locator('[data-cv-publish-choice="ftps"]').click();
+  assert(await dialog.locator('[data-cv-publish-choice]').count()===0,
+    'Legacy Member/FTPS mode switch must stay removed from the current publish dialog.');
   const form=dialog.locator('[data-cv-publish-ftps-form]');
-  assert(await form.isVisible(),'Switching back to FTPS must restore form');
+  assert(await form.isVisible(),'Current publish dialog must open directly on the FTPS form');
   const advanced=dialog.locator('[data-cv-publish-host-advanced]');
   const derivedHost=dialog.locator('[data-cv-publish-derived-host]');
   const publishError=dialog.locator('[data-cv-publish-error]');

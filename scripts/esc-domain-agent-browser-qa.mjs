@@ -88,22 +88,27 @@ async function mockMember(page, mode, targetDomain) {
 async function probeGenericUpstreams() {
   const timed = async (label, fn) => {
     const started = Date.now();
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
     try {
-      const result = await fn();
+      const result = await fn(controller.signal);
       return { label, ms: Date.now() - started, ...result };
     } catch (error) {
       return { label, ms: Date.now() - started, error: String(error?.message || error) };
+    } finally {
+      clearTimeout(timeout);
     }
   };
   const domain = 'webnvn.com';
-  const smartWhois = await timed('member-smart-whois', async () => {
+  const smartWhois = await timed('member-smart-whois', async (signal) => {
     const response = await fetch(`https://member.esc.vn/domain/checkdomain_smart.php?action=ajax_get_whois_detail&domain=${domain}`, {
       headers: { accept: 'text/html, application/json;q=0.9, */*;q=0.8' },
+      signal,
     });
     const text = await response.text();
     return { status: response.status, length: text.length, hasExpiry: /expiry|expiration|expire|hết hạn/i.test(text), hasDomain: /webnvn\.com/i.test(text), body: text.slice(0, 300) };
   });
-  const smartAjaxWhois = await timed('member-smart-whois-ajax', async () => {
+  const smartAjaxWhois = await timed('member-smart-whois-ajax', async (signal) => {
     const response = await fetch(`https://member.esc.vn/domain/checkdomain_smart.php?action=ajax_get_whois_detail&domain=${domain}`, {
       headers: {
         accept: 'text/html, application/json;q=0.9, */*;q=0.8',
@@ -111,32 +116,34 @@ async function probeGenericUpstreams() {
         referer: 'https://member.esc.vn/domain/checkdomain_smart.php',
         'user-agent': 'Mozilla/5.0',
       },
+      signal,
     });
     const text = await response.text();
     return { status: response.status, length: text.length, hasExpiry: /expiry|expiration|expire|hết hạn/i.test(text), hasDomain: /webnvn\.com/i.test(text), body: text.slice(0, 300) };
   });
-  const memberWhois = await timed('member-whois', async () => {
+  const memberWhois = await timed('member-whois', async (signal) => {
     const form = new FormData();
     form.append('domain', domain);
     const response = await fetch(`https://member.esc.vn/checkdomain/checkdomain_member.php?domain=${domain}&act=getwhois`, {
       method: 'POST',
       body: form,
+      signal,
     });
     const text = await response.text();
     return { status: response.status, length: text.length, hasExpiry: /expiry|expiration|expire/i.test(text), hasDomain: /webnvn\.com/i.test(text), startsError: /^error\s*:/i.test(text.trim()) };
   });
-  const memberCart = await timed('member-cart', async () => {
-    const response = await fetch(`https://member.esc.vn/api/cart/check.php?d=${domain}&years=1`, { headers: { accept: 'application/json' } });
+  const memberCart = await timed('member-cart', async (signal) => {
+    const response = await fetch(`https://member.esc.vn/api/cart/check.php?d=${domain}&years=1`, { headers: { accept: 'application/json' }, signal });
     const text = await response.text();
     return { status: response.status, length: text.length, body: text.slice(0, 300) };
   });
-  const rdapOrg = await timed('rdap-org', async () => {
-    const response = await fetch(`https://rdap.org/domain/${domain}`, { headers: { accept: 'application/rdap+json, application/json' }, redirect: 'follow' });
+  const rdapOrg = await timed('rdap-org', async (signal) => {
+    const response = await fetch(`https://rdap.org/domain/${domain}`, { headers: { accept: 'application/rdap+json, application/json' }, redirect: 'follow', signal });
     const text = await response.text();
     return { status: response.status, length: text.length, hasExpiration: /expiration/i.test(text), finalUrl: response.url };
   });
-  const verisign = await timed('verisign-rdap', async () => {
-    const response = await fetch(`https://rdap.verisign.com/com/v1/domain/${domain}`, { headers: { accept: 'application/rdap+json, application/json' } });
+  const verisign = await timed('verisign-rdap', async (signal) => {
+    const response = await fetch(`https://rdap.verisign.com/com/v1/domain/${domain}`, { headers: { accept: 'application/rdap+json, application/json' }, signal });
     const text = await response.text();
     return { status: response.status, length: text.length, hasExpiration: /expiration/i.test(text) };
   });

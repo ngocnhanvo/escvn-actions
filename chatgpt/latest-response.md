@@ -5,22 +5,16 @@
 - Branch: main
 - Trạng thái: PARTIAL
 
-Đúng chỗ rồi ông. Ở giao diện mới này **“Permissions” chưa hiện ngay** vì ông đang ở bước chọn **Policy template**.
+**Đúng rồi ông. Cấu hình trong ảnh là chuẩn cho việc của mình.** citeturn435412search0turn435412search1
 
-Làm tiếp như sau:
+Tui chỉ chỉnh **1 điểm nhỏ để an toàn hơn**:
 
-1. **Bấm dòng `Start from scratch`** ở đầu danh sách — chính dòng có nhãn `Custom` trong ảnh của ông.
-2. Màn tiếp theo chọn **Start with an Account policy**.
-3. Ở phạm vi tài khoản chọn:
-   **Include → Specific account → tài khoản đang chứa ESC / tunnel `esc-gateway`**.
-4. Sau đó phần permission sẽ xuất hiện. Chọn:
-   **Cloudflare Tunnel → Edit**.
-   Nếu giao diện dùng tên mới thì chọn **Cloudflare One Connector: cloudflared → Edit** hoặc **Cloudflare One Connectors → Edit**. Chỉ cần **một** trong các quyền ghi này. citeturn120894search1turn120894search5
-5. **Không cần chọn DNS**, Workers, Billing hay `Read all resources`.
+- Account: đang `Include` đúng **một account cụ thể** → chuẩn.
+- Permission: `Cloudflare Tunnel` với **Edit** → chuẩn. `Edit` là quyền đầy đủ cần cho thao tác tunnel; UI của ông đang tick cả Read + Edit cũng không sao vì vẫn chỉ giới hạn trong nhóm Cloudflare Tunnel. citeturn435412search5
+- **Token expiration:** thay `No expiration` thành **7 days**. Mình chỉ cần token này để di chuyển Gateway, xong sẽ thu hồi nó. Cloudflare hỗ trợ trực tiếp mốc 7 ngày. citeturn435412search2
+- **Client IP address filtering:** để trống. GitHub Actions có thể chạy từ IP thay đổi, khóa IP lúc này dễ làm cutover thất bại.
 
-Cloudflare hiện xác nhận quy trình custom token là: **Start from scratch → Account policy → chọn account → chọn permission**. citeturn120894search6
-
-Ông bấm **Start from scratch** trước. Nếu màn kế tiếp hiện ra, chụp tiếp cho tui; tui chỉ đúng từng ô để tránh cấp dư quyền.
+Sau đó bấm **Review token → Create token → copy token**. Token chỉ hiện **một lần**. **Không gửi token vào chat**; lát nữa tui chỉ ông dán thẳng vào GitHub Secret `CLOUDFLARE_API_TOKEN`. citeturn435412search3
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

@@ -1,4 +1,4 @@
-ESC Agent production QA after live Markdown and manual scroll fix
-astro_source_sha=49ffbd2dcbaebd512bd71ba01af55a3d58f1fe48
+ESC Agent production QA after smooth visual stream reveal
+astro_source_sha=be77860a4a8c369c6bc705e1f85839629804b7d5
 php_source_sha=b8fc4f6975b55feff8dbbb21f62e9e3ecb82247e
-qa_source_sha=5beaa42aa43f740f96031539ca764cad98984f7e
+qa_source_sha=d51fcd10b747b2e867fc56688ea544c7e9e79671

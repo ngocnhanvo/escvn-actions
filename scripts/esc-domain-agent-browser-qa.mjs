@@ -137,6 +137,36 @@ async function probeGenericUpstreams() {
 const browser = await chromium.launch({ headless: true });
 try {
   await probeGenericUpstreams();
+  // Check-domain WHOIS modal: generic TLDs return raw WHOIS text from Member.
+  // The UI must preserve line breaks instead of collapsing the payload into one paragraph.
+  const whoisContext = await browser.newContext();
+  const whoisPage = await whoisContext.newPage();
+  attachDiagnostics(whoisPage, 'whois-modal');
+  await whoisPage.goto(`${site}/check-domain?id=webnvn.com`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  const whoisResponsePromise = whoisPage.waitForResponse(r =>
+    r.url().includes('/api/checkdomain') && r.request().method() === 'POST',
+    { timeout: 30000 });
+  await whoisPage.evaluate(() => {
+    window.dispatchEvent(new CustomEvent('global:handleWhois', {
+      detail: { content: 'webnvn.com', isMess: false },
+    }));
+  });
+  const whoisResponse = await whoisResponsePromise;
+  assert(whoisResponse.ok(), `WHOIS modal API HTTP ${whoisResponse.status()}`);
+  const whoisBody = await whoisResponse.json();
+  assert(/WEBNVN\.COM/i.test(String(whoisBody?.whois || '')),
+    `WHOIS modal API did not return webnvn.com: ${JSON.stringify(whoisBody).slice(0,900)}`);
+  const rawWhois = whoisPage.locator('#whois-body-content pre.whois-raw');
+  await rawWhois.waitFor({ state: 'visible', timeout: 15000 });
+  const rawText = await rawWhois.textContent();
+  const whiteSpace = await rawWhois.evaluate(el => getComputedStyle(el).whiteSpace);
+  assert(String(rawText || '').includes('\n'),
+    `Raw WHOIS lost line breaks: ${JSON.stringify(rawText).slice(0,900)}`);
+  assert(whiteSpace === 'pre-wrap' || whiteSpace === 'break-spaces',
+    `Raw WHOIS white-space is not preserved: ${whiteSpace}`);
+  console.log('ESC_CHECKDOMAIN_WHOIS_FORMAT_QA=PASS domain=webnvn.com');
+  await whoisContext.close();
+
   // Embed side configuration: verify the live production script really anchors
   // both the contact bubble and chat panel to the requested side.
   async function verifyEmbedSide(side) {

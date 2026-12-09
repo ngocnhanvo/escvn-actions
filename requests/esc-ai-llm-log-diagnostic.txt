@@ -1,3 +1,3 @@
-diagnose_gpt62_latency_after_browser_qa 2026-12-09T23:14+07:00
-browser_run=48346038700
-php_source_sha=3e9e42009c052857e0cfd316cb317807ca9a1665
+diagnose_gpt62_latency_after_comparison_fastpath 2026-12-09T23:22+07:00
+browser_run=48347553471
+php_source_sha=f3537ca7b4907b0b5b906e8fa295f5959104c792

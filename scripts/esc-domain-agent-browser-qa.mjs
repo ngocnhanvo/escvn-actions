@@ -7,6 +7,15 @@ const runAttempt = String(process.env.GITHUB_RUN_ATTEMPT || '1');
 
 function assert(ok, message) { if (!ok) throw new Error(message); }
 
+function isAgentJsonChatResponse(response) {
+  try {
+    return new URL(response.url()).pathname === '/api/agent/chat' &&
+      response.request().method() === 'POST';
+  } catch (_) {
+    return false;
+  }
+}
+
 function attachDiagnostics(page, label) {
   page.on('console', msg => console.log(`BROWSER_CONSOLE[${label}] ${msg.type()}: ${msg.text()}`));
   page.on('pageerror', error => console.log(`BROWSER_PAGEERROR[${label}] ${error.message}`));
@@ -31,7 +40,7 @@ async function clearChat(page) {
 }
 
 async function ask(page, message, expectedDomain) {
-  const responsePromise = page.waitForResponse(r => r.url().includes('/api/agent/chat') && r.request().method() === 'POST', { timeout: 60000 });
+  const responsePromise = page.waitForResponse(isAgentJsonChatResponse, { timeout: 60000 });
   await page.locator('#chat-input').fill(message);
   await page.locator('#chat-form').evaluate(form => form.requestSubmit());
   const response = await responsePromise;
@@ -678,7 +687,7 @@ try {
   // the original user text contains no literal domain. The resolved bot reply must
   // still be persisted and survive reopen.
   const multiMessage = 'tôi tên võ ngọc nhân thì có những tên miền .vn nào còn';
-  const multiResponsePromise = takenPage.waitForResponse(r => r.url().includes('/api/agent/chat') && r.request().method() === 'POST', { timeout: 60000 });
+  const multiResponsePromise = takenPage.waitForResponse(isAgentJsonChatResponse, { timeout: 60000 });
   await takenPage.locator('#chat-input').fill(multiMessage);
   await takenPage.locator('#chat-form').evaluate(form => form.requestSubmit());
   const multiResponse = await multiResponsePromise;

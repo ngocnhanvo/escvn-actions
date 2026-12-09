@@ -125,6 +125,7 @@ try{
   const advanced=dialog.locator('[data-cv-publish-host-advanced]');
   const derivedHost=dialog.locator('[data-cv-publish-derived-host]');
   const publishError=dialog.locator('[data-cv-publish-error]');
+  const certPanel=dialog.locator('[data-cv-publish-cert-panel]');
 
   // Match FileZilla Quickconnect: the public hostname itself is the default
   // FTPS host. Never invent an ftp. prefix for a valid domain/subdomain.
@@ -206,7 +207,6 @@ try{
     'Clearing override must restore the public hostname');
   assert(await certButton.isEnabled(),'Valid public domain and FTPS host must enable inspection');
   await certButton.click();
-  const certPanel=dialog.locator('[data-cv-publish-cert-panel]');
   await certPanel.waitFor({state:'visible',timeout:20000});
   assert(certificateChecked?.host==='example.com','Certificate-only inspection must use the public hostname by default');
   assert((await dialog.locator('[data-cv-publish-cert-fingerprint]').textContent()).includes('FF:FF'),

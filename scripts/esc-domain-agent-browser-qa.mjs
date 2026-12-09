@@ -344,12 +344,16 @@ try {
     messages.scrollTop = messages.scrollHeight;
   });
   let streamHeadersResolved = false;
-  const scrollStreamResponse = scrollPage.waitForResponse(r =>
-    r.url().includes('/api/agent/chat-stream') && r.request().method() === 'POST',
-    { timeout: 60000 }).then(response => {
-      streamHeadersResolved = true;
-      return response;
-    });
+  let streamResponseStatus = 0;
+  scrollPage.on('response', response => {
+    try {
+      if (new URL(response.url()).pathname === '/api/agent/chat-stream' &&
+          response.request().method() === 'POST') {
+        streamHeadersResolved = true;
+        streamResponseStatus = response.status();
+      }
+    } catch (_) {}
+  });
 
   const waitForProgressState = async (accept, timeout = 30000) => {
     const deadline = Date.now() + timeout;
@@ -411,13 +415,13 @@ try {
   console.log('ESC_AGENT_LIVE_PARTIAL_QA=PASS partial_chars=' +
     String(livePartial.partial || '').length + ' before_stream_headers=1');
 
-  const startedStreamResponse = await scrollStreamResponse;
-  assert(startedStreamResponse.ok(), `Sticky-scroll stream HTTP ${startedStreamResponse.status()}`);
   await scrollPage.waitForFunction(() => {
     const bots = [...document.querySelectorAll('#chat-messages > [data-message-sender="bot"]')];
     const last = bots[bots.length - 1];
     return !!last?.querySelector('[data-copy-message]');
   }, null, { timeout: 60000 });
+  assert(streamHeadersResolved && streamResponseStatus === 200,
+    `Sticky-scroll stream did not finish successfully: resolved=${streamHeadersResolved} status=${streamResponseStatus}`);
   const scrollAfter = await scrollPage.locator('#chat-messages').evaluate(el => ({
     top: el.scrollTop,
     distanceFromBottom: el.scrollHeight - el.scrollTop - el.clientHeight,

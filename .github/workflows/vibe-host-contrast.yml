@@ -31,7 +31,16 @@ jobs:
           const browser=await chromium.launch();
           const page=await browser.newPage();
           try{
-            await page.goto(HOST+'/wp-admin/',{waitUntil:'domcontentloaded'});
+            let opened=false;
+            for(let attempt=1;attempt<=3;attempt++){
+              try{
+                await page.goto(HOST+'/wp-admin/',{waitUntil:'commit',timeout:60000});
+                await page.waitForLoadState('domcontentloaded',{timeout:25000}).catch(()=>{});
+                await page.locator('#user_login,#wpadminbar,#wpbody').first().waitFor({state:'attached',timeout:25000});
+                opened=true;break;
+              }catch(e){console.log('Admin connection attempt '+attempt+' failed: '+e.name);if(attempt<3)await new Promise(r=>setTimeout(r,3000*attempt));}
+            }
+            assert(opened,'WordPress admin connection unavailable after 3 attempts');
             assert.equal(new URL(page.url()).origin,HOST);
             if(await page.locator('#user_login').isVisible()){
               assert.equal(await page.locator('input[name*="captcha" i], input[id*="captcha" i], iframe[src*="captcha" i], #loginform input[type=number]').count(),0,'Interactive verification required');
@@ -39,8 +48,9 @@ jobs:
               const action=await page.locator('#loginform').getAttribute('action');assert.equal(new URL(action||page.url(),page.url()).origin,HOST);
               await page.locator('#user_login').fill(process.env.WP_ADMIN_USERNAME);
               await page.locator('#user_pass').fill(process.env.WP_ADMIN_PASSWORD);
-              await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#wp-submit').click()]);
+              await Promise.all([page.waitForNavigation({waitUntil:'commit',timeout:60000}),page.locator('#wp-submit').click()]);
             }
+            await page.waitForLoadState('domcontentloaded',{timeout:25000}).catch(()=>{});
             assert.equal(new URL(page.url()).origin,HOST);assert(new URL(page.url()).pathname.startsWith('/wp-admin/'));
             const nonce=await page.evaluate(async()=> (await (await fetch('/wp-admin/admin-ajax.php?action=rest-nonce',{redirect:'error'})).text()).trim());
             assert.match(nonce,/^[a-f0-9]{10}$/i);

@@ -405,13 +405,22 @@ try {
   }, null, { timeout: 10000 });
   const partialRender = await scrollPage.locator(
     '#chat-messages > [data-message-sender="bot"]:last-of-type [data-message-content]'
-  ).evaluate(el => ({
-    markdown: el.getAttribute('data-stream-markdown') === 'true',
-    hasStructuredHtml: !!el.querySelector('p, strong, ul, ol, table, h1, h2, h3'),
-    rawMarkerVisible: /(?:\*\*|^#{1,3}\s|^[-*+]\s)/m.test(el.textContent || ''),
-  }));
+  ).evaluate(el => {
+    const bot = el.closest('[data-message-sender="bot"]');
+    return {
+      markdown: el.getAttribute('data-stream-markdown') === 'true',
+      hasStructuredHtml: !!el.querySelector('p, strong, ul, ol, table, h1, h2, h3'),
+      rawMarkerVisible: /(?:\*\*|^#{1,3}\s|^[-*+]\s)/m.test(el.textContent || ''),
+      frameCount: Number(bot?.getAttribute('data-stream-frame-count') || 0),
+      maxStep: Number(bot?.getAttribute('data-stream-max-step') || 0),
+    };
+  });
   assert(partialRender.markdown && partialRender.hasStructuredHtml,
     `Streaming Markdown was not rendered incrementally: ${JSON.stringify(partialRender)}`);
+  assert(partialRender.frameCount >= 5 && partialRender.maxStep > 0 && partialRender.maxStep <= 21,
+    `Agent stream was not visually smoothed across animation frames: ${JSON.stringify(partialRender)}`);
+  console.log('ESC_AGENT_SMOOTH_STREAM_QA=PASS frames=' + partialRender.frameCount +
+    ' max_step=' + partialRender.maxStep);
   const scrollDuringPartial = await messagesLocator.evaluate(el => ({
     top: el.scrollTop,
     distanceFromBottom: el.scrollHeight - el.scrollTop - el.clientHeight,

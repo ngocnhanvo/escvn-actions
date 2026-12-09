@@ -220,24 +220,6 @@ try {
   }
   console.log('ESC_AGENT_STARTER_CTA_QA=PASS count=4');
 
-  // Safe production diagnostic for the exact S100 Woo record. This reads only
-  // public REST fields needed to distinguish missing product vs lookup filtering.
-  const s100WpResponse = await fetch(
-    'https://admin.esc.vn/wp-json/wp/v2/product?slug=standard-hosting-s100&status=publish&per_page=1&_fields=id,slug,status,title,acf.product_lang',
-    { headers: { accept: 'application/json' } }
-  );
-  const s100WpJson = await s100WpResponse.json().catch(() => null);
-  const s100WpItem = Array.isArray(s100WpJson) ? s100WpJson[0] : null;
-  console.log('ESC_S100_WP_DIAG=' + JSON.stringify({
-    status: s100WpResponse.status,
-    count: Array.isArray(s100WpJson) ? s100WpJson.length : -1,
-    id: Number(s100WpItem?.id || 0),
-    slug: String(s100WpItem?.slug || ''),
-    postStatus: String(s100WpItem?.status || ''),
-    productLang: String(s100WpItem?.acf?.product_lang?.value || s100WpItem?.acf?.product_lang || ''),
-    title: String(s100WpItem?.title?.rendered || ''),
-  }));
-
   // Product comparison regression: legacy Hosting products keep their technical
   // specs in Woo post_content. The Agent must expose those specs instead of
   // claiming only price/term data is available.
@@ -262,11 +244,13 @@ try {
     `B100 storage missing from comparison: ${JSON.stringify(comparison.body).slice(0,1800)}`);
   assert(/4\.000\s*MB|4000\s*MB/iu.test(comparisonReply),
     `S50 storage missing from comparison: ${JSON.stringify(comparison.body).slice(0,1800)}`);
+  assert(/6\.000\s*MB|6000\s*MB/iu.test(comparisonReply),
+    `S100 storage missing from comparison: ${JSON.stringify(comparison.body).slice(0,1800)}`);
   assert(/database|website|email|băng\s*thông/iu.test(comparisonReply),
     `Hosting technical specs missing from comparison: ${JSON.stringify(comparison.body).slice(0,1800)}`);
   assert(!/(chưa\s+có\s+thông\s+số|chưa\s+có\s+dữ\s+liệu|dữ\s+liệu\s+hiện\s+có\s+chỉ\s+nêu\s+giá)/iu.test(comparisonReply),
     `Agent still reports missing Hosting specs: ${JSON.stringify(comparison.body).slice(0,1800)}`);
-  console.log('ESC_AGENT_HOSTING_PRODUCT_SPECS_QA=PASS b100=1 s50=1 comparison=1');
+  console.log('ESC_AGENT_HOSTING_PRODUCT_SPECS_QA=PASS b100=1 s50=1 s100=1 comparison=1');
 
   // Context regression: local navigation is intentionally not stored as chat
   // history, so flowContext must keep Hosting when the visitor types a short

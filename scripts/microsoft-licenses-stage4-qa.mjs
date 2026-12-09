@@ -52,8 +52,8 @@ async function capture(browser,locale,device){
    const main=document.querySelector('main .article-content');
    if(!main) throw new Error('ARTICLE_CONTENT_MISSING');
    const imgs=[...main.querySelectorAll('img')].map(x=>({
-     path: new URL(x.getAttribute('src')||'',location.href).pathname,
-     src: x.getAttribute('src')||'', complete:x.complete, naturalWidth:x.naturalWidth, alt:x.getAttribute('alt')||''
+     path: new URL(x.currentSrc||x.getAttribute('src')||'',location.href).pathname,
+     src: x.currentSrc||x.getAttribute('src')||'', complete:x.complete, naturalWidth:x.naturalWidth, alt:x.getAttribute('alt')||''
    }));
    const links=[...main.querySelectorAll('a[href]')].map(x=>({href:x.getAttribute('href')||'',text:norm(x.innerText||x.textContent)}));
    const langLinks=[...document.querySelectorAll('a.btn-lang-switch[data-lang]')].map(x=>({locale:x.getAttribute('data-lang'),href:x.getAttribute('href')||''}));
@@ -106,16 +106,24 @@ try{
    check(prefix+'vi_price_'+price,vi.text.includes(price),price,vi.text.includes(price));
    check(prefix+'en_price_'+price,en.text.includes(price),price,en.text.includes(price));
   }
-  const imageVi=vi.imgs.filter(x=>x.path.startsWith('/wp-content/uploads/')).map(x=>x.path).slice(0,6);
-  const imageEn=en.imgs.filter(x=>x.path.startsWith('/wp-content/uploads/')).map(x=>x.path).slice(0,6);
+  const imageVi=vi.imgs.map(x=>x.path);
+  const imageEn=en.imgs.map(x=>x.path);
   check(prefix+'vi_six_original_images',eq(imageVi,expectedImages),expectedImages,imageVi);
-  check(prefix+'en_image_inheritance',eq(imageEn,imageVi),imageVi,imageEn);
-  const badImages=en.imgs.filter(x=>x.path.startsWith('/wp-content/uploads/')&&(!x.complete||x.naturalWidth===0));
+  check(prefix+'en_image_inheritance',imageEn.length===6&&eq(imageEn,imageVi),imageVi,imageEn);
+  const badImages=en.imgs.filter(x=>!x.complete||x.naturalWidth===0);
   check(prefix+'en_images_loaded',badImages.length===0,[],badImages);
   const enCta=en.links.filter(x=>/(^|\/)contact\/?(?:[?#].*)?$/iu.test(x.href));
   check(prefix+'en_11_cta',enCta.length===11,11,enCta.length);
   check(prefix+'en_no_vi_contact',!en.links.some(x=>x.href.includes('lien-he')),false,en.links.filter(x=>x.href.includes('lien-he')));
-  check(prefix+'en_faq_source',en.faqEnMention===true,true,en.faqEnMention);
+  const faqQuestions=[
+    'Can perpetual licenses be reinstalled?',
+    'Are discounts available for multiple computers?',
+    'Are Office 2019 and 2021 still supported?',
+    'Can ESC.vn issue VAT invoices?',
+    'How soon will I receive my license after payment?',
+  ];
+  const faqMissing=faqQuestions.filter(q=>!en.text.includes(q));
+  check(prefix+'en_faq_five_questions',en.headings.includes('FAQ — MICROSOFT LICENSES')&&faqMissing.length===0,faqQuestions,faqMissing);
   check(prefix+'en_lang_switch_to_vi',en.langLinks.some(x=>x.locale==='vi'&&x.href.includes('ban-quyen-microsoft')),true,en.langLinks);
   check(prefix+'vi_lang_switch_to_en',vi.langLinks.some(x=>x.locale==='en'&&x.href.includes('microsoft-licenses')),true,vi.langLinks);
   check(prefix+'en_canonical',en.canonical.includes('/microsoft-licenses'),'/microsoft-licenses',en.canonical);

@@ -1,7 +1,5 @@
-ESC Microsoft Licenses EN - Stage 4 production build
-source_repo=ngocnhanvo/escvn-astro
-source_branch=master
-source_sha=9b66115afbc9e6c7b3942127aa7183cab1dd615c
-wordpress_page_en=47206
-cms_body_sha256=e00bf52c38c0957db13f9ee383fd1329ab747ef356df6e8c47f9258754f948a9
-faq_table=banquyenmicrosoft_00_en
+ESC_WORDPRESS_BUILD_E2E
+reason=deploy Agent history no-store reopen fix
+astro_sha=e99725d3886c65b96f2aea641646766cd63a4e2d
+controller_sha=current-vps-buildweb
+force=1

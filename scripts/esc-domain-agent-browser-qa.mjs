@@ -76,8 +76,48 @@ async function mockMember(page, mode, targetDomain) {
   });
 }
 
+async function probeGenericUpstreams() {
+  const timed = async (label, fn) => {
+    const started = Date.now();
+    try {
+      const result = await fn();
+      return { label, ms: Date.now() - started, ...result };
+    } catch (error) {
+      return { label, ms: Date.now() - started, error: String(error?.message || error) };
+    }
+  };
+  const domain = 'webnvn.com';
+  const memberWhois = await timed('member-whois', async () => {
+    const form = new FormData();
+    form.append('domain', domain);
+    const response = await fetch(`https://member.esc.vn/checkdomain/checkdomain_member.php?domain=${domain}&act=getwhois`, {
+      method: 'POST',
+      body: form,
+    });
+    const text = await response.text();
+    return { status: response.status, length: text.length, hasExpiry: /expiry|expiration|expire/i.test(text), hasDomain: /webnvn\.com/i.test(text), startsError: /^error\s*:/i.test(text.trim()) };
+  });
+  const memberCart = await timed('member-cart', async () => {
+    const response = await fetch(`https://member.esc.vn/api/cart/check.php?d=${domain}&years=1`, { headers: { accept: 'application/json' } });
+    const text = await response.text();
+    return { status: response.status, length: text.length, body: text.slice(0, 300) };
+  });
+  const rdapOrg = await timed('rdap-org', async () => {
+    const response = await fetch(`https://rdap.org/domain/${domain}`, { headers: { accept: 'application/rdap+json, application/json' }, redirect: 'follow' });
+    const text = await response.text();
+    return { status: response.status, length: text.length, hasExpiration: /expiration/i.test(text), finalUrl: response.url };
+  });
+  const verisign = await timed('verisign-rdap', async () => {
+    const response = await fetch(`https://rdap.verisign.com/com/v1/domain/${domain}`, { headers: { accept: 'application/rdap+json, application/json' } });
+    const text = await response.text();
+    return { status: response.status, length: text.length, hasExpiration: /expiration/i.test(text) };
+  });
+  console.log('ESC_GENERIC_UPSTREAM_DIAG=' + JSON.stringify({ memberWhois, memberCart, rdapOrg, verisign }));
+}
+
 const browser = await chromium.launch({ headless: true });
 try {
+  await probeGenericUpstreams();
   // Embed side configuration: verify the live production script really anchors
   // both the contact bubble and chat panel to the requested side.
   async function verifyEmbedSide(side) {

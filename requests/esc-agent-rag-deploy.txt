@@ -1,2 +1,2 @@
 Deploy ESC Agent coverage-scored VNNIC fallback
-source_sha=765098f09edb0179802f0fbac83a3c1199b606b3
+source_sha=bf8c9cfdba77d9084d0de496ebc0cf6232005f19

@@ -1,2 +1,2 @@
-source_sha=3884665d3abeb7daf2731040df305b5fea676e42
-purpose=Verify exact long locality legal question includes official VNNIC source
+source_sha=bf8c9cfdba77d9084d0de496ebc0cf6232005f19
+purpose=Verify exact long locality question triggers VNNIC only because ESC coverage is below 80

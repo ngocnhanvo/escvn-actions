@@ -383,14 +383,11 @@ try {
   console.log('ESC_AGENT_LIVE_PROGRESS_QA=PASS phase=' + String(livePhase.code || '') +
     ' before_stream_headers=1');
 
-  await scrollPage.evaluate(() => {
-    const messages = document.querySelector('#chat-messages');
-    if (!messages) return;
-    messages.scrollTop = 0;
-    messages.dispatchEvent(new Event('scroll'));
-  });
-  await scrollPage.waitForTimeout(200);
-  const scrollBefore = await scrollPage.locator('#chat-messages').evaluate(el => el.scrollTop);
+  const messagesLocator = scrollPage.locator('#chat-messages');
+  await messagesLocator.hover();
+  await scrollPage.mouse.wheel(0, -1800);
+  await scrollPage.waitForTimeout(250);
+  const scrollBefore = await messagesLocator.evaluate(el => el.scrollTop);
 
   const livePartial = await waitForProgressState(state =>
     typeof state?.partial === 'string' && state.partial.length >= 20
@@ -402,18 +399,28 @@ try {
   await scrollPage.waitForFunction(() => {
     const bots = [...document.querySelectorAll('#chat-messages > [data-message-sender="bot"]')];
     const last = bots[bots.length - 1];
-    const content = last?.querySelector('[data-message-content]');
-    return (content?.textContent || '').trim().length >= 20;
+    const content = last?.querySelector('[data-message-content][data-stream-markdown="true"]');
+    if (!content || (content.textContent || '').trim().length < 20) return false;
+    return !!content.querySelector('p, strong, ul, ol, table, h1, h2, h3');
   }, null, { timeout: 10000 });
-  const scrollDuringPartial = await scrollPage.locator('#chat-messages').evaluate(el => ({
+  const partialRender = await scrollPage.locator(
+    '#chat-messages > [data-message-sender="bot"]:last-of-type [data-message-content]'
+  ).evaluate(el => ({
+    markdown: el.getAttribute('data-stream-markdown') === 'true',
+    hasStructuredHtml: !!el.querySelector('p, strong, ul, ol, table, h1, h2, h3'),
+    rawMarkerVisible: /(?:\*\*|^#{1,3}\s|^[-*+]\s)/m.test(el.textContent || ''),
+  }));
+  assert(partialRender.markdown && partialRender.hasStructuredHtml,
+    `Streaming Markdown was not rendered incrementally: ${JSON.stringify(partialRender)}`);
+  const scrollDuringPartial = await messagesLocator.evaluate(el => ({
     top: el.scrollTop,
     distanceFromBottom: el.scrollHeight - el.scrollTop - el.clientHeight,
   }));
-  assert(scrollBefore < 80, `Could not establish scrolled-up state: ${scrollBefore}`);
+  assert(scrollBefore < 120, `Real wheel input did not establish scrolled-up state: ${scrollBefore}`);
   assert(scrollDuringPartial.top < 120 && scrollDuringPartial.distanceFromBottom > 120,
     `Agent dragged user to bottom while partial answer arrived: ${JSON.stringify(scrollDuringPartial)}`);
   console.log('ESC_AGENT_LIVE_PARTIAL_QA=PASS partial_chars=' +
-    String(livePartial.partial || '').length + ' before_stream_headers=1');
+    String(livePartial.partial || '').length + ' markdown_live=1 before_stream_headers=1');
 
   await scrollPage.waitForFunction(() => {
     const bots = [...document.querySelectorAll('#chat-messages > [data-message-sender="bot"]')];
@@ -428,7 +435,7 @@ try {
   }));
   assert(scrollAfter.top < 120 && scrollAfter.distanceFromBottom > 120,
     `Agent dragged user to bottom when final response rendered: ${JSON.stringify(scrollAfter)}`);
-  console.log('ESC_AGENT_STICKY_SCROLL_QA=PASS before=' + Math.round(scrollBefore) +
+  console.log('ESC_AGENT_STICKY_SCROLL_QA=PASS input=wheel before=' + Math.round(scrollBefore) +
     ' during=' + Math.round(scrollDuringPartial.top) +
     ' after=' + Math.round(scrollAfter.top) + ' bottom_gap=' + Math.round(scrollAfter.distanceFromBottom));
   await scrollContext.close();

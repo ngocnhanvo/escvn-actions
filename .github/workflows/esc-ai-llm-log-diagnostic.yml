@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Read recent ESC Agent errors from production logs without exposing messages or keys
+      - name: Read recent ESC Agent timing and errors from production logs without exposing messages or keys
         env:
           WP_ADMIN_URL: ${{ secrets.WP_ADMIN_URL }}
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
@@ -78,8 +78,14 @@ jobs:
                       continue
                   seen += 1
                   counts = Counter()
+                  perf = {'reception': [], 'response': []}
                   for raw in bytes(collected).decode('utf-8', errors='replace').splitlines():
-                      if '[ESC LLM] Provider failed; HTTP status' in raw:
+                      if '[ESC_LLM_PERF]' in raw:
+                          match = re.search(r'phase=(reception|response)\s+provider=([A-Za-z0-9_.\/-]+)\s+model=([A-Za-z0-9_.\/+:-]+)\s+status=(\d+)\s+duration_ms=(\d+)', raw)
+                          if match:
+                              phase, provider, model, status, duration = match.groups()
+                              perf[phase].append((int(duration), provider, model, int(status)))
+                      elif '[ESC LLM] Provider failed; HTTP status' in raw:
                           match = re.search(r'\[ESC LLM\] Provider failed; HTTP status (\d{3})', raw)
                           counts['provider_http_' + (match.group(1) if match else 'unknown')] += 1
                       elif '[ESC LLM] Reception model returned unusable plan.' in raw:
@@ -98,6 +104,19 @@ jobs:
                       print('SAFE_EVENT ' + event + '=' + str(count))
                   if not counts:
                       print('SAFE_EVENT no_matching_error_markers')
+                  for phase in ('reception', 'response'):
+                      values = perf[phase]
+                      if values:
+                          durations = [item[0] for item in values]
+                          recent = values[-1]
+                          print('PERF_SUMMARY phase=' + phase +
+                                ' count=' + str(len(values)) +
+                                ' avg_ms=' + str(round(sum(durations) / len(durations))) +
+                                ' max_ms=' + str(max(durations)) +
+                                ' recent_ms=' + str(recent[0]) +
+                                ' recent_provider=' + recent[1] +
+                                ' recent_model=' + recent[2] +
+                                ' recent_status=' + str(recent[3]))
               if not seen:
                   print('LOG_DIAGNOSTIC=UNAVAILABLE no readable server error logs at known paths')
               else:

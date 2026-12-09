@@ -3,37 +3,54 @@
 - Project: ESC.VN
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
-- Trạng thái công việc: PLAN_ONLY (không chỉnh sửa website)
+- Trạng thái công việc: GIAI_DOAN_1_DA_HOAN_TAT
+- Run kiểm kê: https://github.com/ngocnhanvo/escvn-actions/actions/runs/48255751085
 
-# Kế hoạch đồng bộ trang Microsoft Licenses (EN)
+## Giai đoạn 1 — Đối chiếu dữ liệu Microsoft Licenses
 
-**Nguồn chuẩn:** [Bản quyền Microsoft – tiếng Việt](https://esc.vn/ban-quyen-microsoft). **Trang cần cập nhật:** [Microsoft Licenses – tiếng Anh](https://esc.vn/microsoft-licenses).
+Đã xác định cấu trúc kỹ thuật: Hai trang sử dụng nội dung WordPress, được Astro hiển thị qua PublicPage.astro. FAQ sử dụng component Banquyenmicrosoft_00.astro và lấy dữ liệu từ ESC Table. Phạm vi kiểm kê: section, sản phẩm, giá, CTA, Page ID, locale, bảng FAQ và ảnh nguồn. Chưa có thay đổi nào đối với hai trang website.
 
-**Nguyên tắc:** Bản EN phải có **cùng nội dung, cấu trúc, sản phẩm, giá, thứ tự và chức năng** như bản VI, nhưng phần chữ được dịch đầy đủ sang tiếng Anh. **Giữ nguyên ảnh gốc** (file, đường dẫn, vị trí, tỷ lệ hiển thị); không vẽ lại, chỉnh sửa hoặc tải ảnh mới. Không thay đổi trang VI.
+## 1. Kết quả kiểm kê WordPress trực tiếp
 
-### Các khác biệt đã xác minh
-
-| Hạng mục | Hiện trạng bản EN | Hướng xử lý |
+| Thuộc tính | Tiếng Việt | Tiếng Anh |
 |---|---|---|
-| Tiêu đề, mô tả, lợi ích, nút và FAQ | Phần thân vẫn chủ yếu bằng tiếng Việt | Dịch toàn bộ văn bản hiển thị |
-| Windows 11 | Giá Home **3.170.000đ**, Pro **3.570.000đ** | Đồng bộ theo VI: **3.430.000đ** và **5.130.000đ** |
-| Windows Server 2025 | Thiếu mục này | Bổ sung đúng 2 sản phẩm đang có ở VI |
-| Office 2024 | Hiển thị nhầm các sản phẩm Windows | Thay bằng đúng 2 gói Office 2024 và giá tương ứng |
-| Microsoft 365 | Còn nội dung so sánh cũ | Đồng bộ 2 gói Personal và Family cùng mô tả, giá theo năm của VI |
+| Page ID | 47204 | 47206 |
+| Slug | ban-quyen-microsoft | microsoft-licenses |
+| product_lang | vi | en |
+| origin_page_id | rỗng | 47204 |
+| Trạng thái | publish | publish |
+| Lần sửa CMS | 2026-10-01T07:19:44 GMT | 2026-09-01T21:10:25 GMT |
+| FAQ shortcode | banquyenmicrosoft_00 | banquyenmicrosoft_00 |
 
-Đây là các lỗi về **dữ liệu và cấu trúc**, không chỉ là lỗi dịch thuật. <Cite refs={["turn783833view0","turn783833view1"]}/>
+FAQ tiếng Việt gồm 5 câu, được cả hai Page dùng chung. Bảng banquyenmicrosoft_00_en chưa tồn tại. Cần tạo bảng EN độc lập, dịch 5 Q/A và thay shortcode Page 47206.
 
-### Kế hoạch thực hiện
+Ảnh nội dung: 6 vị trí trên mỗi trang, cùng srcset, đúng thứ tự, tất cả tải thành công. Trong WordPress Editor có 7 thẻ img kể cả ảnh preview ESC Table; các ảnh ở hai Page giống nhau. Văn bản ALT của ảnh trang EN còn tiếng Việt; chỉ dịch ALT, không đổi ảnh.
 
-1. **Kiểm kê và sao lưu:** Đối chiếu hai trang trên production; xác định Page ID, ACF `product_lang`, nội dung WordPress Editor, bảng ESC Table/TablePress, liên kết CTA và danh sách ảnh. Chụp bản gốc để có thể khôi phục.
-2. **Chuẩn hóa nội dung EN:** Lấy phiên bản VI hiện hành làm chuẩn từng section, từng sản phẩm, giá, đặc điểm, lưu ý và FAQ. Dịch chính xác thuật ngữ Microsoft/OEM/ESD; giữ nguyên SKU, số tiền VND và thời hạn cấp phép.
-3. **Cập nhật đúng nguồn CMS tiếng Anh:** Chỉ chỉnh Page `microsoft-licenses` và bảng FAQ tiếng Anh nếu có liên kết bảng riêng. Không dùng bảng VI làm nguồn nội dung EN; chỉ sửa Astro khi có văn bản bị cố định trong component.
-4. **Kiểm thử đối chiếu độc lập:** So số lượng, tên và thứ tự section/card; SKU, giá, CTA, link nội bộ, ảnh gốc và khả năng chuyển VI ↔ EN. Quét chữ tiếng Việt còn sót ngoài ảnh; kiểm tra desktop/mobile và SEO/ngôn ngữ trang.
-5. **Phát hành và xác minh:** Sau khi thay đổi được triển khai, dùng đúng pipeline production hiện có, kiểm tra trạng thái build và Playwright trên cả hai URL; nếu không đạt, khôi phục dữ liệu EN từ bản sao lưu.
+## 2. Chênh lệch nội dung đã xác minh trên production
 
-**Tiêu chí nghiệm thu:** Nội dung EN khớp bản VI về dữ kiện và cấu trúc, 100% văn bản HTML cần dịch là tiếng Anh, ảnh không bị thay đổi, bản VI giữ nguyên và toàn bộ tương tác hoạt động.
+| Hạng mục | VI nguồn chuẩn | EN hiện tại |
+|---|---|---|
+| Windows 11 Home | 3.430.000đ | 3.170.000đ |
+| Windows 11 Pro | 5.130.000đ | 3.570.000đ |
+| Windows 11 Pro for Workstations | 5.240.000đ | 5.240.000đ |
+| Windows Server 2025 User CAL | 1.340.000đ | Thiếu |
+| Windows Server 2025 Standard 16 Core | 25.450.000đ | Thiếu |
+| Office Home 2024 | 2.970.000đ | Thiếu |
+| Office Home & Business 2024 ESD | 5.450.000đ | Thiếu |
+| Office 2024 | Hai gói Office đúng | Hiển thị nhầm ba Windows 11 |
+| Microsoft 365 Personal | 1.680.000đ/năm | Thiếu, còn khối so sánh chung |
+| Microsoft 365 Family | 1.980.000đ/năm | Thiếu, còn khối so sánh chung |
+| Visio 2024 | 2 gói | 2 gói, chữ VI |
+| Project 2024 | 2 gói | 2 gói, chữ VI |
+| FAQ | 5 câu VI | 5 câu VI cùng bảng |
 
-**Hiện tại chỉ lập kế hoạch; chưa chỉnh sửa website, WordPress hay triển khai bản build.**
+Section H2: VI 8, EN 7. H1, html lang đúng hai phiên bản, nhưng phần thân EN vẫn chủ yếu tiếng Việt. CTA: VI 11, EN 10; tất cả nút đăng ký trên EN hiện trỏ /lien-he, cần chuyển sang tuyến EN /contact sau kiểm tra identity. Responsive 390px: không xuất hiện tràn ngang.
+
+## 3. Bằng chứng và bước tiếp theo
+
+GitHub Actions run 48255751085 PASS, CMS errors=0, public problems=0. Snapshot artifacts gồm cms.json, public.json, vi/en desktop screenshots và vi/en mobile screenshots. Link run: https://github.com/ngocnhanvo/escvn-actions/actions/runs/48255751085
+
+Giai đoạn 1 đã hoàn thành, chưa cập nhật WordPress/Page/TablePress, chưa build/deploy Astro. Bước tiếp theo là Giai đoạn 2 chuẩn hóa bản dịch EN, lập mapping chính xác và sao lưu raw dữ liệu trước khi có thao tác ghi.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

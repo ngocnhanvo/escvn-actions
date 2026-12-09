@@ -108,7 +108,20 @@ try{
   }
   const imageVi=vi.imgs.map(x=>x.path);
   const imageEn=en.imgs.map(x=>x.path);
-  check(prefix+'vi_six_original_images',eq(imageVi,expectedImages),expectedImages,imageVi);
+  // Astro serves the same WordPress media as responsive optimized /images/pages/*-NNNw.webp.
+  // Check original asset identity in order; Stage 3 separately verified exact CMS URLs.
+  const expectedAssetNames=[
+    '24-7-icon-Photoroom.png',
+    'broken-wifi-icon-Photoroom-scaled-1',
+    'VAt-icon-Photoroom.png',
+    '9512709.png',
+    'secu-icon-Photoroom.png',
+    '24-7-icon-Photoroom.png',
+  ];
+  const actualAssetNames=imageVi.map(p=>p.split('/').pop()?.replace(/-\\d+w\\.webp$/u,'')??'');
+  check(prefix+'vi_six_original_images',
+    imageVi.length===6&&imageVi.every(x=>x.startsWith('/images/pages/'))&&eq(actualAssetNames,expectedAssetNames),
+    expectedAssetNames,actualAssetNames);
   check(prefix+'en_image_inheritance',imageEn.length===6&&eq(imageEn,imageVi),imageVi,imageEn);
   const badImages=en.imgs.filter(x=>!x.complete||x.naturalWidth===0);
   check(prefix+'en_images_loaded',badImages.length===0,[],badImages);

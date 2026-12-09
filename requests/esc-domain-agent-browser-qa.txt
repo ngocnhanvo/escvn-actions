@@ -1,3 +1,4 @@
-ESC Agent production QA after comparison planner bypass
-source_sha=b7587eca94023e83c30b9a3f8ce48fec5aa0cc76
-php_source_sha=f3537ca7b4907b0b5b906e8fa295f5959104c792
+ESC Agent production QA after live progress polling
+astro_source_sha=ce48361ee66a71946db5282501b8f9c8fb283746
+php_source_sha=b8fc4f6975b55feff8dbbb21f62e9e3ecb82247e
+qa_source_sha=453827fad0f639deeb6c50c0fbfdc686e5b65d1a

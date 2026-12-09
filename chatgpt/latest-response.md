@@ -3,51 +3,36 @@
 - Project: ESC.VN
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
-- Trạng thái công việc: STAGE4_QA_PASS
-- Production build: https://github.com/ngocnhanvo/escvn-actions/actions/runs/48268223152
-- Public QA: https://github.com/ngocnhanvo/escvn-actions/actions/runs/48270854302
-- Checkpoint: https://github.com/ngocnhanvo/escvn-actions/blob/main/reports/microsoft-licenses-stage4-2026-12-09.md
+- Trạng thái công việc: PLAN_ONLY
+- Phạm vi: Kế hoạch trang ESC Vibe Host; chưa sửa source/CMS/production
 
 ## Nguyên văn phản hồi cuối cùng
 
-## Giai đoạn 4 — Build production và kiểm thử
+## Kế hoạch thêm trang ESC Vibe Host
 
-**Đã xác nhận bản tiếng Anh trên production chưa đồng bộ với dữ liệu CMS vừa cập nhật.**
+Tôi đề xuất URL mặc định: `/vibe-host`. Hiện tại **chưa chỉnh sửa source, WordPress hoặc production**.
 
-Ví dụ, trước khi build:
+### Phạm vi nguồn dữ liệu
 
-| Nội dung | Bản VI | Bản EN đang hiển thị |
-|---|---:|---:|
-| Windows 11 Home | 3.430.000đ | 3.170.000đ |
-| Windows 11 Pro | 5.130.000đ | 3.570.000đ |
-| Windows Server 2025 | Có | Thiếu |
+| Khu vực | Cách triển khai |
+|---|---|
+| Header/Footer | Dùng nguyên `Layout.astro` hiện tại của ESC.VN; không sao chép header/footer trong file |
+| Hero, tab triển khai, AI/MCP, dữ liệu, quy trình, FAQ, form | Viết trong `VibeHostPage.astro`; không tạo TablePress |
+| 3 thẻ Starter/Standard/Pro | Duy nhất một ESC Table `vibehost_00`, `meta.api = Product` |
+| Tên, giá, tính năng, Member ID | Lấy từ WooCommerce Product; TablePress chỉ giữ tham chiếu, thứ tự và trạng thái nổi bật |
+| Form tư vấn | Giữ đúng hành vi file: mở email gửi `e-sales@esc.vn`; chưa đổi sang API gửi trực tiếp |
 
-Bản EN vẫn còn nhiều nội dung tiếng Việt. Vì vậy, việc thực hiện Giai đoạn 4 là cần thiết.
+### Các bước thực hiện
 
-**Đã kích hoạt build production** qua workflow WordPress Build Website hiện có.
+1. **Kiểm kê sản phẩm:** xác minh ba gói và mapping Member ID `133200 / 133300 / 133400`; nếu thiếu mới lập danh sách sản phẩm WooCommerce cần tạo.
+2. **Tạo ESC Table sản phẩm:** cấu trúc chuẩn hai hàng tiêu đề + ba dòng Product; Standard được đánh dấu nổi bật; chèn bằng **Insert Code**.
+3. **Tạo WordPress Page:** tiêu đề “ESC Vibe Host”, slug `vibe-host`, `key=vibe-host`, `action=VibeHostPage`; không thêm menu nếu chưa được yêu cầu.
+4. **Xây giao diện Astro:** bỏ toàn bộ `shell-header`, `shell-footer`, CSS `body` và khai báo `font-family`; kế thừa font ESC.VN, scope CSS/Tailwind riêng, giữ tab, FAQ, sticky navigation và mobile CTA.
+5. **Tạo renderer sản phẩm:** `Vibehost_00.astro` đọc Product thật, giá/đặc tính readonly; hỗ trợ chọn và đổi thứ tự card trong Visual Builder theo cơ chế chung.
+6. **Kiểm thử:** `pnpm test:run`, `pnpm check`, `pnpm run build-git`; kiểm tra desktop/mobile, Header/Footer, tab, FAQ, link Member, form mail, SEO, Visual Builder và REST readback.
+7. **Phát hành:** chỉ build production và QA live sau khi các bước trước đạt PASS.
 
-- Commit yêu cầu build: `3bdbb4fe`
-- [GitHub Actions — Build Microsoft Licenses EN](https://github.com/ngocnhanvo/escvn-actions/actions/runs/48268223152)
-
-Yêu cầu build đã được tiếp nhận; kết quả triển khai và kiểm thử sẽ được xác minh riêng.
-
-## Kết quả nghiệm thu Giai đoạn 4
-
-**QA PASS — 94/94 kiểm tra**
-
-Trang [Microsoft Licenses tiếng Anh](https://esc.vn/microsoft-licenses) đã được cập nhật trên production. Kiểm thử Playwright xác nhận:
-
-- Nội dung tiếng Anh, 13 nhóm sản phẩm và 9 mức giá đạt.
-- **6/6 ảnh** kế thừa từ bản tiếng Việt, không có ảnh lỗi.
-- **5 câu FAQ** bằng tiếng Anh và **11 liên kết** `/contact` hoạt động đúng về mặt hiển thị và URL.
-- Chuyển đổi VI/EN, canonical và bố cục mobile không tràn ngang.
-- Trang tiếng Việt vẫn giữ nguyên nội dung.
-
-[GitHub Actions — QA PASS](https://github.com/ngocnhanvo/escvn-actions/actions/runs/48270854302)
-
-**Báo cáo nghiệm thu:** [Giai đoạn 4](https://github.com/ngocnhanvo/escvn-actions/blob/main/reports/microsoft-licenses-stage4-2026-12-09.md).
-
-Các thông tin nghiệp vụ trong bản VI về thời hạn hỗ trợ Office và VAT 0% được giữ nguyên để rà soát riêng, ngoài phạm vi đồng bộ ngôn ngữ.
+Tôi đề xuất dừng nghiệm thu sau từng bước; ngoài `vibehost_00` sẽ không tạo thêm TablePress nào.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

@@ -87,7 +87,10 @@ def read_json(ftp: ftplib.FTP_TLS, name: str) -> dict | None:
 def verify_vnnic_index(ftp: ftplib.FTP_TLS) -> bool:
     ready = read_json(ftp, 'vnnic-ready.json')
     if ready is None:
-        state = read_json(ftp, 'vnnic-build.json')
+        state_raw = read_file(ftp, 'vnnic-build.json', 8 * 1024 * 1024)
+        state = json.loads(state_raw) if state_raw is not None else None
+        if state is not None and not isinstance(state, dict):
+            raise RuntimeError('VNNIC build metadata is malformed')
         if state is not None:
             print(
                 'ESC_VNNIC_INDEX_STATUS=PENDING '

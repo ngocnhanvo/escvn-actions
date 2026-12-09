@@ -1,44 +1,21 @@
 # Phản hồi ChatGPT mới nhất — ESC.VN
-- Ngày: 2026-12-08 (Asia/Ho_Chi_Minh)
+- Ngày: 2026-12-09 (Asia/Ho_Chi_Minh)
 - Project: ESC.VN
-- Repository: ngocnhanvo/escvn-astro + ngocnhanvo/escvn-actions + webnvnesc/vps-buildweb
-- Branch: master + main
-- Trạng thái: DONE
+- Repository: ngocnhanvo/escvn-actions + webnvnesc/vps-buildweb
+- Branch: main
+- Trạng thái: PARTIAL
 
-## Đã chuyển hai chức năng Copy Chat Agent sang ESC
+Tui đã đi tới điểm cuối có thể làm tự động mà **không mạo hiểm làm gián đoạn production**. Hiện còn đúng **1 blocker bên ngoài quyền truy cập hiện có: credential Cloudflare**.
 
-**Sao chép từng phản hồi Agent:** Nút Sao chép dưới mỗi phản hồi, có trạng thái Đã sao chép.
+Phần đã hoàn tất:
+- Linux Gateway đang **active + enabled**, local health/HMAC PASS, bộ regression **7/7 PASS**; `cloudflared 2026.12.0` đã cài xong và cố ý chưa kết nối khi chưa có token.
+- Tui vừa nghiệm thu lại production bằng [run #48224733224](https://github.com/ngocnhanvo/escvn-actions/actions/runs/48224733224): WordPress Gateway enabled, HMAC configured, handshake verified; Windows Gateway vẫn phục vụ bình thường và **chưa bị tắt**.
+- Bộ cutover zero-downtime đã sẵn sàng: rotate tunnel token → nối Linux → xác nhận connector mới → ngắt các connector cũ → xác nhận Linux tự reconnect bằng token mới. Cloudflare xác nhận tunnel remote cần token để chạy, và thao tác rotate/disconnect cần `Cloudflare One Connectors Write` hoặc `Cloudflare Tunnel Write`. citeturn561208view0
 
-**Sao chép hội thoại:** Nút copy trên header, cạnh nút xóa lịch sử và đóng chatbox.
+Tui đã kiểm tra cả `webnvnesc/vps-buildweb` và `ngocnhanvo/escvn-actions`: hiện **không có Cloudflare API token/account ID và cũng không có credential Windows** để lấy lại token cũ. Vì vậy tui không tắt Windows trước — làm vậy có thể cắt luôn `esc.webnvn.com`.
 
-Tui đã cá nhân hóa cho ESC ở cả popup native và phiên bản embed dành cho member.esc.vn, id.esc.vn:
-
-- Sử dụng nhãn **Bạn:** và **Trợ lý AI ESC:**, hỗ trợ cả tiếng Anh.
-- Copy nội dung đã định dạng, không kèm nút CTA, giỏ hàng, thời gian phản hồi hay trạng thái loading.
-- Có Clipboard API và phương án dự phòng.
-- Không làm thay đổi cơ chế kéo thả, kiểm tra tên miền và đăng ký dịch vụ hiện tại.
-
-Source đã được cập nhật lên escvn-astro/master tại commit [70b09c0](https://github.com/ngocnhanvo/escvn-astro/commit/70b09c0c44919892b007f4cd1efb6d476dd1a284).
-
-## Kết quả nghiệm thu production
-
-| Kiểm tra | Kết quả |
-|---|---|
-| Build VPS, kích hoạt đúng SHA | PASS |
-| Copy trên desktop ESC | PASS |
-| Copy trên mobile ESC | PASS |
-| Embed tiếng Việt | PASS |
-| Embed tiếng Anh | PASS |
-| Copy lịch sử và phản hồi mới, giữ xuống dòng, loại CTA/thời gian | PASS |
-
-- [Commit production cuối cùng: edc833c](https://github.com/ngocnhanvo/escvn-astro/commit/edc833ccf54a29ee256dd574e0111980c843e662)
-- [VPS Build #47889827583](https://github.com/webnvnesc/vps-buildweb/actions/runs/47889827583)
-- [Playwright QA #47889929226](https://github.com/ngocnhanvo/escvn-actions/actions/runs/47889929226)
-
-Tui chọn nhãn “Sao chép hội thoại đang hiển thị” để diễn đạt đúng phạm vi copy. API lịch sử ESC hiện lấy toàn bộ tin nhắn của session, không áp giới hạn 40 tin của Aqua. Không cần thay đổi PHP. QA dùng dữ liệu chat giả lập trên giao diện production, đã đọc clipboard thật; chưa thử riêng fallback khi trình duyệt từ chối Clipboard API.
-
-Ông có thể test ngay tại https://esc.vn.
+Để hoàn tất, bạn chỉ cần vào **GitHub → `webnvnesc/vps-buildweb` → Settings → Secrets and variables → Actions** và thêm hai Actions secrets: `CLOUDFLARE_API_TOKEN` (scope account, quyền `Cloudflare One Connectors Write` hoặc `Cloudflare Tunnel Write`) và `CLOUDFLARE_ACCOUNT_ID`. **Đừng gửi token vào chat.** Sau khi thêm, nhắn **“đã thêm”**; phần còn lại tui đã chuẩn bị để chạy cutover và loại Windows khỏi tunnel.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass
-Trạng thái: DONE — hoàn tất
+Trạng thái: PARTIAL — chưa hoàn tất

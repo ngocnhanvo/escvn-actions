@@ -79,12 +79,15 @@ jobs:
                   seen += 1
                   counts = Counter()
                   perf = {'reception': [], 'response': []}
+                  perf_events = []
                   for raw in bytes(collected).decode('utf-8', errors='replace').splitlines():
                       if '[ESC_LLM_PERF]' in raw:
                           match = re.search(r'phase=(reception|response)\s+provider=([A-Za-z0-9_.\/-]+)\s+model=([A-Za-z0-9_.\/+:-]+)\s+status=(\d+)\s+duration_ms=(\d+)', raw)
                           if match:
                               phase, provider, model, status, duration = match.groups()
-                              perf[phase].append((int(duration), provider, model, int(status)))
+                              item = (int(duration), provider, model, int(status))
+                              perf[phase].append(item)
+                              perf_events.append((phase, *item))
                       elif '[ESC LLM] Provider failed; HTTP status' in raw:
                           match = re.search(r'\[ESC LLM\] Provider failed; HTTP status (\d{3})', raw)
                           counts['provider_http_' + (match.group(1) if match else 'unknown')] += 1
@@ -117,6 +120,14 @@ jobs:
                                 ' recent_provider=' + recent[1] +
                                 ' recent_model=' + recent[2] +
                                 ' recent_status=' + str(recent[3]))
+                  for idx, event in enumerate(perf_events[-20:], start=max(1, len(perf_events) - 19)):
+                      phase, duration, provider, model, status = event
+                      print('PERF_EVENT index=' + str(idx) +
+                            ' phase=' + phase +
+                            ' duration_ms=' + str(duration) +
+                            ' provider=' + provider +
+                            ' model=' + model +
+                            ' status=' + str(status))
               if not seen:
                   print('LOG_DIAGNOSTIC=UNAVAILABLE no readable server error logs at known paths')
               else:

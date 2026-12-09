@@ -1,17 +1,17 @@
 # Phản hồi ChatGPT mới nhất — ESC.VN
 - Ngày: 2026-12-09 (Asia/Ho_Chi_Minh)
 - Project: ESC.VN
-- Repository: ngocnhanvo/escvn-astro + ngocnhanvo/escvn-actions + webnvnesc/vps-buildweb
-- Branch: master + main
+- Repository: ngocnhanvo/escvn-actions
+- Branch: main
 - Trạng thái: DONE
 
-Tui đã kiểm tra lại trực tiếp repo và Actions. Công việc Cloudflare/CV Gateway này đã hoàn tất thật, không phải chỉ dựa vào checkpoint cũ.
+Đúng rồi ông, ảnh mới cho thấy bản production mới đã được tải sau F5.
 
-Cutover Linux vẫn PASS: run `#48235129228` xác nhận connector `linux_amd64`, Windows connector = NO, public health = PASS. HMAC WordPress ↔ Gateway run `#48235134004` cũng PASS.
+Thông báo hiện tại không còn nói subdomain sai. Nó xác nhận `template.thegioihosting.io.vn` vẫn hợp lệ và chỉ báo rằng hostname FTPS tự suy ra `ftp.template.thegioihosting.io.vn` không có IPv4 public.
 
-Cải tiến subdomain đã lên production ở Astro `6d229d5`. Build `#48243663426` PASS 16/16 test; Chromium QA `#48244701692` PASS đúng case `template.thegioihosting.io.vn`: subdomain vẫn hợp lệ, lỗi DNS chỉ được quy về FTPS host và “Cấu hình nâng cao” tự mở. SSRF/TLS/public-IPv4 guard vẫn giữ nguyên.
+Bước tiếp theo là mở “Máy chủ FTPS khác? Cấu hình nâng cao” và nhập đúng hostname FTPS do hosting cấp trong DirectAdmin/cPanel/FileZilla. Không nhập `template.thegioihosting.io.vn`, không nhập IP, và cũng không nên đoán `ftp.<subdomain>`.
 
-Hiện không còn bước kỹ thuật nào dở trong yêu cầu này.
+Sau khi nhập đúng hostname FTPS, bấm “Xem chứng chỉ FTPS để xác nhận”. Nếu hostname đúng, hệ thống sẽ chuyển sang bước fingerprint/chứng chỉ thay vì lỗi DNS này.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

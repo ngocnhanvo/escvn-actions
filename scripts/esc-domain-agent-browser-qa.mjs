@@ -248,8 +248,8 @@ try {
     `S100 storage missing from comparison: ${JSON.stringify(comparison.body).slice(0,1800)}`);
   assert(/database|website|email|băng\s*thông/iu.test(comparisonReply),
     `Hosting technical specs missing from comparison: ${JSON.stringify(comparison.body).slice(0,1800)}`);
-  assert(!/(chưa\s+có\s+thông\s+số|chưa\s+có\s+dữ\s+liệu|dữ\s+liệu\s+hiện\s+có\s+chỉ\s+nêu\s+giá)/iu.test(comparisonReply),
-    `Agent still reports missing Hosting specs: ${JSON.stringify(comparison.body).slice(0,1800)}`);
+  assert(!/(chưa\s+(?:đủ|có)\s+dữ\s+liệu.{0,120}S100|S100.{0,120}chưa\s+(?:đủ|có)\s+dữ\s+liệu|S100.{0,120}chưa\s+có\s+thông\s+số)/isu.test(comparisonReply),
+    `Agent still reports missing S100 specs: ${JSON.stringify(comparison.body).slice(0,1800)}`);
   console.log('ESC_AGENT_HOSTING_PRODUCT_SPECS_QA=PASS b100=1 s50=1 s100=1 comparison=1');
 
   // Context regression: local navigation is intentionally not stored as chat

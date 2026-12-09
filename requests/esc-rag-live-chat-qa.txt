@@ -1,2 +1,2 @@
-source_sha=dbf1af49a788d973b1fc4f71f42d4dd20481fd37
-purpose=Verify public domain registration chat returns live availability plus Member cart actions after UI deployment
+source_sha=61cccc799baf52f69dfd69b7dc6c3066439bd68c
+purpose=Verify live ESC domain legal question falls back to VNNIC without availability actions

@@ -87,6 +87,25 @@ async function probeGenericUpstreams() {
     }
   };
   const domain = 'webnvn.com';
+  const smartWhois = await timed('member-smart-whois', async () => {
+    const response = await fetch(`https://member.esc.vn/domain/checkdomain_smart.php?action=ajax_get_whois_detail&domain=${domain}`, {
+      headers: { accept: 'text/html, application/json;q=0.9, */*;q=0.8' },
+    });
+    const text = await response.text();
+    return { status: response.status, length: text.length, hasExpiry: /expiry|expiration|expire|hết hạn/i.test(text), hasDomain: /webnvn\.com/i.test(text), body: text.slice(0, 300) };
+  });
+  const smartAjaxWhois = await timed('member-smart-whois-ajax', async () => {
+    const response = await fetch(`https://member.esc.vn/domain/checkdomain_smart.php?action=ajax_get_whois_detail&domain=${domain}`, {
+      headers: {
+        accept: 'text/html, application/json;q=0.9, */*;q=0.8',
+        'x-requested-with': 'XMLHttpRequest',
+        referer: 'https://member.esc.vn/domain/checkdomain_smart.php',
+        'user-agent': 'Mozilla/5.0',
+      },
+    });
+    const text = await response.text();
+    return { status: response.status, length: text.length, hasExpiry: /expiry|expiration|expire|hết hạn/i.test(text), hasDomain: /webnvn\.com/i.test(text), body: text.slice(0, 300) };
+  });
   const memberWhois = await timed('member-whois', async () => {
     const form = new FormData();
     form.append('domain', domain);
@@ -112,7 +131,7 @@ async function probeGenericUpstreams() {
     const text = await response.text();
     return { status: response.status, length: text.length, hasExpiration: /expiration/i.test(text) };
   });
-  console.log('ESC_GENERIC_UPSTREAM_DIAG=' + JSON.stringify({ memberWhois, memberCart, rdapOrg, verisign }));
+  console.log('ESC_GENERIC_UPSTREAM_DIAG=' + JSON.stringify({ smartWhois, smartAjaxWhois, memberWhois, memberCart, rdapOrg, verisign }));
 }
 
 const browser = await chromium.launch({ headless: true });

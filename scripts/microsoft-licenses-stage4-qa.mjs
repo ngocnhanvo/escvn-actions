@@ -75,6 +75,8 @@ async function capture(browser,locale,device){
   catch(err){check(locale+'_'+device+'_screenshot',false,'screenshot saved',String(err).slice(0,200));}
   report.surfaces.push({...s,text:s.text.slice(0,12000)});
   console.log('STAGE4_SURFACE '+JSON.stringify({locale,device,http:s.http,lang:s.htmlLang,h1:s.h1,headings:s.headings.length,images:s.imgs.length,links:s.links.length,width:s.clientWidth,scrollWidth:s.scrollWidth}));
+  console.log('STAGE4_IMAGES '+JSON.stringify({locale,device,images:s.imgs.map(x=>({path:x.path,src:x.src,loaded:x.complete&&x.naturalWidth>0}))}));
+  console.log('STAGE4_FAQ_DIAG '+JSON.stringify({locale,device,containsFaqEn:s.faqEnMention,containsFaqVi:s.faqViMention,headings:s.headings.slice(-8),faqText:s.text.slice(-1800)}));
   return s;
  }finally{await context.close();}
 }

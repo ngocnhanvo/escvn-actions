@@ -134,6 +134,45 @@ async function probeGenericUpstreams() {
   console.log('ESC_GENERIC_UPSTREAM_DIAG=' + JSON.stringify({ smartWhois, smartAjaxWhois, memberWhois, memberCart, rdapOrg, verisign }));
 }
 
+async function probeMemberSmart(domain) {
+  const url = new URL('https://member.esc.vn/domain/checkdomain_smart.php');
+  url.searchParams.set('action', 'ajax_get_whois_detail');
+  url.searchParams.set('domain', domain);
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: { accept: 'application/json, text/html;q=0.9, */*;q=0.8' },
+    redirect: 'follow',
+  });
+  const raw = await response.text();
+  let parsed = null;
+  try { parsed = JSON.parse(raw); } catch {}
+  const compact = parsed && typeof parsed === 'object'
+    ? {
+        keys: Object.keys(parsed),
+        status: parsed.status,
+        success: parsed.success,
+        domain: parsed.domain,
+        is_html: parsed.is_html,
+        dataType: typeof parsed.data,
+        dataKeys: parsed.data && typeof parsed.data === 'object' ? Object.keys(parsed.data) : [],
+        raw_whois: typeof parsed.raw_whois === 'string' ? parsed.raw_whois.slice(0, 500) : undefined,
+        whois: typeof parsed.whois === 'string' ? parsed.whois.slice(0, 500) : undefined,
+        html: typeof parsed.html === 'string' ? parsed.html.slice(0, 500) : undefined,
+        detail: typeof parsed.detail === 'string' ? parsed.detail.slice(0, 500) : undefined,
+        data: typeof parsed.data === 'string' ? parsed.data.slice(0, 500) : parsed.data,
+      }
+    : raw.slice(0, 1000);
+  console.log('ESC_MEMBER_SMART_RAW=' + JSON.stringify({
+    domain,
+    httpStatus: response.status,
+    contentType: response.headers.get('content-type'),
+    payload: compact,
+  }));
+}
+
+await probeMemberSmart('esc.vn');
+await probeMemberSmart('webnvn.com');
+
 const browser = await chromium.launch({ headless: true });
 try {
   await probeGenericUpstreams();

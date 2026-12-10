@@ -1,2 +1,2 @@
-source_sha=eb483ee58fafbde782769b6c9f70890103e330eb
-reason=Re-run production ESC AI Admin Agent QA with a validated PNG vision fixture
+source_sha=0af9bb6289f064a7529cdebf50786da9723097d6
+reason=Release completed ESC AI Admin Agent UI result links and expanded production QA coverage

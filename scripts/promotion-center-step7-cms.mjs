@@ -127,6 +127,27 @@ async function main(){
 
       await page.goto(HOST+'/wp-admin/post.php?post='+PAGE_ID+'&action=edit',{waitUntil:'domcontentloaded',timeout:60000});
       assert.equal(await page.locator('input[name=post_ID]').inputValue(),String(PAGE_ID),'Classic editor opened wrong Page');
+
+      // Respect WordPress post locking. Never take over another editor's live
+      // session. A stale lock normally expires by itself; retry for a bounded
+      // window and abort with no CMS write if another editor keeps heartbeating.
+      const lock=page.locator('#post-lock-dialog');
+      let lockDetected=false,lockText='';
+      const lockDeadline=Date.now()+180000;
+      while(await lock.isVisible().catch(()=>false)){
+        lockDetected=true;
+        lockText=plain(await lock.innerText().catch(()=>'')).slice(0,220);
+        evidence.checks.postLock={detected:true,waiting:true,text:lockText};
+        save();
+        if(Date.now()>=lockDeadline)break;
+        await page.waitForTimeout(15000);
+        await page.reload({waitUntil:'domcontentloaded',timeout:60000});
+        assert.equal(await page.locator('input[name=post_ID]').inputValue(),String(PAGE_ID),'Classic editor reloaded wrong Page');
+      }
+      assert.ok(!await lock.isVisible().catch(()=>false),'Page 606 remains locked by an active editor; refusing takeover');
+      evidence.checks.postLock={detected:lockDetected,cleared:true,text:lockText};
+      save();
+
       const field=page.locator('#content');
       await field.waitFor({state:'attached',timeout:20000});
       await page.waitForFunction(

@@ -157,15 +157,15 @@ function verifyTable(table, pages) {
 }
 
 function writeIsolatedRoute(table) {
-  const dataFile = path.join(sourceDir, 'src/data/__promotion-step6.json');
-  const routeFile = path.join(sourceDir, 'src/pages/__promotion-step6.astro');
+  const dataFile = path.join(sourceDir, 'src/data/promotion-step6-qa.json');
+  const routeFile = path.join(sourceDir, 'src/pages/promotion-step6-qa.astro');
   fs.writeFileSync(dataFile, JSON.stringify(table, null, 2));
 
   const route = [
     '---',
     "import '@/styles/global.css';",
     "import PromotionCenter from '@/astro/tablepress/Khuyenmai_00.astro';",
-    "import raw from '@/data/__promotion-step6.json';",
+    "import raw from '@/data/promotion-step6-qa.json';",
     "import { transformTableData } from '@/lib/wordpress/tablepress/getData';",
     '',
     'const data = await transformTableData(',
@@ -224,8 +224,8 @@ function findStaticRoot() {
   ];
   for (const root of candidates) {
     const routeCandidates = [
-      path.join(root, '__promotion-step6', 'index.html'),
-      path.join(root, '__promotion-step6.html')
+      path.join(root, 'promotion-step6-qa', 'index.html'),
+      path.join(root, 'promotion-step6-qa.html')
     ];
     if (routeCandidates.some(file => fs.existsSync(file))) return root;
   }
@@ -338,7 +338,7 @@ async function testViewport(browser, table, name, viewport) {
   });
   page.on('pageerror', error => pageErrors.push(String(error)));
 
-  const url = 'http://127.0.0.1:4321/__promotion-step6';
+  const url = 'http://127.0.0.1:4321/promotion-step6-qa';
   try {
     await page.goto(url, { waitUntil: 'networkidle', timeout: 120000 });
     const root = page.locator('#esc-promotion-center');
@@ -537,7 +537,7 @@ async function main() {
     };
     saveEvidence();
 
-    await waitForStaticServer('http://127.0.0.1:4321/__promotion-step6');
+    await waitForStaticServer('http://127.0.0.1:4321/promotion-step6-qa');
 
     const browser = await chromium.launch({ headless: true });
     try {

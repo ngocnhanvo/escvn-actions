@@ -1,0 +1,223 @@
+name: Deploy ESC AI Connector
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['requests/wordpress-ai-connector-deploy.txt']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: escvn-wordpress-ai-connector
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      source_sha: ${{ steps.request.outputs.source_sha }}
+    steps:
+      - name: Validate required secrets
+        shell: bash
+        env:
+          SOURCE_REPO_PAT: ${{ secrets.SOURCE_REPO_PAT }}
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          WP_ADMIN_URL: ${{ secrets.WP_ADMIN_URL }}
+        run: |
+          set -euo pipefail
+          for key in SOURCE_REPO_PAT FTP_SERVER FTP_USERNAME FTP_PASSWORD WP_ADMIN_URL; do
+            test -n "${!key}"
+          done
+          test "$(python3 - <<'PY'
+          import os
+          from urllib.parse import urlparse
+          raw=os.environ['WP_ADMIN_URL'].strip()
+          parsed=urlparse(raw if '://' in raw else 'https://'+raw)
+          print(parsed.hostname or '')
+          PY
+          )" = "admin.esc.vn"
+
+      - name: Checkout deployment request
+        uses: actions/checkout@v4
+        with:
+          path: control
+          persist-credentials: false
+
+      - name: Read requested source revision
+        id: request
+        shell: bash
+        run: |
+          set -euo pipefail
+          file="control/requests/wordpress-ai-connector-deploy.txt"
+          test -f "$file"
+          sha="$(sed -n 's/^source_sha=//p' "$file" | tail -1 | tr -d '\r')"
+          printf '%s' "$sha" | grep -Eq '^[0-9a-f]{40}$'
+          echo "source_sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout ESC WordPress source
+        uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-php
+          ref: master
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          path: source
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          tools: none
+
+      - name: Verify exact source and regression
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ steps.request.outputs.source_sha }}
+        run: |
+          set -euo pipefail
+          actual="$(git -C source rev-parse HEAD)"
+          echo "escvn-php@master $actual"
+          test "$actual" = "$EXPECTED_SHA"
+          php -l source/wp-content/mu-plugins/esc-ai-connector.php
+          php -l source/wp-content/mu-plugins/tests/esc-ai-connector-regression.php
+          php source/wp-content/mu-plugins/tests/esc-ai-connector-regression.php source/wp-content/mu-plugins/esc-ai-connector.php
+
+      - name: Fetch pinned official MCP Adapter v0.7.2
+        id: adapter
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://github.com/WordPress/mcp-adapter/releases/download/v0.7.2/mcp-adapter.zip"
+          expected="baab734f26bd347a87947d141bb0728a8594ab7f17af03d2ae2e95e31d828b5b"
+          rm -rf /tmp/esc-mcp /tmp/mcp-adapter.zip
+          mkdir -p /tmp/esc-mcp
+          curl -fsSL --retry 3 --retry-delay 2 "$url" -o /tmp/mcp-adapter.zip
+          echo "$expected  /tmp/mcp-adapter.zip" | sha256sum -c -
+          unzip -q /tmp/mcp-adapter.zip -d /tmp/esc-mcp
+          dir="$(find /tmp/esc-mcp -maxdepth 3 -type f -name mcp-adapter.php -printf '%h\n' | head -1)"
+          test -n "$dir"
+          grep -Fq 'Version:           0.7.2' "$dir/mcp-adapter.php"
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+
+      - name: Install FTP client
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lftp
+
+      - name: Stage and activate MCP Adapter plus ESC connector
+        shell: bash
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_PROTOCOL: ${{ vars.FTP_PROTOCOL }}
+          MCP_DIR: ${{ steps.adapter.outputs.dir }}
+        run: |
+          set -euo pipefail
+          protocol="${FTP_PROTOCOL:-ftp}"
+          case "$protocol" in ftp|ftps|sftp) ;; *) echo "Unsupported FTP protocol"; exit 1;; esac
+          root="/domains/admin.esc.vn/public_html"
+          plugins="$root/wp-content/plugins"
+          mu="$root/wp-content/mu-plugins"
+          stage_plugin=".mcp-adapter-$GITHUB_RUN_ID"
+          backup_plugin=".mcp-adapter-backup-$GITHUB_RUN_ID"
+          stage_connector=".esc-ai-connector-$GITHUB_RUN_ID.tmp"
+          backup_connector=".esc-ai-connector-$GITHUB_RUN_ID.bak"
+          endpoint="$protocol://$FTP_SERVER"
+
+          lftp -u "$FTP_USERNAME","$FTP_PASSWORD" "$endpoint" <<LFTP
+          set cmd:fail-exit yes
+          set net:max-retries 5
+          set net:timeout 45
+          set ssl:verify-certificate no
+          mkdir -p "$plugins/$stage_plugin"
+          mirror -R --delete --parallel=4 "$MCP_DIR/" "$plugins/$stage_plugin/"
+          put "source/wp-content/mu-plugins/esc-ai-connector.php" -o "$mu/$stage_connector"
+          get "$plugins/$stage_plugin/mcp-adapter.php" -o /tmp/mcp-adapter-stage.php
+          get "$mu/$stage_connector" -o /tmp/esc-ai-connector-stage.php
+          set cmd:fail-exit no
+          mv "$plugins/mcp-adapter" "$plugins/$backup_plugin"
+          mv "$mu/esc-ai-connector.php" "$mu/$backup_connector"
+          set cmd:fail-exit yes
+          mv "$plugins/$stage_plugin" "$plugins/mcp-adapter"
+          mv "$mu/$stage_connector" "$mu/esc-ai-connector.php"
+          get "$plugins/mcp-adapter/mcp-adapter.php" -o /tmp/mcp-adapter-live.php
+          get "$mu/esc-ai-connector.php" -o /tmp/esc-ai-connector-live.php
+          bye
+          LFTP
+
+          cmp "$MCP_DIR/mcp-adapter.php" /tmp/mcp-adapter-stage.php
+          cmp "$MCP_DIR/mcp-adapter.php" /tmp/mcp-adapter-live.php
+          cmp source/wp-content/mu-plugins/esc-ai-connector.php /tmp/esc-ai-connector-stage.php
+          cmp source/wp-content/mu-plugins/esc-ai-connector.php /tmp/esc-ai-connector-live.php
+          echo "MCP Adapter and ESC AI Connector deployed and byte-verified."
+
+      - name: REST route smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          body='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"route-smoke","version":"1.0"}}}'
+          code="$(curl -sS -o /tmp/esc-ai-route.json -w '%{http_code}' -X POST             'https://admin.esc.vn/wp-json/mcp/esc-ai-content'             -H 'Content-Type: application/json' -H 'Accept: application/json' --data "$body")"
+          case "$code" in 401|403) ;; *) echo "Unexpected scoped route status: $code"; cat /tmp/esc-ai-route.json; exit 1;; esac
+          default_code="$(curl -sS -o /tmp/esc-ai-default.json -w '%{http_code}' -X POST             'https://admin.esc.vn/wp-json/mcp/mcp-adapter-default-server'             -H 'Content-Type: application/json' -H 'Accept: application/json' --data "$body")"
+          test "$default_code" = "404"
+          echo "Scoped MCP route exists and generic default server is disabled."
+
+  qa:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install matching Playwright driver
+        run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0
+      - name: Run authenticated ESC AI Connector production QA
+        env:
+          WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
+          WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$WP_ADMIN_USERNAME"
+          test -n "$WP_ADMIN_PASSWORD"
+          node scripts/wordpress-ai-connector-qa.mjs
+
+  finalize:
+    needs: [deploy, qa]
+    if: ${{ always() && needs.deploy.result == 'success' && needs.qa.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Remove deployment backups after QA PASS
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_PROTOCOL: ${{ vars.FTP_PROTOCOL }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lftp
+          protocol="${FTP_PROTOCOL:-ftp}"
+          root="/domains/admin.esc.vn/public_html"
+          endpoint="$protocol://$FTP_SERVER"
+          lftp -u "$FTP_USERNAME","$FTP_PASSWORD" "$endpoint" <<LFTP
+          set cmd:fail-exit no
+          set ssl:verify-certificate no
+          rm -r "$root/wp-content/plugins/.mcp-adapter-backup-$GITHUB_RUN_ID"
+          rm "$root/wp-content/mu-plugins/.esc-ai-connector-$GITHUB_RUN_ID.bak"
+          bye
+          LFTP
+          echo "Deployment backups cleaned after authenticated QA PASS."

@@ -5,27 +5,16 @@
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
 
-ChatGPT không đăng nhập WordPress bằng cách tự gõ username/password. Cách đúng là OAuth.
+Đúng, nếu đi theo hướng **ESC Plugin được publish trong Plugin Directory + OAuth đăng nhập ESC**, thì **không bắt buộc mỗi nhân viên phải có ChatGPT Business**.
 
-Luồng thực tế:
-1. Nhân viên cài plugin ESC trong ChatGPT.
-2. Lần đầu gọi tool cần quyền ghi, ESC MCP trả về yêu cầu OAuth.
-3. ChatGPT hiện nút Connect ESC.
-4. Nhân viên bấm Connect, trình duyệt mở trang authorize trên admin.esc.vn.
-5. Nếu chưa đăng nhập WordPress, nhân viên đăng nhập như bình thường; nếu đã có session thì chỉ cần xác nhận cấp quyền.
-6. ESC redirect về callback của ChatGPT bằng authorization code một lần.
-7. ChatGPT đổi code lấy access token và dùng Bearer token cho các lần gọi tool sau.
-8. ESC đọc token, map sub → WordPress user ID và vẫn kiểm tra current_user_can() cho draft/update/publish.
+Phân biệt:
+- Nếu nhân viên phải tự vào ChatGPT và **Add custom MCP server** bằng URL ESC thì hiện tính năng custom MCP đầy đủ dành cho Business và Enterprise/Edu.
+- Nếu ESC làm thành **plugin chính thức/public** trong Plugin Directory, Plugin Directory có trên các gói ChatGPT; việc cài một plugin cụ thể vẫn phụ thuộc plan/workspace/region. Vì vậy Plus có thể dùng plugin nếu plugin đó được OpenAI phân phối cho plan đó.
 
-Mật khẩu WordPress không đi qua ChatGPT/GitHub. ChatGPT chỉ giữ token được cấp sau khi user đồng ý.
+Kiến trúc mong muốn cho ESC là hướng thứ hai:
+ChatGPT cá nhân/Plus của nhân viên → cài ESC Plugin → Connect ESC → OAuth vào admin.esc.vn → thao tác bằng quyền WordPress của chính nhân viên.
 
-Để làm được, ESC cần một MCP/plugin endpoint và OAuth 2.1 server: protected-resource metadata, OAuth discovery metadata, authorize/token endpoints, PKCE S256 và các scope như posts:write/posts:publish. ChatGPT chỉ hiện UI đăng nhập khi server khai báo oauth2 và trả challenge phù hợp.
-
-Cần đính chính thông tin trước: hệ Plugin Directory hiện tại có trên các gói ChatGPT; khả năng cài từng plugin còn phụ thuộc plan/workspace/region. Vì vậy hướng ESC Plugin + OAuth khả thi hơn việc bắt nhân viên có GitHub.
-
-Kiến trúc đích:
-ChatGPT → ESC Plugin/MCP → OAuth đăng nhập admin.esc.vn → WordPress user → thao tác bài viết.
-GitHub Actions không cần nằm trong đường runtime đăng bài.
+Như vậy Business không phải điều kiện kiến trúc. Tuy nhiên trước khi triển khai production, cần xác minh ESC Plugin sau khi publish thực sự được bật cho Plus/Free/Go mà công ty muốn hỗ trợ; OpenAI không cam kết mọi plugin đều có trên mọi plan.
 
 Lưu báo cáo: SAVED.
 

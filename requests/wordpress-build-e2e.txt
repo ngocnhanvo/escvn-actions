@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Fix Promotion Center banner images
-astro_sha=9064af9f84c53616a7b3c42f6208ae3faaa484c5
+reason=Move promotion filters below other offers
+astro_sha=a99d799dee83f16681182035a3db549125a2cae6
 force=1
-attempt=3
+attempt=4

@@ -5,30 +5,19 @@
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
 
-Với **ChatGPT** thì cần sửa lại hướng dẫn trước: **Application Password/Basic Auth hiện không phải cơ chế phù hợp để kết nối custom MCP trực tiếp vào ChatGPT**.
+Tui đã nói sai ở lượt trước khi bảo ChatGPT Plus dùng được ESC custom MCP trực tiếp.
 
-Theo tài liệu OpenAI hiện tại:
-- Full custom MCP có thao tác ghi hiện dành cho **ChatGPT Business và Enterprise/Edu** trên web.
-- ChatGPT custom MCP hỗ trợ **OAuth, No authentication hoặc OAuth/no-auth mixed**.
-- ChatGPT không hỗ trợ gửi custom API key/credential kiểu Application Password cho MCP như một cơ chế xác thực người dùng.
-- Với dữ liệu riêng và write action, OpenAI khuyến nghị OAuth 2.1; mỗi user tự đăng nhập/ủy quyền, token của user đó được gắn vào từng tool call.
+Nguyên nhân là tui đã nhầm giữa hai loại:
+- **Connector/MCP có sẵn đã được OpenAI cung cấp hoặc duyệt:** Plus có thể dùng một số connector loại này.
+- **Custom MCP server tự xây như ESC:** tài liệu OpenAI hiện tại ghi full custom MCP support dành cho **Business và Enterprise/Edu**; Pro chỉ có thể kết nối custom MCP ở mức read/fetch. Plus không có quyền thêm custom MCP server ESC theo cơ chế này.
 
-Vì tài khoản hiện tại là **Plus**, để nhân viên ESC có thể nói “đăng bài này lên admin.esc.vn” ngay trong ChatGPT thì hướng phù hợp là:
+Vì ESC cần **write action** (tạo/sửa/đăng bài), Plus không đáp ứng mục tiêu ban đầu. Hướng đúng cho ChatGPT là dùng **Business** và OAuth 2.1 per-user.
 
-1. Dùng **ChatGPT Business** (hoặc Enterprise/Edu).
-2. Nâng ESC AI Connector từ Basic Auth/Application Password sang **OAuth 2.1 per-user**.
-3. Mỗi nhân viên đăng nhập/ủy quyền bằng chính tài khoản WordPress của họ.
-4. Trong ChatGPT: **Plugins → + → Add custom MCP server**.
-5. Server URL: `https://admin.esc.vn/wp-json/mcp/esc-ai-content`.
-6. Authentication: **OAuth**.
-7. Create as a plugin → Install.
-8. Trong chat gõ `@ESC` rồi yêu cầu tạo bài nháp/đăng bài.
+Sai ở đây là do tui suy từ việc “Plus có MCP connector” thành “Plus thêm được custom MCP ESC”, trong khi hai khả năng này khác nhau.
 
-Như vậy vẫn giữ đúng yêu cầu ban đầu: **không dùng tài khoản chung**, quyền tạo/publish vẫn theo user WordPress thực tế.
-
-Application Password hiện đã tạo vẫn có thể giữ cho các MCP client khác có hỗ trợ Basic Auth; riêng ChatGPT nên dùng OAuth.
-
-Nếu tiếp tục triển khai cho ChatGPT, bước kỹ thuật tiếp theo là sửa ESC AI Connector để thêm OAuth 2.1 mà vẫn có thể giữ tương thích Basic Auth cho client khác.
+Nguồn kiểm tra:
+- OpenAI Help: Connecting custom MCP servers in ChatGPT
+- OpenAI Business release notes: một số MCP access connectors có sẵn cho Plus/Pro/Business/Enterprise/Edu
 
 Lưu báo cáo: SAVED.
 Chế độ code: auto-build

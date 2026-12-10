@@ -223,6 +223,13 @@ async function builderQa(browser,user,pass){
     await dialog.waitFor({state:'visible',timeout:20000});
     const input=dialog.locator('[data-esc-item-field="badge"]');
     await input.waitFor({state:'visible',timeout:20000});
+    const linkInput=dialog.locator('[data-esc-item-field="link"]');
+    if(await linkInput.count()){
+      const linkType=(await linkInput.getAttribute('type'))||'text';
+      evidence.builder.linkInputType=linkType;
+      assert.notEqual(linkType,'url','Builder relative link field still uses native URL validation');
+      save();
+    }
     await input.fill(value);
     await page.waitForFunction(()=>{
       const confirm=document.getElementById('esc-vb-item-confirm');

@@ -141,8 +141,28 @@ try {
     const detailPanel = page.locator('#vcs-last-build-details');
     if (!(await detailPanel.isVisible())) throw Error('Latest build detail panel did not open');
     const detailText = await detailPanel.innerText();
-    for (const marker of ['Kết quả', 'Thông báo', 'Tổng thời gian', 'Loại build', 'Đường build', 'Người kích hoạt', 'Source SHA', 'Run / log']) {
+    for (const marker of [
+      'Kết quả', 'Thông báo', 'Tổng thời gian', 'Thời gian từng công đoạn',
+      'Preflight VPS', 'Đồng bộ source Git', 'Dependencies', 'Astro build',
+      'Kiểm tra release', 'Chuẩn bị release', 'Chuẩn bị delta',
+      'Đóng gói + kiểm tra ZIP', 'Upload runtime env', 'Upload ZIP',
+      'Giải nén / kích hoạt', 'Smoke production',
+      'Loại build', 'Đường build', 'Người kích hoạt', 'Source SHA', 'Run / log'
+    ]) {
       if (!detailText.includes(marker)) throw Error('Latest build detail missing field: ' + marker);
+    }
+    const phaseMs = latest.phase_ms && typeof latest.phase_ms === 'object' ? latest.phase_ms : {};
+    if (Object.keys(phaseMs).length) {
+      for (const key of [
+        'preflight', 'source_sync', 'dependencies', 'astro_build',
+        'production_validation', 'release_staging', 'delta_prepare',
+        'zip_package', 'runtime_env_upload', 'zip_upload', 'activation',
+        'production_smoke'
+      ]) {
+        if (!Number.isInteger(phaseMs[key]) || phaseMs[key] < 0)
+          throw Error('Latest build phase metric invalid: ' + key);
+      }
+      console.log('ESC_LATEST_BUILD_PHASE_TIMINGS_MS=' + JSON.stringify(phaseMs));
     }
     if (!['success','failure','completed'].includes(String(latest.status || '')))
       throw Error('Unexpected terminal latest build status: ' + String(latest.status || ''));

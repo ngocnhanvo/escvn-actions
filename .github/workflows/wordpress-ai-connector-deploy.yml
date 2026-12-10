@@ -88,9 +88,10 @@ jobs:
           php -l source/wp-content/mu-plugins/tests/esc-ai-connector-regression.php
           php -l source/wp-content/mu-plugins/tests/esc-ai-github-bridge-regression.php
           php -l source/wp-content/mu-plugins/tests/esc-ai-oauth-regression.php
+          python3 -m py_compile source/wp-content/mu-plugins/esc-ai-oauth/patch-chatgpt-cimd.py
           php source/wp-content/mu-plugins/tests/esc-ai-connector-regression.php source/wp-content/mu-plugins/esc-ai-connector.php
           php source/wp-content/mu-plugins/tests/esc-ai-github-bridge-regression.php source/wp-content/mu-plugins/esc-ai-github-bridge.php
-          php source/wp-content/mu-plugins/tests/esc-ai-oauth-regression.php source/wp-content/mu-plugins/esc-ai-oauth.php source/wp-content/mu-plugins/esc-ai-oauth/composer.json
+          php source/wp-content/mu-plugins/tests/esc-ai-oauth-regression.php source/wp-content/mu-plugins/esc-ai-oauth.php source/wp-content/mu-plugins/esc-ai-oauth/composer.json source/wp-content/mu-plugins/esc-ai-oauth/patch-chatgpt-cimd.py
 
       - name: Fetch pinned official MCP Adapter v0.7.2
         id: adapter
@@ -128,6 +129,11 @@ jobs:
               raise SystemExit(f'Unexpected wp-media/mcp-oauth version: {versions}')
           print('Pinned MCP OAuth runtime ready:', versions)
           PY
+          python3 /tmp/esc-ai-oauth/patch-chatgpt-cimd.py /tmp/esc-ai-oauth/vendor/wp-media/mcp-oauth
+          php -l /tmp/esc-ai-oauth/vendor/wp-media/mcp-oauth/inc/Auth/CimdResolver.php
+          php -l /tmp/esc-ai-oauth/vendor/wp-media/mcp-oauth/inc/Auth/ClaudeClientVerifier.php
+          grep -Fq 'ESC ChatGPT CIMD compatibility' /tmp/esc-ai-oauth/vendor/wp-media/mcp-oauth/inc/Auth/CimdResolver.php
+          grep -Fq "token_endpoint_auth_methods_supported" /tmp/esc-ai-oauth/vendor/wp-media/mcp-oauth/inc/Auth/ClaudeClientVerifier.php
           echo "dir=/tmp/esc-ai-oauth" >> "$GITHUB_OUTPUT"
 
       - name: Install FTP client

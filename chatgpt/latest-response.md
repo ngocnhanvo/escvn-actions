@@ -4,17 +4,32 @@
 - Project: ESC.VN
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
-- Trạng thái: ESC AI Connector production PASS
 
-Xong rồi ông. Tính năng **ESC AI Connector** đã được triển khai production trên `admin.esc.vn`.
+Có Application Password rồi thì bước tiếp theo là **gắn tài khoản đó vào AI client hỗ trợ MCP**.
 
-Nhân viên dùng như sau: đăng nhập **tài khoản WordPress của chính họ** → **Công cụ → Kết nối AI** → đặt tên AI/thiết bị → **Tạo kết nối** → copy Endpoint, Username và Application Password (mật khẩu chỉ hiện một lần). Endpoint là `https://admin.esc.vn/wp-json/mcp/esc-ai-content`.
+Điền như sau:
 
-Mỗi credential chỉ được dùng cho MCP endpoint này, không gọi được REST API WordPress khác. Quyền vẫn theo đúng user WordPress; tạo bài mặc định **Draft**, chỉ user có `publish_posts` mới publish được. Có audit log và thu hồi từng connection riêng.
+1. **MCP Server / Remote MCP URL**  
+   `https://admin.esc.vn/wp-json/mcp/esc-ai-content`
 
-Source PHP: `c15c2e83f23351de0316269dba583d8fe8942d95`. MCP Adapter chính thức: `v0.7.2`. Production run #48573608499: deploy PASS, authenticated QA PASS (identity, scoped auth, draft/update/SEO, publish dry-run, cleanup=0), finalize PASS. Cleanup cuối xác nhận xóa 5 backup MCP + 6 backup connector, `remaining=0`, file bảo trì tự xóa.
+2. **Authentication**  
+   Chọn **Basic Auth**.
 
-Run: https://github.com/ngocnhanvo/escvn-actions/actions/runs/48573608499
+3. **Username**  
+   Username WordPress của chính nhân viên đó.
+
+4. **Password**  
+   Dán **Application Password** vừa tạo, không dùng mật khẩu đăng nhập WordPress thông thường.
+
+Sau khi Connect thành công, AI sẽ thấy các tool ESC đã cấp. Có thể test bằng:
+- “Cho biết tôi đang kết nối bằng tài khoản WordPress nào.”
+- “Tạo cho tôi một bài viết nháp tiêu đề Test AI Connector.”
+
+Bài mới mặc định là **Draft**; quyền publish vẫn theo đúng quyền WordPress của user đó.
+
+Nếu AI client chỉ cho nhập Header thay vì Basic Auth thì có thể cấu hình Authorization tương đương, nhưng **không nên gửi Application Password vào chat**.
+
+Nếu ông nói ông đang dùng **ChatGPT, Claude, Gemini, Cursor hay VS Code**, tui có thể chỉ đúng từng ô phải điền cho client đó.
 
 Lưu báo cáo: SAVED.
 Chế độ code: auto-build

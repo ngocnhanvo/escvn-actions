@@ -1,20 +1,22 @@
-# Phản hồi ChatGPT mới nhất — ESC.VN
+# ChatGPT Latest Response
 
-- Ngày: 2026-12-10 (Asia/Ho_Chi_Minh)
+- Thời điểm: 2026-12-10T23:47:08+07:00
 - Project: ESC.VN
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
 
-Đúng, vẫn dùng `ngocnhanvo/escvn-actions` làm lớp command bridge/Actions cho ESC.
+Hoàn tất rồi bạn.
 
-Kiến trúc:
-`ChatGPT web → escvn-actions → GitHub-hosted runner → admin.esc.vn MCP/API → WordPress`
+Bridge hiện chạy đúng luồng `ChatGPT web → GitHub (ciphertext) → GitHub Actions OIDC → admin.esc.vn → WordPress user đã pairing`.
 
-Không cần tạo repo Actions mới và không cần self-hosted runner trên hosting WordPress. Nên bổ sung workflow/script riêng trong `escvn-actions` cho AI publishing, giữ tách biệt với các workflow deploy/build hiện có nhưng vẫn trong cùng repo.
+- Backend production: `escvn-php@bff9041`; run deploy `#48594783388` SUCCESS cả deploy, QA production và finalize. QA live xác nhận GitHub bridge key/auth bootstrap, identity đúng user, scoped auth, draft/update/SEO, publish dry-run và cleanup sạch. Backup cuối: `plugin=1 connector=1 bridge=1 remaining=0 self_removed=true`.
+- Client path: key-sync `#48597039887` SUCCESS; public-key snapshot hiện hành có `kid=37eb9b…91530`; encrypted-client smoke PASS. Architecture CI `#48597039882` cũng SUCCESS.
+- Đã bổ sung snapshot public key, helper mã hóa Node/Python và tài liệu `docs/ESC_AI_PUBLISHING_BRIDGE.md`.
 
-Quyền thật, mapping user và kiểm tra capability vẫn nằm ở `admin.esc.vn`; `escvn-actions` chỉ làm transport/orchestration.
+Nhân viên chỉ cần đăng nhập WordPress → **Công cụ → Kết nối AI GitHub** → tạo mã ghép nối 10 phút → đưa mã cho ChatGPT đã kết nối GitHub. Sau đó GitHub chỉ lưu ciphertext; không cần đưa Application Password vào repo, và quyền publish vẫn theo đúng tài khoản WordPress riêng của nhân viên.
 
 Lưu báo cáo: SAVED.
+
 Chế độ code: auto-build
 Cổng ghi source: bypass
 Trạng thái: DONE — hoàn tất

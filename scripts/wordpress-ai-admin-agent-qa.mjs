@@ -48,7 +48,7 @@ async function verifyUiAndBootstrap() {
   await page.goto(`${base}/wp-admin/admin.php?page=esc-ai-admin-agent`, { waitUntil: 'domcontentloaded' });
   await page.getByRole('heading', { name: 'ESC AI', exact: true }).waitFor();
   await page.locator('#esc-ai-admin-input').waitFor();
-  await page.locator('#esc-ai-admin-file').waitFor();
+  await page.locator('#esc-ai-admin-file').waitFor({ state: 'attached' });
   await page.getByRole('button', { name: 'Gửi', exact: true }).waitFor();
   const cfg = await page.evaluate(() => window.ESC_AI_ADMIN || null);
   assert(cfg?.rest?.includes('/wp-json/esc-ai-agent/v1'), 'Admin agent REST base missing');

@@ -1,21 +1,21 @@
 # ChatGPT Latest Response
 
-- Thời điểm: 2026-12-10T23:47:08+07:00
+- Thời điểm: 2026-12-10 (Asia/Ho_Chi_Minh)
 - Project: ESC.VN
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
 
-Hoàn tất rồi bạn.
+Đúng bạn. Với **bridge hiện tại**, mỗi nhân viên cần có **GitHub account riêng và kết nối GitHub đó với ChatGPT của họ**.
 
-Bridge hiện chạy đúng luồng `ChatGPT web → GitHub (ciphertext) → GitHub Actions OIDC → admin.esc.vn → WordPress user đã pairing`.
+“Mã ghép nối” hoạt động như sau: nhân viên đăng nhập `admin.esc.vn` bằng tài khoản WordPress của mình → tạo mã 10 phút → dán mã đó vào ChatGPT. ChatGPT dùng GitHub account đang kết nối để gửi request; WordPress ghi nhớ ánh xạ:
 
-- Backend production: `escvn-php@bff9041`; run deploy `#48594783388` SUCCESS cả deploy, QA production và finalize. QA live xác nhận GitHub bridge key/auth bootstrap, identity đúng user, scoped auth, draft/update/SEO, publish dry-run và cleanup sạch. Backup cuối: `plugin=1 connector=1 bridge=1 remaining=0 self_removed=true`.
-- Client path: key-sync `#48597039887` SUCCESS; public-key snapshot hiện hành có `kid=37eb9b…91530`; encrypted-client smoke PASS. Architecture CI `#48597039882` cũng SUCCESS.
-- Đã bổ sung snapshot public key, helper mã hóa Node/Python và tài liệu `docs/ESC_AI_PUBLISHING_BRIDGE.md`.
+`GitHub của nhân viên A ↔ WordPress nhân viên A`.
 
-Nhân viên chỉ cần đăng nhập WordPress → **Công cụ → Kết nối AI GitHub** → tạo mã ghép nối 10 phút → đưa mã cho ChatGPT đã kết nối GitHub. Sau đó GitHub chỉ lưu ciphertext; không cần đưa Application Password vào repo, và quyền publish vẫn theo đúng tài khoản WordPress riêng của nhân viên.
+Sau này mọi bài do AI gửi sẽ chạy bằng quyền WordPress của A.
 
-Lưu báo cáo: SAVED.
+Nếu dùng **một GitHub chung** cho cả công ty thì mất ý nghĩa nhận diện từng nhân viên, nên tui không khuyến nghị.
+
+Nếu mục tiêu của ông là **nhân viên không cần biết/dùng GitHub**, thì kiến trúc hiện tại hơi bất tiện. Khi đó nên đổi sang bridge tập trung của ESC: nhân viên chỉ cần WordPress + ChatGPT, còn GitHub là tài khoản kỹ thuật phía sau.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

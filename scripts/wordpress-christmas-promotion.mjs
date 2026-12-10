@@ -308,14 +308,15 @@ async function migratePromotionTable() {
     const rows=await page.evaluate(({html,specs})=>{
       const doc=new DOMParser().parseFromString(html,'text/html');
       const normalize=v=>(v||'').replace(/\s+/g,' ').trim();
-      const headings=[...doc.querySelectorAll('h2')].filter(h=>!h.closest('.esc-modal-content'));
+      const headings=[...doc.querySelectorAll('h2,h3')].filter(h=>!h.closest('.esc-modal-content'));
       const toIso=v=>{const m=v.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);return m?(m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0')):'';};
       return specs.map(spec=>{
         const hs=headings.filter(h=>normalize(h.textContent)===spec.title);
         if(hs.length!==1)throw new Error('Promotion heading mismatch: '+spec.title);
         const h=hs[0];
-        const card=h.parentElement?.parentElement?.parentElement;
-        if(!card)throw new Error('Promotion card missing: '+spec.title);
+        let card=h.parentElement;
+        while(card&&card!==doc.body&&!Array.from(card.querySelectorAll('a[href]')).some(a=>/đăng ký ngay/i.test(normalize(a.textContent))))card=card.parentElement;
+        if(!card||card===doc.body)throw new Error('Promotion card missing: '+spec.title);
         const modal=card.querySelector('.esc-modal-content');
         const cardClone=card.cloneNode(true);
         cardClone.querySelectorAll('.esc-modal-content,.esc-modal-overlay,input,script,style').forEach(n=>n.remove());

@@ -1,3 +1,3 @@
-source_sha=654f02d1320bed4baec1e1648f0c2e268cdc9830
+source_sha=eb483ee58fafbde782769b6c9f70890103e330eb
 requested_at=2026-12-11
-purpose=Deploy MCP internal actor support and retire customer GitHub publishing bridge
+purpose=Re-verify MCP OAuth and API-key paths after ESC AI Admin Agent release; confirm retired GitHub bridge remains absent

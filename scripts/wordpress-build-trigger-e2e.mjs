@@ -1,4 +1,5 @@
 import { chromium } from 'playwright';
+import { readFileSync } from 'node:fs';
 
 const ADMIN_URL = process.env.WP_ADMIN_URL;
 const USERNAME = process.env.WP_ADMIN_USERNAME;
@@ -9,6 +10,14 @@ if (!ADMIN_URL || !USERNAME || !PASSWORD) {
 }
 
 const origin = new URL(ADMIN_URL).origin;
+let expectedSourceSha='';
+try {
+  const request=readFileSync('requests/wordpress-build-e2e.txt','utf8');
+  expectedSourceSha=(request.match(/^astro_sha=([a-f0-9]{40})$/m)||[])[1]||'';
+} catch {}
+if (expectedSourceSha && !/^[a-f0-9]{40}$/.test(expectedSourceSha)) {
+  throw new Error('Invalid expected Astro source SHA.');
+}
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 const page = await context.newPage();
@@ -211,7 +220,13 @@ try {
       }
       const status = resultStatus.data?.data?.status;
       if (status === 'success' && resultStatus.data?.data?.build_active === false) {
-        const phaseMs = resultStatus.data?.data?.latest_build?.phase_ms;
+        const latestBuild=resultStatus.data?.data?.latest_build||{};
+        const actualSourceSha=latestBuild.source_sha||'';
+        if(expectedSourceSha && actualSourceSha!==expectedSourceSha){
+          throw new Error('Direct build source SHA mismatch: expected '+expectedSourceSha+' got '+(actualSourceSha||'empty'));
+        }
+        if(actualSourceSha)console.log('WORDPRESS_DIRECT_SOURCE_SHA='+actualSourceSha);
+        const phaseMs = latestBuild.phase_ms;
         const requiredPhases = [
           'preflight', 'source_sync', 'dependencies', 'astro_build',
           'production_validation', 'release_staging', 'delta_prepare',

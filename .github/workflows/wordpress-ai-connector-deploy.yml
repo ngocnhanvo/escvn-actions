@@ -219,6 +219,14 @@ jobs:
           set ssl:verify-certificate no
           rm -r "$root/wp-content/plugins/.mcp-adapter-backup-$GITHUB_RUN_ID"
           rm "$root/wp-content/mu-plugins/.esc-ai-connector-$GITHUB_RUN_ID.bak"
+          rm -r "$root/wp-content/plugins/.mcp-adapter-backup-48559320181"
+          rm -r "$root/wp-content/plugins/.mcp-adapter-backup-48560665436"
+          rm -r "$root/wp-content/plugins/.mcp-adapter-backup-48561842215"
+          rm -r "$root/wp-content/plugins/.mcp-adapter-backup-48564983202"
+          rm "$root/wp-content/mu-plugins/.esc-ai-connector-48559320181.bak"
+          rm "$root/wp-content/mu-plugins/.esc-ai-connector-48560665436.bak"
+          rm "$root/wp-content/mu-plugins/.esc-ai-connector-48561842215.bak"
+          rm "$root/wp-content/mu-plugins/.esc-ai-connector-48564983202.bak"
           bye
           LFTP
           echo "Deployment backups cleaned after authenticated QA PASS."

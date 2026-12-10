@@ -1,3 +1,2 @@
-source_sha=26bd3ddee5d2e561a2f1c4073ae9b37884105505
-reason=align ESC WordPress/theme build runtime with PSE
-retry=4
+source_sha=35f6e5965e09fb5ac0283f72e402a2921309cc6b
+reason=rename WordPress build admin to ESCHUB and add latest terminal build detail panel

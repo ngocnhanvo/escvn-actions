@@ -4,55 +4,27 @@
 - Project: ESC.VN
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
-- Trạng thái công việc: PARTIAL — Promotion Center V2.0 Bước 7 bị chặn bởi WordPress post lock
+- Trạng thái công việc: DONE — hoàn tất phần phân tích/đề xuất kiến trúc kết nối AI theo từng tài khoản WordPress
 
-## Đã hoàn tất trong Bước 7
+Được ông. Tui nghĩ ESC nên làm theo mô hình **“AI dùng danh tính WordPress của chính nhân viên”**, tuyệt đối không có tài khoản bot/admin dùng chung.
 
-### Visual Builder production
-- Đã deploy source `ngocnhanvo/escvn-php@master` SHA `6b3787a34472610a5d18dddaa5d14bae1d82d7ef`.
-- Workflow `Deploy ESC Visual Builder PHP` run `48513718742`: SUCCESS.
-- Source SHA validation, PHP lint, atomic stage/switch, byte verification và live REST route: PASS.
-- Không tạo pipeline deploy PHP mới; dùng pipeline hiện hữu.
+Tui đã kiểm source `escvn-php`: WordPress đang là **7.1.2**, core có sẵn luồng Application Password, còn plugin **MCP Adapter** hiện chưa thấy trong source. WordPress hỗ trợ Application Password theo từng user, dùng cho API, có thể thu hồi riêng từng ứng dụng và không phải đưa mật khẩu đăng nhập thật cho AI. MCP Adapter chính thức của WordPress biến các “Abilities” thành tool cho AI; khi kết nối, AI hoạt động dưới đúng user WordPress và quyền của user đó.
 
-### Chuẩn bị CMS integration
-- Đã tạo writer khóa đúng Page 606 / slug `khuyen-mai` / table `khuyenmai_00`.
-- Writer dùng native WordPress/TablePress Insert Code.
-- Writer chỉ cho phép thay Page 606 content; title/slug/status/excerpt/ACF/Yoast phải readback không đổi.
-- Writer xác minh `khuyenmai_00` = 15 fields, 7 rows, 2 featured, 7 enabled, static S1 trước khi ghi.
-- Writer có concurrency guard: từ chối takeover active WordPress editor.
+Kiến trúc tui chọn:
 
-## Blocker xác nhận
-- WordPress Page 606 đang có active post lock.
-- Lock text được WordPress hiển thị: `Kiều Nhi đang sửa bài viết này. Bạn muốn thay …`.
-- Run 4 `48515430684` chờ hơn 180 giây và vẫn xác nhận lock còn hoạt động.
-- Kết quả: `Page 606 remains locked by an active editor; refusing takeover`.
-- Không bấm Take over.
-- Không có CMS write từ các run bị chặn.
-- Không kích production VPS build.
-- Vì Page 606 chưa gắn `khuyenmai_00`, chưa chạy live Promotion Center QA và chưa chạy live Visual Builder Save/readback trên Page 606.
+1. **Cài MCP Adapter chính thức** và viết thêm MU-plugin `ESC AI Connector`. Chỉ expose các tool cần thiết như `whoami`, `create_post_draft`, `update_post`, `upload_media`, `set_category/seo`, và `publish_post` nếu được phép.
+2. Trong admin tạo mục **“Kết nối AI”**. Nhân viên đang đăng nhập tài khoản nào thì kết nối được tạo cho đúng `user_id` đó. Credential cho AI là credential riêng, có tên như “ChatGPT – Nguyễn A”, có thể revoke độc lập.
+3. Mỗi tool phải kiểm tra capability như `edit_posts`, `upload_files`, `publish_posts`; server **ép `post_author = get_current_user_id()`**, không cho AI tự truyền author khác. Log thêm `user_id + app/token id + post_id + action + timestamp` để biết chính xác ai/AI nào đã làm gì.
+4. Mặc định AI **tạo Draft**, còn `publish_post` là tool riêng. Nhân viên nào có quyền publish mới gọi được. Nếu ESC muốn AI đăng thẳng thì vẫn giữ đúng tài khoản và audit trail của người đó.
 
-### Các run CMS
-- Run 1 `48514091979`: fail an toàn do lock modal chặn Insert Code.
-- Run 2 `48514568183`: fail an toàn do async lock modal.
-- Run 3 `48514924916`: fail an toàn do async lock timing.
-- Run 4 `48515430684`: guard core DOM xác nhận active lock >180s, từ chối takeover.
-- Artifact run 4: `promotion-center-step7-cms-48515430684`, artifact ID `16390640212`.
+Có một điểm quan trọng: **không nên đưa thẳng Application Password của tài khoản Administrator cho AI rồi cho gọi toàn bộ `/wp-json/wp/v2/*`**. Application Password gắn với user và về thực tế thừa hưởng quyền của user; nếu nhân viên là Administrator thì credential đó khá mạnh. Bản production tốt nhất là **token AI riêng, gắn với user WordPress nhưng scope chỉ cho MCP/ESC AI tools**. Như vậy vẫn đúng yêu cầu “dùng tài khoản quản trị của họ”, nhưng AI chỉ được quyền đăng bài/media chứ không được đụng plugin, user, cấu hình hệ thống.
 
-### Production hiện tại
-- `https://esc.vn/khuyen-mai` vẫn là trang production hiện tại; Step 7 chưa phát hành giao diện mới.
-- Astro production source sẵn sàng: `ngocnhanvo/escvn-astro@master` SHA `d91ea45974eaa652a0d2ff03799c8918f7d1726f`.
-- Chưa kích `requests/vps-build-request.txt` cho Promotion Center.
+Luồng cuối cùng sẽ là:
 
-## Điểm tiếp tục chính xác
-Khi WordPress Page 606 không còn post lock:
-1. Rerun `Promotion Center step 7 CMS release` bằng cách cập nhật request `requests/promotion-center-step7-cms.txt`.
-2. Chỉ khi CMS readback PASS mới cập nhật `requests/vps-build-request.txt` với Astro SHA `d91ea45974eaa652a0d2ff03799c8918f7d1726f`, cache_mode=fresh.
-3. Chờ VPS production build SUCCESS.
-4. Chạy live QA Desktop/Mobile và Visual Builder Save/readback + restore.
-5. Chỉ khi tất cả PASS mới đánh dấu Bước 7 DONE.
+`AI của nhân viên → token riêng của nhân viên → admin.esc.vn MCP → ESC AI Connector → WordPress current user → Post/Media`
 
-Không triển khai ESC Smart Promotion Banner V1.0.
+Tui chọn phương án **MCP Adapter + ESC AI Connector + token theo từng user + scope hẹp** làm chuẩn cho ESC. Nó vừa dùng được nhiều AI khác nhau, vừa truy ra đúng nhân viên, vừa thu hồi từng kết nối mà không đổi mật khẩu tài khoản.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass
-Trạng thái: PARTIAL — bị chặn bởi active WordPress post lock
+Trạng thái: DONE — hoàn tất

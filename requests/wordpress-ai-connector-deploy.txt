@@ -1,3 +1,3 @@
-source_sha=f5607fdfd53a8499aa4e020f34bcc17ca1da8522
+source_sha=bd01d4c72bf0d160d45cac1a58f5393ac380fa29
 requested_at=2026-12-11
-purpose=Deploy ChatGPT CIMD compatibility, scoped OAuth abilities, API key auth, and end-to-end OAuth QA
+purpose=Deploy scoped ChatGPT OAuth with CIMD public-client negotiation and end-to-end OAuth QA

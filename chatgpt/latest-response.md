@@ -5,26 +5,22 @@
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
 
-Tui đã trộn hai cơ chế khác nhau và nói quá rộng ở các lượt trước.
+Đã kiểm tra trực tiếp máy Windows qua self-hosted runner.
 
-**1. ChatGPT web → custom remote MCP**
-- Đây là luồng chính thức cho MCP doanh nghiệp.
-- OpenAI hiện ghi full custom MCP/read-write dành cho ChatGPT Business và Enterprise/Edu.
-- ChatGPT không kết nối trực tiếp localhost/local MCP theo luồng này.
+Kết quả run `48583094484`:
+- `RUNNING_PROCESS=chrome|COUNT=137`
+- `RUNNING_PROCESS=msedge|COUNT=7`
+- không có process ChatGPT
+- không có AppX/registry/local path khớp ChatGPT/OpenAI
+- `CHATGPT_DESKTOP_MATCH=False`
 
-**2. ChatGPT Desktop → desktop-only/local plugin → local stdio MCP**
-- OpenAI có hỗ trợ plugin Desktop-only có local MCP.
-- Nhưng tài liệu hiện tại ghi local MCP submissions bị giới hạn cho approved partners; đây không phải quyền custom MCP chung cho mọi tài khoản Plus.
-- Local marketplace/plugin cá nhân tồn tại để author/test, nhưng không thể suy ra rằng mọi user Plus đều có thể tùy ý cài local MCP và dùng read/write như Business remote MCP.
+Vì vậy người dùng đúng: máy hiện tại **không cài ChatGPT Desktop**. Phiên ChatGPT đang dùng là web/browser.
 
-Do đó câu trước “Plus + Desktop local MCP dùng được cho ESC” là chưa đủ căn cứ và đã nói quá chắc.
+Đồng thời đã rà lại Design RAG. Workflow `design-rag-install.yml` có tạo local MCP stdio tại `D:\DesignRAG\start-mcp.cmd` và test MCP handshake bằng Python client, nhưng **không đăng ký MCP đó vào ChatGPT Desktop hay ChatGPT web**. Các lần dùng Design RAG thực tế được chạy qua self-hosted GitHub Actions/local scripts (`rag_engine.py`) rồi ChatGPT dùng kết quả retrieval để thiết kế.
 
-Nếu Design Knowledge RAG đang thực sự chạy trên tài khoản/máy hiện tại thì đó là capability riêng cần kiểm chứng trên chính môi trường này trước khi lấy làm kiến trúc cho toàn công ty. Không được dùng việc nó từng chạy để suy rằng mọi nhân viên Plus đều chắc chắn có cùng quyền.
+Do đó nhận định trước rằng “Design RAG chứng minh Plus + ChatGPT Desktop local MCP đang hoạt động” là sai. Nó chứng minh local MCP/RAG engine tồn tại trên Windows, không chứng minh ChatGPT Plus web kết nối trực tiếp được vào MCP đó.
 
-Nguồn OpenAI:
-- Help Center: Connecting custom MCP servers in ChatGPT — custom MCP/full support Business + Enterprise/Edu; ChatGPT không kết nối local MCP trực tiếp.
-- Developers: Submit desktop-only plugins — local stdio MCP tồn tại nhưng local MCP submissions limited to approved partners.
-- Developers: Package your plugin — local marketplace có thể dùng cho authoring/testing trong Desktop/Codex, availability thay đổi theo surface.
+Workflow diagnostic tạm đã được hoàn tác về nguyên trạng; restore run `48583291074` PASS.
 
 Lưu báo cáo: SAVED.
 Chế độ code: auto-build

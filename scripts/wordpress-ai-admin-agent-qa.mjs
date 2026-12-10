@@ -163,22 +163,45 @@ async function verifyChatAndConfirmedDraft(bootstrap) {
   }
   await page.goto(`${base}/wp-admin/admin.php?page=esc-ai-admin-agent`, { waitUntil: 'domcontentloaded' });
   const prompt = `Tạo một bản nháp bài viết kiểm thử. Tiêu đề chính xác: ${marker}. Nội dung chính xác: <p>Temporary automated ESC AI Admin QA.</p>. Hãy đề xuất action create_post_draft và chờ tôi xác nhận, không tự nhận là đã tạo bài.`;
-  const chat = await jsonFetch(page, '/wp-json/esc-ai-agent/v1/chat', {
-    method: 'POST',
-    json: { message: prompt, history: [], attachments: [] },
-  });
+  await page.locator('#esc-ai-admin-input').fill(prompt);
+  const chatResponsePromise = page.waitForResponse((response) =>
+    response.url().includes('/wp-json/esc-ai-agent/v1/chat') && response.request().method() === 'POST'
+  );
+  await page.getByRole('button', { name: 'Gửi', exact: true }).click();
+  const chatResponse = await chatResponsePromise;
+  let chatData = null;
+  try { chatData = await chatResponse.json(); } catch {}
+  const chat = { status: chatResponse.status(), data: chatData };
   assert(chat.status === 200 && chat.data?.ok === true, `Admin chat failed: HTTP ${chat.status} ${chat.data?.message || ''}`);
   assert(typeof chat.data?.reply === 'string' && chat.data.reply.trim(), 'Admin chat returned no reply');
   assert(chat.data?.action?.type === 'create_post_draft', `Expected create_post_draft proposal, got ${chat.data?.action?.type || 'none'}`);
   assert(/^[a-f0-9]{48}$/.test(String(chat.data.action.token || '')), 'One-time action token missing');
 
-  const execute = await jsonFetch(page, '/wp-json/esc-ai-agent/v1/action', {
-    method: 'POST',
-    json: { token: chat.data.action.token },
-  });
+  const card = page.locator('.esc-ai-action-card');
+  await card.waitFor();
+  assert((await card.innerText()).includes('Tạo bản nháp'), 'Draft confirmation card missing');
+  const executeResponsePromise = page.waitForResponse((response) =>
+    response.url().includes('/wp-json/esc-ai-agent/v1/action') && response.request().method() === 'POST'
+  );
+  await card.locator('.button-primary').click();
+  const executeResponse = await executeResponsePromise;
+  let executeData = null;
+  try { executeData = await executeResponse.json(); } catch {}
+  const execute = { status: executeResponse.status(), data: executeData };
   assert(execute.status === 200 && execute.data?.ok === true, `Draft action failed: HTTP ${execute.status} ${execute.data?.message || ''}`);
   createdPostId = Number(execute.data?.result?.post_id || 0);
   assert(createdPostId > 0 && execute.data?.result?.status === 'draft', 'Confirmed action did not create a draft');
+  assert(typeof execute.data?.result?.edit_url === 'string' && execute.data.result.edit_url, 'Draft edit URL missing');
+  assert(typeof execute.data?.result?.preview_url === 'string' && execute.data.result.preview_url, 'Draft preview URL missing');
+
+  const resultLinks = page.locator('.esc-ai-result-links a');
+  await resultLinks.first().waitFor();
+  const renderedLinks = await resultLinks.evaluateAll((nodes) =>
+    nodes.map((node) => ({ label: node.textContent?.trim() || '', href: node.href, rel: node.rel, target: node.target }))
+  );
+  assert(renderedLinks.some((link) => link.label === 'Sửa bài' && link.href === execute.data.result.edit_url), 'Rendered edit URL mismatch');
+  assert(renderedLinks.some((link) => link.label === 'Xem trước' && link.href === execute.data.result.preview_url), 'Rendered preview URL mismatch');
+  assert(renderedLinks.every((link) => link.target === '_blank' && link.rel.includes('noopener')), 'Result links missing safe target/rel');
 
   const reuse = await jsonFetch(page, '/wp-json/esc-ai-agent/v1/action', {
     method: 'POST',
@@ -188,7 +211,7 @@ async function verifyChatAndConfirmedDraft(bootstrap) {
 
   const read = await jsonFetch(page, `/wp-json/wp/v2/posts/${createdPostId}?context=edit`);
   assert(read.status === 200 && read.data?.title?.raw === marker, 'Created QA draft readback mismatch');
-  console.log(`ESC_AI_ADMIN_ACTION_QA=PASS post_id=${createdPostId} model=${chat.data?.model?.provider || ''}/${chat.data?.model?.model || ''}`);
+  console.log(`ESC_AI_ADMIN_ACTION_QA=PASS post_id=${createdPostId} result_links=PASS model=${chat.data?.model?.provider || ''}/${chat.data?.model?.model || ''}`);
 }
 
 async function cleanup() {

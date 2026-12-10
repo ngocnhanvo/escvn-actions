@@ -314,7 +314,7 @@ async function migratePromotionTable() {
       const headings=[...document.querySelectorAll('h1,h2,h3,h4')].filter(h=>!h.closest('.esc-modal-content'));
       const toIso=v=>{const m=v.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);return m?(m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0')):'';};
       return specs.map(spec=>{
-        const hs=headings.filter(h=>normalize(h.textContent)===spec.title);
+        const hs=headings.filter(h=>{const t=normalize(h.textContent);return t===spec.title||t.startsWith(spec.title+' ');});
         if(hs.length!==1)throw new Error('Promotion heading mismatch: '+spec.title+'; candidates='+headings.map(h=>normalize(h.textContent)).filter(Boolean).join(' | ').slice(0,1000));
         const h=hs[0];
         let card=h.parentElement;

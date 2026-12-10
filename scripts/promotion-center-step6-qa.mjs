@@ -347,6 +347,16 @@ async function testViewport(browser, table, name, viewport) {
     assert.equal(await page.locator('[data-promotion-card]').count(), publicItems.length, name + ': card count mismatch');
     assert.equal(await page.locator('[data-promotion-featured-list] [data-promotion-card]').count(), 2, name + ': featured count mismatch');
     assert.equal(await page.locator('[data-promotion-regular-list] [data-promotion-card]').count(), 5, name + ': regular count mismatch');
+    const featuredWithImage = publicItems.filter(item => truthy(item.featured) && plain(item.image)).length;
+    assert.equal(
+      await page.locator('[data-promotion-featured-list] [data-promotion-card] img').count(),
+      featuredWithImage,
+      name + ': featured raw image paths were not rendered'
+    );
+    if (featuredWithImage > 0) {
+      const firstFeaturedSrc = await page.locator('[data-promotion-featured-list] [data-promotion-card] img').first().getAttribute('src');
+      assert.ok(firstFeaturedSrc, name + ': featured banner src missing');
+    }
     assert.equal(await page.locator('[data-promotion-regular-list] [data-promotion-card] img').count(), 0, name + ': regular cards must not render banner images');
     assert.equal(await page.locator('[data-promotion-status-filter] option[value="hidden"]').count(), 0, name + ': hidden status leaked to public UI');
 

@@ -221,20 +221,12 @@ jobs:
           set net:timeout 10
           set net:reconnect-interval-base 1
           set ssl:verify-certificate no
-          rm -r $root/wp-content/plugins/.mcp-adapter-backup-*
-          rm $root/wp-content/mu-plugins/.esc-ai-connector-*.bak
+          glob -a rm -r $root/wp-content/plugins/.mcp-adapter-backup-*
+          glob -a rm $root/wp-content/mu-plugins/.esc-ai-connector-*.bak
+          set cmd:fail-exit yes
+          glob --not-exist $root/wp-content/plugins/.mcp-adapter-backup-*
+          glob --not-exist $root/wp-content/mu-plugins/.esc-ai-connector-*.bak
           bye
           LFTP
 
-          leftovers="$(lftp -u "$FTP_USERNAME","$FTP_PASSWORD" "$endpoint" -e "
-            set cmd:fail-exit no;
-            set net:max-retries 1;
-            set net:timeout 10;
-            set net:reconnect-interval-base 1;
-            set ssl:verify-certificate no;
-            cls -1 $root/wp-content/plugins/.mcp-adapter-backup-*;
-            cls -1 $root/wp-content/mu-plugins/.esc-ai-connector-*.bak;
-            bye
-          " 2>/dev/null || true)"
-          test -z "$(printf '%s' "$leftovers" | sed '/^[[:space:]]*$/d')"
           echo "Deployment backups cleaned and verified after authenticated QA PASS."

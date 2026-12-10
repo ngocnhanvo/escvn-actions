@@ -1,6 +1,6 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=fix Agent diagonal resize border-box clamp
+reason=measure ESCHUB build phase timings
 astro_sha=3b3d09e717336fc9289894657e285150bf43cc20
-controller_sha=current-vps-buildweb
+controller_sha=ca105be5e8fa5f5a9c0975c6e8583e5d359a8629
 force=1
-attempt=2
+attempt=1

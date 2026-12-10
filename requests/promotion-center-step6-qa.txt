@@ -2,3 +2,4 @@ astro=ngocnhanvo/escvn-astro@master
 php=ngocnhanvo/escvn-php@master
 table=khuyenmai_00
 scope=read-only
+run=2

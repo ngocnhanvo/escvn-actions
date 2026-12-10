@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Hide descriptions in Christmas and Deal Hot promotion dialogs
-astro_sha=d23885e36dcc64670ed7649fb5287d960f10e8e7
+reason=Support promotion description line breaks
+astro_sha=b0fba6cdd554eda47ad9ccbf53cd1c23b5578f90
 force=1
-attempt=5
+attempt=6

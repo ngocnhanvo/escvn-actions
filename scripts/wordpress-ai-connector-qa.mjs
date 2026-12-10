@@ -17,6 +17,7 @@ let api;
 let apiAuthorization = '';
 let connectionUuid = '';
 let postId = 0;
+let expectedWpUsername = '';
 let originalError = null;
 
 function assert(condition, message) {
@@ -64,6 +65,9 @@ async function login() {
     page.locator('#wp-submit').click(),
   ]);
   assert(page.url().includes('/wp-admin/'), 'WordPress admin login failed');
+  await page.goto(`${base}/wp-admin/profile.php`, { waitUntil: 'domcontentloaded' });
+  expectedWpUsername = await page.locator('#user_login').inputValue();
+  assert(expectedWpUsername, 'Could not read the authenticated WordPress user_login');
 }
 
 async function verifyGitHubBridgeBootstrap() {
@@ -284,7 +288,7 @@ async function verifyOAuthBootstrap() {
     assert(whoResponse.status() === 200, 'OAuth execute-ability whoami failed');
     const executed = toolData(await whoResponse.json());
     const who = executed?.data || executed;
-    assert(executed?.success === true && who?.user_id > 0 && who?.username === usernameSecret,
+    assert(executed?.success === true && who?.user_id > 0 && who?.username === expectedWpUsername,
       'OAuth whoami did not preserve the WordPress employee identity');
 
     const terminated = await oauthApi.delete('/wp-json/mcp/mcp-oauth-server', {
@@ -399,7 +403,7 @@ async function exerciseMcp() {
     params: { name: 'esc-ai-whoami', arguments: {} },
   }, sessionId);
   const who = toolData(await whoResponse.json());
-  assert(who?.user_id > 0 && who?.username === usernameSecret, 'whoami did not preserve WordPress user identity');
+  assert(who?.user_id > 0 && who?.username === expectedWpUsername, 'whoami did not preserve WordPress user identity');
   assert(who?.can_edit_posts === true, 'QA account cannot edit posts');
 
   const createResponse = await mcpPost({

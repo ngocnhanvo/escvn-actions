@@ -5,24 +5,20 @@
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
 
-Đúng. Tui đề xuất **bỏ GitHub hoàn toàn khỏi phía nhân viên**, nhưng vẫn có thể giữ `escvn-actions` làm hạ tầng nội bộ.
+“Giữ Actions ở backend” nghĩa là nhân viên không dùng GitHub. GitHub chỉ còn là hạ tầng kỹ thuật của ESC.
 
-Luồng mới nên là:
+Luồng chuyển tiếp:
+`Nhân viên → ChatGPT → đăng nhập ESC/WordPress → ESC bridge → GitHub kỹ thuật của ESC → escvn-actions → admin.esc.vn`
 
-`ChatGPT nhân viên → ESC Plugin → đăng nhập admin.esc.vn → WordPress user`
+Nhân viên chỉ làm hai việc: dùng ChatGPT và đăng nhập tài khoản ESC/WordPress của mình. Một GitHub App/service account do ESC quản lý sẽ tự tạo request mã hóa trong `escvn-actions`; nhân viên không cần GitHub account và không cần quyền repo.
 
-Nếu vẫn muốn giữ Actions:
+Tuy nhiên, sau khi nhìn lại mục tiêu thì đây chỉ là phương án chuyển tiếp để tận dụng bridge vừa làm. Kiến trúc sạch hơn là:
 
-`ESC Plugin → ESC bridge → GitHub App kỹ thuật của ESC → escvn-actions → WordPress`
+`ChatGPT → đăng nhập ESC bằng OAuth → admin.esc.vn`
 
-Như vậy giải cùng lúc hai việc:
-1. Nhân viên **không cần tài khoản GitHub**.
-2. Nhân viên **không cần được mời/cấp Write vào repo**.
-3. Danh tính/quyền lấy trực tiếp từ tài khoản WordPress của họ; GitHub App chỉ là tài khoản máy của ESC, không đại diện nhân viên.
+WordPress nhận diện đúng user và kiểm tra quyền trực tiếp. `escvn-actions` vẫn giữ cho deploy, QA, automation, nhưng không nằm trong đường đăng bài.
 
-Điểm cần lưu ý với ChatGPT: custom MCP riêng hiện được OpenAI hỗ trợ cho Business/Enterprise/Edu. Nếu nhân viên dùng tài khoản cá nhân/Plus, hướng phù hợp hơn là **ESC Plugin được publish lên Plugin Directory**, rồi bắt buộc đăng nhập ESC bằng OAuth. Plugin có thể nhìn thấy công khai nhưng người ngoài không có tài khoản ESC thì không làm được gì.
-
-Tui chọn phương án **giữ Actions ở backend trước**, vì tận dụng bridge vừa làm và thay ít kiến trúc nhất. Bước kiến trúc cần đổi là bỏ `GitHub actor ↔ WordPress user`, thay bằng `ChatGPT plugin OAuth ↔ WordPress user`; GitHub chỉ còn vai trò transport kỹ thuật.
+Tui nghiêng về kiến trúc trực tiếp này vì ít tầng hơn, ít lỗi hơn và giải triệt để cả hai vấn đề GitHub.
 
 Lưu báo cáo: SAVED.
 

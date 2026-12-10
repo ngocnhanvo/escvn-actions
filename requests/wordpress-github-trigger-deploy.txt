@@ -1,3 +1,3 @@
-source_sha=e23a68a493ef2e0b91e13589aa3ff63885f391ee
-reason=rename WordPress build admin to ESCHUB and add latest terminal build detail panel
-retry=2
+ESC WordPress GitHub Trigger production deploy
+reason=show ESCHUB per-phase build timings
+source_sha=a059c04dfcdc1aa1a0a45c5f10df905fce0c7b7a

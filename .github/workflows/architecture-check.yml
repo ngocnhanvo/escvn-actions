@@ -131,6 +131,7 @@ jobs:
           set -euo pipefail
           node --check private/php/automation/webnext/provision.mjs
           node --check private/php/automation/tablepress/previews.mjs
+          node --check scripts/esc-ai-bridge-encrypt.mjs
 
       - name: Validate ESC regional bank transfer module
         shell: bash

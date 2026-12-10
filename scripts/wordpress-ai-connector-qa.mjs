@@ -69,6 +69,24 @@ async function login() {
   expectedWpUsername = await page.locator('#user_login').inputValue();
   assert(expectedWpUsername, 'Could not read the authenticated WordPress user_login');
 }
+async function verifyRetiredGitHubBridge() {
+  const publicApi = await request.newContext({
+    baseURL: base,
+    extraHTTPHeaders: { 'User-Agent': 'ESC-AI-Retired-Bridge-QA/1.0' },
+  });
+  try {
+    const keyResponse = await publicApi.get('/wp-json/esc-ai/v1/bridge-key');
+    assert(keyResponse.status() === 404, `Retired bridge key endpoint still exists: HTTP ${keyResponse.status()}`);
+    const bridgeResponse = await publicApi.post('/wp-json/esc-ai/v1/github-bridge', {
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      data: {},
+    });
+    assert(bridgeResponse.status() === 404, `Retired GitHub bridge endpoint still exists: HTTP ${bridgeResponse.status()}`);
+  } finally {
+    await publicApi.dispose();
+  }
+}
+
 
 async function verifyOAuthBootstrap() {
   const publicApi = await request.newContext({
@@ -299,7 +317,7 @@ async function verifyOAuthBootstrap() {
 
 async function createConnection() {
   await page.goto(`${base}/wp-admin/tools.php?page=esc-ai-connector`, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('heading', { name: 'Kết nối AI', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Kết nối MCP', exact: true }).waitFor();
   await page.locator('#esc-ai-client-name').fill(`Automated QA ${runId}`);
   await Promise.all([
     page.waitForLoadState('domcontentloaded'),
@@ -519,6 +537,7 @@ try {
   const context = await browser.newContext();
   page = await context.newPage();
   await login();
+  await verifyRetiredGitHubBridge();
   await verifyOAuthBootstrap();
   await createConnection();
   await exerciseMcp();
@@ -537,4 +556,4 @@ try {
 }
 
 if (originalError) throw originalError;
-console.log('ESC AI Connector production QA PASS: OAuth discovery/challenge, API-key identity/scope, draft/update/SEO, publish dry-run, cleanup=0');
+console.log('ESC AI Connector production QA PASS: retired GitHub bridge=404, OAuth discovery/challenge, API-key identity/scope, draft/update/SEO, publish dry-run, cleanup=0');

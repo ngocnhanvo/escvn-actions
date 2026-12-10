@@ -66,7 +66,7 @@ async function pasteAndRemoveImage() {
     response.url().includes('/wp-json/esc-ai-agent/v1/attachment') && response.request().method() === 'POST'
   );
   await page.locator('#esc-ai-admin-input').evaluate((el) => {
-    const b64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2K2sAAAAASUVORK5CYII=';
+    const b64 = 'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAQElEQVR4nGP88OEDAy0BE01NH7Vg1AKqABZcEioqKiQZdOfOHaziQz+IRi0YtWDUglELRoQFjKPtolELRi1gAAC24gjhUBgyZwAAAABJRU5ErkJggg==';
     const binary = atob(b64);
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
@@ -86,7 +86,7 @@ async function pasteAndRemoveImage() {
 async function uploadVisionAttachment() {
   const result = await page.evaluate(async () => {
     const cfg = window.ESC_AI_ADMIN;
-    const b64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2K2sAAAAASUVORK5CYII=';
+    const b64 = 'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAQElEQVR4nGP88OEDAy0BE01NH7Vg1AKqABZcEioqKiQZdOfOHaziQz+IRi0YtWDUglELRoQFjKPtolELRi1gAAC24gjhUBgyZwAAAABJRU5ErkJggg==';
     const binary = atob(b64);
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);

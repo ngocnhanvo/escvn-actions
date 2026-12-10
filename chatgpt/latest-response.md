@@ -5,35 +5,24 @@
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
 
-Đúng, có thể dùng **cùng kiểu với Design Knowledge RAG** để giữ ChatGPT Plus.
+Có thể dùng **một MCP tập trung trên VPS cho toàn công ty**, không bắt buộc mỗi người chạy một MCP server đầy đủ riêng.
 
-Design RAG trước đây dùng **personal plugin + MCP local stdio** trên Windows (`D:\DesignRAG\start-mcp.cmd`), không phải ChatGPT web tự kết nối trực tiếp remote custom MCP.
+Kiến trúc phù hợp nếu giữ ChatGPT Plus/Desktop:
 
-Áp dụng cho ESC:
+`ChatGPT Desktop nhân viên → local bridge/plugin mỏng → ESC MCP Gateway trên VPS → admin.esc.vn → WordPress`
 
-`ChatGPT Desktop (Plus) → ESC local plugin → local MCP bridge → https://admin.esc.vn/wp-json/mcp/esc-ai-content → WordPress`
+- MCP logic, tool definitions, audit, cập nhật phiên bản nằm tập trung trên VPS.
+- Mỗi máy chỉ cài bridge nhỏ để ChatGPT Desktop có điểm local/stdio gọi ra VPS.
+- Mỗi nhân viên vẫn có identity riêng: username + Application Password riêng hoặc một employee token ánh xạ về credential WordPress riêng.
+- Tuyệt đối không dùng một Application Password chung cho cả công ty.
+- Có thể lưu credential ở Windows Credential Manager; bridge chỉ gửi qua HTTPS và không ghi ra log.
+- VPS nên thêm rate limit, audit theo user, revoke từng user/device và IP/VPN/Cloudflare Access nếu cần.
 
-Mỗi nhân viên:
-- đăng nhập WordPress bằng tài khoản riêng;
-- tạo Application Password riêng;
-- cài ESC local plugin trên máy;
-- nhập username + Application Password vào cấu hình local, tốt nhất lưu Windows Credential Manager;
-- ChatGPT Desktop gọi tool local; local MCP gắn Basic Auth rồi gọi ESC endpoint production.
+Nếu chuyển sang ChatGPT Business/Enterprise thì còn gọn hơn:
+`ChatGPT web → remote MCP VPS → WordPress`
+không cần local bridge; admin publish một custom MCP cho workspace. OpenAI hiện xác nhận private custom remote MCP/full write support là Business/Enterprise/Edu.
 
-Ưu điểm:
-- không dùng tài khoản WordPress chung;
-- tận dụng luôn ESC AI Connector và Application Password đã triển khai;
-- không cần chuyển server ESC sang OAuth chỉ để phục vụ luồng local;
-- với setup Plus/Desktop đã dùng Design RAG, mô hình này phù hợp hơn Business + remote custom MCP.
-
-Giới hạn:
-- dùng trên ChatGPT Desktop/local thread, không phải web/mobile;
-- phải cài plugin/bridge cho từng máy;
-- cần cơ chế cập nhật plugin và lưu credential an toàn.
-
-Khuyến nghị: nếu mục tiêu là cho nhân viên ESC dùng Plus trên máy làm việc, chọn **ESC Local MCP Bridge**. Nếu cần dùng trực tiếp ChatGPT web và quản trị tập trung cho cả công ty thì mới chuyển sang Business + OAuth.
-
-Nguồn OpenAI hiện tại xác nhận ChatGPT Desktop có local MCP/plugin và local marketplace; remote custom MCP workspace là luồng khác.
+Với setup Plus + Design RAG hiện tại, phương án hợp lý nhất là **1 MCP trung tâm trên VPS + 1 bridge/plugin mỏng trên mỗi máy**, chứ không phải N MCP server độc lập.
 
 Lưu báo cáo: SAVED.
 Chế độ code: auto-build

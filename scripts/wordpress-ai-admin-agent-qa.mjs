@@ -5,6 +5,7 @@ const username = process.env.WP_ADMIN_USERNAME || '';
 const password = process.env.WP_ADMIN_PASSWORD || '';
 const runId = process.env.GITHUB_RUN_ID || String(Date.now());
 const marker = `ESC-AI-ADMIN-QA-${runId}`;
+const qaPngBase64 = 'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAQElEQVR4nGP88OEDAy0BE01NH7Vg1AKqABZcEioqKiQZdOfOHaziQz+IRi0YtWDUglELRoQFjKPtolELRi1gAAC24gjhUBgyZwAAAABJRU5ErkJggg==';
 if (!username || !password) throw new Error('Missing WordPress QA credentials');
 
 function assert(value, message) {
@@ -31,6 +32,7 @@ let browser;
 let page;
 let createdPostId = 0;
 let visionAttachmentToken = '';
+let draftAttachmentToken = '';
 let originalError = null;
 
 async function login() {
@@ -54,11 +56,57 @@ async function verifyUiAndBootstrap() {
   assert(cfg?.rest?.includes('/wp-json/esc-ai-agent/v1'), 'Admin agent REST base missing');
   assert(typeof cfg?.nonce === 'string' && cfg.nonce.length > 5, 'Admin agent REST nonce missing');
 
+  const composer = page.locator('#esc-ai-admin-input');
+  const initialHeight = await composer.evaluate((el) => el.getBoundingClientRect().height);
+  await composer.fill('Dòng 1\nDòng 2\nDòng 3\nDòng 4');
+  const grownHeight = await composer.evaluate((el) => el.getBoundingClientRect().height);
+  assert(grownHeight > initialHeight, 'Admin textarea did not auto-grow');
+  await composer.fill('');
+
   const bootstrap = await jsonFetch(page, '/wp-json/esc-ai-agent/v1/bootstrap');
   assert(bootstrap.status === 200 && bootstrap.data?.ok === true, 'Admin agent bootstrap failed');
   assert(Number.isInteger(bootstrap.data?.configured_models), 'Configured model count missing');
   assert(typeof bootstrap.data?.has_vision_model === 'boolean', 'Vision readiness flag missing');
   return bootstrap.data;
+}
+
+async function pickerAndRemoveImage() {
+  const uploadResponse = page.waitForResponse((response) =>
+    response.url().includes('/wp-json/esc-ai-agent/v1/attachment') && response.request().method() === 'POST'
+  );
+  await page.locator('#esc-ai-admin-file').setInputFiles({
+    name: 'picker-qa.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(qaPngBase64, 'base64'),
+  });
+  const response = await uploadResponse;
+  assert(response.status() === 200, `Picker upload failed: HTTP ${response.status()}`);
+  await page.locator('.esc-ai-att').waitFor();
+  assert(await page.locator('.esc-ai-att').count() === 1, 'Picker image preview missing');
+  await page.locator('.esc-ai-att button').click();
+  await page.locator('.esc-ai-att').waitFor({ state: 'detached' });
+}
+
+async function dragAndRemoveImage() {
+  const uploadResponse = page.waitForResponse((response) =>
+    response.url().includes('/wp-json/esc-ai-agent/v1/attachment') && response.request().method() === 'POST'
+  );
+  await page.locator('#esc-ai-admin-dropzone').evaluate((el, b64) => {
+    const binary = atob(b64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([bytes], 'drag-qa.png', { type: 'image/png' }));
+    el.dispatchEvent(new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: transfer }));
+    el.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: transfer }));
+    el.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }));
+  }, qaPngBase64);
+  const response = await uploadResponse;
+  assert(response.status() === 200, `Drag/drop upload failed: HTTP ${response.status()}`);
+  await page.locator('.esc-ai-att').waitFor();
+  assert(await page.locator('.esc-ai-att').count() === 1, 'Drag/drop image preview missing');
+  await page.locator('.esc-ai-att button').click();
+  await page.locator('.esc-ai-att').waitFor({ state: 'detached' });
 }
 
 async function pasteAndRemoveImage() {
@@ -162,7 +210,22 @@ async function verifyChatAndConfirmedDraft(bootstrap) {
     throw new Error('ESC AI Admin Agent has no configured model; production chat cannot be accepted');
   }
   await page.goto(`${base}/wp-admin/admin.php?page=esc-ai-admin-agent`, { waitUntil: 'domcontentloaded' });
-  const prompt = `Tạo một bản nháp bài viết kiểm thử. Tiêu đề chính xác: ${marker}. Nội dung chính xác: <p>Temporary automated ESC AI Admin QA.</p>. Hãy đề xuất action create_post_draft và chờ tôi xác nhận, không tự nhận là đã tạo bài.`;
+
+  const mediaUploadPromise = page.waitForResponse((response) =>
+    response.url().includes('/wp-json/esc-ai-agent/v1/attachment') && response.request().method() === 'POST'
+  );
+  await page.locator('#esc-ai-admin-file').setInputFiles({
+    name: 'article-qa.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(qaPngBase64, 'base64'),
+  });
+  const mediaUploadResponse = await mediaUploadPromise;
+  const mediaUploadData = await mediaUploadResponse.json();
+  assert(mediaUploadResponse.status() === 200 && mediaUploadData?.attachment?.token, 'Article image upload failed');
+  draftAttachmentToken = mediaUploadData.attachment.token;
+  await page.locator('.esc-ai-att').waitFor();
+
+  const prompt = `Tạo một bản nháp bài viết kiểm thử. Tiêu đề chính xác: ${marker}. Nội dung chính xác: <p>Temporary automated ESC AI Admin QA.</p>. Dùng ảnh đính kèm số 1 làm ảnh đại diện và cũng chèn ảnh số 1 vào nội dung. Trong action bắt buộc featured_attachment=1 và inline_attachments=[1]. Hãy đề xuất action create_post_draft và chờ tôi xác nhận, không tự nhận là đã tạo bài.`;
   await page.locator('#esc-ai-admin-input').fill(prompt);
   const chatResponsePromise = page.waitForResponse((response) =>
     response.url().includes('/wp-json/esc-ai-agent/v1/chat') && response.request().method() === 'POST'
@@ -176,6 +239,8 @@ async function verifyChatAndConfirmedDraft(bootstrap) {
   assert(typeof chat.data?.reply === 'string' && chat.data.reply.trim(), 'Admin chat returned no reply');
   assert(chat.data?.action?.type === 'create_post_draft', `Expected create_post_draft proposal, got ${chat.data?.action?.type || 'none'}`);
   assert(/^[a-f0-9]{48}$/.test(String(chat.data.action.token || '')), 'One-time action token missing');
+  assert(String(chat.data.action.summary || '').includes('ảnh đại diện'), 'Draft proposal did not retain featured image intent');
+  assert(String(chat.data.action.summary || '').includes('ảnh nội dung'), 'Draft proposal did not retain inline image intent');
 
   const card = page.locator('.esc-ai-action-card');
   await card.waitFor();
@@ -191,8 +256,10 @@ async function verifyChatAndConfirmedDraft(bootstrap) {
   assert(execute.status === 200 && execute.data?.ok === true, `Draft action failed: HTTP ${execute.status} ${execute.data?.message || ''}`);
   createdPostId = Number(execute.data?.result?.post_id || 0);
   assert(createdPostId > 0 && execute.data?.result?.status === 'draft', 'Confirmed action did not create a draft');
+  assert(Number(execute.data?.result?.featured_media_id || 0) > 0, 'Confirmed draft did not promote/set featured media');
   assert(typeof execute.data?.result?.edit_url === 'string' && execute.data.result.edit_url, 'Draft edit URL missing');
   assert(typeof execute.data?.result?.preview_url === 'string' && execute.data.result.preview_url, 'Draft preview URL missing');
+  draftAttachmentToken = '';
 
   const resultLinks = page.locator('.esc-ai-result-links a');
   await resultLinks.first().waitFor();
@@ -211,7 +278,48 @@ async function verifyChatAndConfirmedDraft(bootstrap) {
 
   const read = await jsonFetch(page, `/wp-json/wp/v2/posts/${createdPostId}?context=edit`);
   assert(read.status === 200 && read.data?.title?.raw === marker, 'Created QA draft readback mismatch');
-  console.log(`ESC_AI_ADMIN_ACTION_QA=PASS post_id=${createdPostId} result_links=PASS model=${chat.data?.model?.provider || ''}/${chat.data?.model?.model || ''}`);
+  assert(Number(read.data?.featured_media || 0) === Number(execute.data.result.featured_media_id), 'Featured media readback mismatch');
+  assert(String(read.data?.content?.raw || '').includes('wp-block-image'), 'Inline promoted image missing from post content');
+  const media = await jsonFetch(page, `/wp-json/wp/v2/media?parent=${createdPostId}&per_page=100&context=edit`);
+  assert(media.status === 200 && Array.isArray(media.data) && media.data.length >= 1, 'Promoted Media Library attachment missing');
+
+  const trashPrompt = `Chuyển bài #${createdPostId} vừa tạo vào thùng rác. Hãy đề xuất action trash_post và chờ tôi xác nhận.`;
+  await page.locator('#esc-ai-admin-input').fill(trashPrompt);
+  const trashChatPromise = page.waitForResponse((response) =>
+    response.url().includes('/wp-json/esc-ai-agent/v1/chat') && response.request().method() === 'POST'
+  );
+  await page.getByRole('button', { name: 'Gửi', exact: true }).click();
+  const trashChatResponse = await trashChatPromise;
+  const trashChatData = await trashChatResponse.json();
+  assert(trashChatResponse.status() === 200 && trashChatData?.action?.type === 'trash_post', 'Multi-turn trash proposal failed');
+  assert(trashChatData.action.destructive === true, 'Trash proposal was not marked destructive');
+
+  const trashCard = page.locator('.esc-ai-action-card');
+  await trashCard.waitFor();
+  let confirmText = '';
+  page.once('dialog', async (dialog) => {
+    confirmText = dialog.message();
+    await dialog.accept();
+  });
+  const trashExecutePromise = page.waitForResponse((response) =>
+    response.url().includes('/wp-json/esc-ai-agent/v1/action') && response.request().method() === 'POST'
+  );
+  await trashCard.locator('.button-primary').click();
+  const trashExecuteResponse = await trashExecutePromise;
+  const trashExecuteData = await trashExecuteResponse.json();
+  assert(confirmText.includes('Xác nhận'), 'Destructive trash confirmation dialog missing');
+  assert(trashExecuteResponse.status() === 200 && trashExecuteData?.result?.status === 'trash', 'Confirmed trash action failed');
+  assert(Number(trashExecuteData?.result?.post_id || 0) === createdPostId, 'Trash action targeted wrong post');
+
+  const trashReuse = await jsonFetch(page, '/wp-json/esc-ai-agent/v1/action', {
+    method: 'POST',
+    json: { token: trashChatData.action.token },
+  });
+  assert(trashReuse.status === 410, 'Trash one-time action token was reusable');
+  const trashedRead = await jsonFetch(page, `/wp-json/wp/v2/posts/${createdPostId}?context=edit`);
+  assert(trashedRead.status === 200 && trashedRead.data?.status === 'trash', 'Trashed post readback mismatch');
+
+  console.log(`ESC_AI_ADMIN_ACTION_QA=PASS post_id=${createdPostId} media=PASS result_links=PASS multi_turn_trash=PASS model=${chat.data?.model?.provider || ''}/${chat.data?.model?.model || ''}`);
 }
 
 async function cleanup() {
@@ -220,11 +328,26 @@ async function cleanup() {
     await jsonFetch(page, `/wp-json/esc-ai-agent/v1/attachment/${visionAttachmentToken}`, { method: 'DELETE' }).catch(() => null);
     visionAttachmentToken = '';
   }
+  if (draftAttachmentToken) {
+    await jsonFetch(page, `/wp-json/esc-ai-agent/v1/attachment/${draftAttachmentToken}`, { method: 'DELETE' }).catch(() => null);
+    draftAttachmentToken = '';
+  }
   if (createdPostId > 0) {
+    const media = await jsonFetch(page, `/wp-json/wp/v2/media?parent=${createdPostId}&per_page=100&context=edit`);
+    if (media.status === 200 && Array.isArray(media.data)) {
+      for (const item of media.data) {
+        const mediaId = Number(item?.id || 0);
+        if (!mediaId) continue;
+        const removedMedia = await jsonFetch(page, `/wp-json/wp/v2/media/${mediaId}?force=true`, { method: 'DELETE' });
+        assert([200, 404, 410].includes(removedMedia.status), `QA media cleanup failed: HTTP ${removedMedia.status}`);
+      }
+    }
     const deleted = await jsonFetch(page, `/wp-json/wp/v2/posts/${createdPostId}?force=true`, { method: 'DELETE' });
     assert([200, 410].includes(deleted.status), `QA post cleanup failed: HTTP ${deleted.status}`);
     const check = await jsonFetch(page, `/wp-json/wp/v2/posts/${createdPostId}?context=edit`);
     assert([404, 410].includes(check.status), 'Temporary QA post still exists after cleanup');
+    const remainingMedia = await jsonFetch(page, `/wp-json/wp/v2/media?parent=${createdPostId}&per_page=100&context=edit`);
+    assert(remainingMedia.status === 200 && Array.isArray(remainingMedia.data) && remainingMedia.data.length === 0, 'Temporary QA media still exists after cleanup');
     createdPostId = 0;
   }
 }
@@ -235,7 +358,9 @@ try {
   page = await context.newPage();
   await login();
   const bootstrap = await verifyUiAndBootstrap();
+  await pickerAndRemoveImage();
   await pasteAndRemoveImage();
+  await dragAndRemoveImage();
   await verifyModelSettings(bootstrap);
   await verifyVisionChat(bootstrap);
   await verifyChatAndConfirmedDraft(bootstrap);
@@ -252,4 +377,4 @@ try {
 }
 
 if (originalError) throw originalError;
-console.log('ESC AI Admin Agent production QA PASS: UI, clipboard image, model config, chat, one-time confirmed draft, cleanup=0');
+console.log('ESC AI Admin Agent production QA PASS: UI/autogrow, picker/paste/drag images, model config, vision, multi-turn chat, one-time confirmed draft+media+links, destructive trash confirmation, cleanup=0');

@@ -28,7 +28,7 @@ jobs:
           grep -Fqx 'php=ngocnhanvo/escvn-php@master' requests/promotion-center-step6-qa.txt
           grep -Fqx 'table=khuyenmai_00' requests/promotion-center-step6-qa.txt
           grep -Fqx 'scope=read-only' requests/promotion-center-step6-qa.txt
-          grep -Fqx 'run=2' requests/promotion-center-step6-qa.txt
+          grep -Fqx 'run=3' requests/promotion-center-step6-qa.txt
 
       - name: Validate source token
         env:
@@ -75,7 +75,7 @@ jobs:
           grep -Fqx 'php=ngocnhanvo/escvn-php@master' requests/promotion-center-step6-qa.txt
           grep -Fqx 'table=khuyenmai_00' requests/promotion-center-step6-qa.txt
           grep -Fqx 'scope=read-only' requests/promotion-center-step6-qa.txt
-          grep -Fqx 'run=2' requests/promotion-center-step6-qa.txt
+          grep -Fqx 'run=3' requests/promotion-center-step6-qa.txt
           node --check scripts/promotion-center-step6-qa.mjs
 
       - name: Validate required secrets

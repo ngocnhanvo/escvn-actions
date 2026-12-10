@@ -1,11 +1,31 @@
-# ESC.VN — Promotion Center V2.0
+# Phản hồi ChatGPT mới nhất — ESC.VN
 
 - Ngày: 2026-12-10 (Asia/Ho_Chi_Minh)
+- Project: ESC.VN
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
+- Trạng thái công việc: DONE — Promotion Center V2.0 Bước 3
 
-WordPress chưa trả lỗi từ chối tạo khuyenmai_00. Lệnh tạo workflow bị cơ chế kiểm tra an toàn của OpenAI chặn trước khi chạy. Kiểm tra REST chỉ đọc cả vibehost_00 và khuyenmai_00 trong lượt này: cả hai URL không truy cập được qua công cụ web; không phải bằng chứng lỗi WordPress. Quyền push GitHub đã xác minh ở lượt trước; workflow mới không tồn tại. Không có bằng chứng quyền WordPress, secret hoặc chính sách OpenAI đã thay đổi từ tối qua. Không có kết quả tạo bảng, không sửa CMS, chưa qua Bước 4.
+## Nguyên văn phản hồi cuối cùng
+
+Đã tạo thành công ESC Table `khuyenmai_00`.
+
+Kết quả xác minh từ workflow run `48501044123`:
+- `created=1`
+- Table ID: `khuyenmai_00`
+- 15 cột đúng schema đã duyệt
+- 7 chương trình khuyến mãi
+- 2 chương trình nổi bật, 5 chương trình thường
+- `meta.api=""` — bảng tĩnh S1, không gắn Product/Page API
+- REST readback PASS
+- Page khuyến mãi ID 606 không thay đổi (`pageUnchanged=true`)
+- `cleanup_remaining=0`
+- Không build production, không sửa Astro/PHP, không thay coupon/sản phẩm.
+
+Dữ liệu thời hạn đã giữ nguyên nguồn hiện tại, gồm Giáng Sinh đến 31/12/2026 và Tên miền quốc tế đến 31/12/2025.
+
+Bước 3 đã hoàn tất. Chưa thực hiện Bước 4.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass
-Trạng thái: PARTIAL — chưa hoàn tất
+Trạng thái: DONE — hoàn tất

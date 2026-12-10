@@ -8,6 +8,16 @@ Luồng chuẩn:
 
 `ChatGPT web → GitHub encrypted request → GitHub-hosted Actions OIDC → admin.esc.vn → WordPress user đã ghép nối`
 
+## Các đường kết nối hiện hành
+
+ESC giữ ba đường độc lập, dùng cùng quyền WordPress của từng nhân viên:
+
+1. **ChatGPT Plugin / MCP OAuth** — endpoint `https://admin.esc.vn/wp-json/mcp/mcp-oauth-server`. ChatGPT dùng OAuth + CIMD; nhân viên đăng nhập `admin.esc.vn` và cấp quyền. Đây là đường ưu tiên cho plugin ChatGPT, không cần tài khoản GitHub cá nhân.
+2. **MCP bằng Khóa API ESC** — endpoint `https://admin.esc.vn/wp-json/mcp/esc-ai-content`. Nhân viên vào **Công cụ → Kết nối AI** để tạo Bearer token `escai_...`. ESC chỉ lưu hash của secret. Dùng cho client hỗ trợ Bearer token tùy chỉnh; ChatGPT Plugin dùng OAuth thay vì đóng gói API key.
+3. **GitHub encrypted bridge** — luồng OIDC/ciphertext bên dưới được giữ nguyên làm đường tích hợp GitHub hiện hữu.
+
+Application Password ESC AI cũ vẫn được chấp nhận để không làm hỏng kết nối đang tồn tại, nhưng màn hình **Kết nối AI** không tạo Application Password mới nữa.
+
 ## Ghép nối lần đầu
 
 1. Nhân viên đăng nhập WordPress bằng tài khoản của mình.

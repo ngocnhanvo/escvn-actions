@@ -218,44 +218,50 @@ async function exerciseMcp() {
 }
 
 async function cleanupPost() {
-  if (!postId || !page) return;
-  await page.goto(`${base}/wp-admin/edit.php?post_type=post&post_status=draft&s=${encodeURIComponent(marker)}`, { waitUntil: 'domcontentloaded' });
-  let row = page.locator(`#post-${postId}`);
-  if (await row.count()) {
-    const trash = row.locator('a.submitdelete').first();
-    if (await trash.count()) {
-      await Promise.all([page.waitForLoadState('domcontentloaded'), trash.click()]);
+  if (!page) return;
+
+  // Clean every QA-only post left by this suite, including leftovers from a prior failed run.
+  for (const status of ['draft', 'trash']) {
+    await page.goto(`${base}/wp-admin/edit.php?post_type=post&post_status=${status}&s=${encodeURIComponent('ESC-AI-QA-')}`, { waitUntil: 'domcontentloaded' });
+    const hrefs = await page.locator('tr[id^="post-"] a.submitdelete').evaluateAll((nodes) =>
+      nodes.map((node) => node.href).filter(Boolean)
+    );
+    for (const href of hrefs) {
+      await page.goto(href, { waitUntil: 'domcontentloaded' });
     }
   }
 
-  await page.goto(`${base}/wp-admin/edit.php?post_type=post&post_status=trash&s=${encodeURIComponent(marker)}`, { waitUntil: 'domcontentloaded' });
-  row = page.locator(`#post-${postId}`);
-  if (await row.count()) {
-    const permanent = row.locator('a.submitdelete').first();
-    if (await permanent.count()) {
-      await Promise.all([page.waitForLoadState('domcontentloaded'), permanent.click()]);
-    }
-  }
-
-  await page.goto(`${base}/wp-admin/edit.php?post_type=post&post_status=all&s=${encodeURIComponent(marker)}`, { waitUntil: 'domcontentloaded' });
-  assert(await page.locator(`#post-${postId}`).count() === 0, 'Temporary QA post cleanup failed');
+  await page.goto(`${base}/wp-admin/edit.php?post_type=post&post_status=all&s=${encodeURIComponent('ESC-AI-QA-')}`, { waitUntil: 'domcontentloaded' });
+  assert(await page.locator('tr[id^="post-"]').count() === 0, 'Temporary QA post cleanup failed');
   postId = 0;
 }
 
 async function revokeConnection() {
-  if (!connectionUuid || !page) return;
-  await page.goto(`${base}/wp-admin/tools.php?page=esc-ai-connector`, { waitUntil: 'domcontentloaded' });
-  const form = page.locator(`form[data-esc-ai-uuid="${connectionUuid}"]`);
-  if (await form.count()) {
+  if (!page) return;
+
+  // Revoke all connections created by automated QA, including leftovers from failed attempts.
+  let revokedCurrent = false;
+  for (let guard = 0; guard < 20; guard += 1) {
+    await page.goto(`${base}/wp-admin/tools.php?page=esc-ai-connector`, { waitUntil: 'domcontentloaded' });
+    const rows = page.locator('tr', { hasText: 'Automated QA' });
+    if (await rows.count() === 0) break;
+
+    const form = rows.first().locator('form[data-esc-ai-uuid]').first();
+    assert(await form.count() === 1, 'QA connection row is missing revoke form');
+    const uuid = await form.getAttribute('data-esc-ai-uuid') || '';
+    if (uuid && uuid === connectionUuid) revokedCurrent = true;
+
     await Promise.all([
       page.waitForLoadState('domcontentloaded'),
       form.evaluate((node) => HTMLFormElement.prototype.submit.call(node)),
     ]);
   }
-  await page.goto(`${base}/wp-admin/tools.php?page=esc-ai-connector`, { waitUntil: 'domcontentloaded' });
-  assert(await page.locator(`form[data-esc-ai-uuid="${connectionUuid}"]`).count() === 0, 'Temporary QA connection cleanup failed');
 
-  if (api) {
+  await page.goto(`${base}/wp-admin/tools.php?page=esc-ai-connector`, { waitUntil: 'domcontentloaded' });
+  assert(await page.locator('tr', { hasText: 'Automated QA' }).count() === 0, 'Temporary QA connection cleanup failed');
+
+  if (connectionUuid && api) {
+    assert(revokedCurrent, 'Current QA connection was not revoked');
     const revoked = await api.post('/wp-json/mcp/esc-ai-content', {
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
       data: {

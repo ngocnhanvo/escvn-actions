@@ -5,31 +5,30 @@
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
 
-Có Application Password rồi thì bước tiếp theo là **gắn tài khoản đó vào AI client hỗ trợ MCP**.
+Với **ChatGPT** thì cần sửa lại hướng dẫn trước: **Application Password/Basic Auth hiện không phải cơ chế phù hợp để kết nối custom MCP trực tiếp vào ChatGPT**.
 
-Điền như sau:
+Theo tài liệu OpenAI hiện tại:
+- Full custom MCP có thao tác ghi hiện dành cho **ChatGPT Business và Enterprise/Edu** trên web.
+- ChatGPT custom MCP hỗ trợ **OAuth, No authentication hoặc OAuth/no-auth mixed**.
+- ChatGPT không hỗ trợ gửi custom API key/credential kiểu Application Password cho MCP như một cơ chế xác thực người dùng.
+- Với dữ liệu riêng và write action, OpenAI khuyến nghị OAuth 2.1; mỗi user tự đăng nhập/ủy quyền, token của user đó được gắn vào từng tool call.
 
-1. **MCP Server / Remote MCP URL**  
-   `https://admin.esc.vn/wp-json/mcp/esc-ai-content`
+Vì tài khoản hiện tại là **Plus**, để nhân viên ESC có thể nói “đăng bài này lên admin.esc.vn” ngay trong ChatGPT thì hướng phù hợp là:
 
-2. **Authentication**  
-   Chọn **Basic Auth**.
+1. Dùng **ChatGPT Business** (hoặc Enterprise/Edu).
+2. Nâng ESC AI Connector từ Basic Auth/Application Password sang **OAuth 2.1 per-user**.
+3. Mỗi nhân viên đăng nhập/ủy quyền bằng chính tài khoản WordPress của họ.
+4. Trong ChatGPT: **Plugins → + → Add custom MCP server**.
+5. Server URL: `https://admin.esc.vn/wp-json/mcp/esc-ai-content`.
+6. Authentication: **OAuth**.
+7. Create as a plugin → Install.
+8. Trong chat gõ `@ESC` rồi yêu cầu tạo bài nháp/đăng bài.
 
-3. **Username**  
-   Username WordPress của chính nhân viên đó.
+Như vậy vẫn giữ đúng yêu cầu ban đầu: **không dùng tài khoản chung**, quyền tạo/publish vẫn theo user WordPress thực tế.
 
-4. **Password**  
-   Dán **Application Password** vừa tạo, không dùng mật khẩu đăng nhập WordPress thông thường.
+Application Password hiện đã tạo vẫn có thể giữ cho các MCP client khác có hỗ trợ Basic Auth; riêng ChatGPT nên dùng OAuth.
 
-Sau khi Connect thành công, AI sẽ thấy các tool ESC đã cấp. Có thể test bằng:
-- “Cho biết tôi đang kết nối bằng tài khoản WordPress nào.”
-- “Tạo cho tôi một bài viết nháp tiêu đề Test AI Connector.”
-
-Bài mới mặc định là **Draft**; quyền publish vẫn theo đúng quyền WordPress của user đó.
-
-Nếu AI client chỉ cho nhập Header thay vì Basic Auth thì có thể cấu hình Authorization tương đương, nhưng **không nên gửi Application Password vào chat**.
-
-Nếu ông nói ông đang dùng **ChatGPT, Claude, Gemini, Cursor hay VS Code**, tui có thể chỉ đúng từng ô phải điền cho client đó.
+Nếu tiếp tục triển khai cho ChatGPT, bước kỹ thuật tiếp theo là sửa ESC AI Connector để thêm OAuth 2.1 mà vẫn có thể giữ tương thích Basic Auth cho client khác.
 
 Lưu báo cáo: SAVED.
 Chế độ code: auto-build

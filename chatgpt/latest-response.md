@@ -4,37 +4,25 @@
 - Project: ESC.VN
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
-- Trạng thái công việc: DONE — ESCHUB phase timings
+- Trạng thái: PARTIAL — Promotion Center V2.0 bước 3
 
-## Nguyên văn phản hồi cuối cùng
+## Phản hồi
 
-Xong rồi ông. Giờ **“Xem chi tiết build gần nhất”** đã là chi tiết thời gian thật của từng công đoạn, đo trực tiếp trên VPS Build Hub và trả về WordPress qua signed result.
+Tôi sẽ kiểm tra xem `khuyenmai_00` đã tồn tại trong WordPress chưa. Nếu chưa có, tôi sẽ thử tạo bảng và chuyển dữ liệu 7 chương trình khuyến mãi, không tạo bảng trùng hoặc thay đổi giao diện hiện tại.
 
-Lần build production vừa QA có số như sau:
+**Vẫn chưa tạo được bảng `khuyenmai_00`.**
 
-| Công đoạn | Thời gian |
-|---|---:|
-| Preflight VPS | **1,395 giây** |
-| Đồng bộ source Git | **1,280 giây** |
-| Dependencies | **0,164 giây** |
-| Astro build | **18,545 giây** |
-| Kiểm tra release | **0,750 giây** |
-| Chuẩn bị release | **0,221 giây** |
-| Chuẩn bị delta | **1,672 giây** |
-| Đóng gói + kiểm tra ZIP | **0,849 giây** |
-| Upload runtime env | **0,517 giây** |
-| Upload ZIP | **0,818 giây** |
-| Giải nén / kích hoạt | **3,931 giây** |
-| Smoke production | **1,026 giây** |
+| Kiểm tra lại | Kết quả |
+|---|---|
+| GitHub Actions | Workflow chuyển dữ liệu chưa tồn tại (404) |
+| WordPress REST API | Không truy cập được từ phiên này |
+| Tạo bảng và chuyển 7 chương trình | Chưa thực hiện |
+| Trang khuyến mãi hiện tại | Không thay đổi trong lượt này |
 
-Lượt E2E từ lúc kích hoạt build đến kết quả terminal là **39,0 giây**. Lưu ý **Upload runtime env** và **Upload ZIP** chạy song song, nên không cộng cơ học tất cả dòng để suy ra tổng thời gian.
+Thao tác tạo workflow ở lượt trước bị hệ thống chặn. Tôi đã kiểm tra các đường truy cập khác và tìm được ứng dụng WordPress, nhưng ứng dụng chưa được kết nối. Bạn có thể kết nối WordPress để tôi kiểm tra liệu ứng dụng có hỗ trợ thao tác ESC Table trực tiếp hay không.
 
-Đã xác minh trên production: browser QA đọc đúng cùng bộ `phase_ms`, `ESC_LATEST_BUILD_DETAIL_QA=PASS`, `ESC_LATENCY_ADMIN_QA_PASS=PASS`. Build đo thật: run `48461272038`; browser QA cuối: run `48461504139`.
-
-Source hiện tại: `escvn-php@a059c04d` · `vps-buildweb@ca105be5` · `escvn-astro@3b3d09e7`. Không hiển thị token, request ID hay raw log nhạy cảm trong panel.
-
-Ông reload **Build Website** rồi mở **“Xem chi tiết build gần nhất”**, giờ sẽ thấy đúng các dòng Astro build / ZIP / upload ZIP / kích hoạt như trên.
+Chưa chuyển sang Bước 4.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass
-Trạng thái: DONE — hoàn tất
+Trạng thái: PARTIAL — chưa hoàn tất

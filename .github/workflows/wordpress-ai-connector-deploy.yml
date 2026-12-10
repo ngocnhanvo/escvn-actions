@@ -83,14 +83,11 @@ jobs:
           echo "escvn-php@master $actual"
           test "$actual" = "$EXPECTED_SHA"
           php -l source/wp-content/mu-plugins/esc-ai-connector.php
-          php -l source/wp-content/mu-plugins/esc-ai-github-bridge.php
           php -l source/wp-content/mu-plugins/esc-ai-oauth.php
           php -l source/wp-content/mu-plugins/tests/esc-ai-connector-regression.php
-          php -l source/wp-content/mu-plugins/tests/esc-ai-github-bridge-regression.php
           php -l source/wp-content/mu-plugins/tests/esc-ai-oauth-regression.php
           python3 -m py_compile source/wp-content/mu-plugins/esc-ai-oauth/patch-chatgpt-cimd.py
           php source/wp-content/mu-plugins/tests/esc-ai-connector-regression.php source/wp-content/mu-plugins/esc-ai-connector.php
-          php source/wp-content/mu-plugins/tests/esc-ai-github-bridge-regression.php source/wp-content/mu-plugins/esc-ai-github-bridge.php
           php source/wp-content/mu-plugins/tests/esc-ai-oauth-regression.php source/wp-content/mu-plugins/esc-ai-oauth.php source/wp-content/mu-plugins/esc-ai-oauth/composer.json source/wp-content/mu-plugins/esc-ai-oauth/patch-chatgpt-cimd.py
 
       - name: Fetch pinned official MCP Adapter v0.7.2
@@ -162,7 +159,6 @@ jobs:
           backup_plugin=".mcp-adapter-backup-$GITHUB_RUN_ID"
           stage_connector=".esc-ai-connector-$GITHUB_RUN_ID.tmp"
           backup_connector=".esc-ai-connector-$GITHUB_RUN_ID.bak"
-          stage_bridge=".esc-ai-github-bridge-$GITHUB_RUN_ID.tmp"
           backup_bridge=".esc-ai-github-bridge-$GITHUB_RUN_ID.bak"
           stage_oauth=".esc-ai-oauth-$GITHUB_RUN_ID"
           backup_oauth=".esc-ai-oauth-backup-$GITHUB_RUN_ID"
@@ -179,11 +175,9 @@ jobs:
           mirror -R --delete --parallel=4 "$MCP_DIR/" "$plugins/$stage_plugin/"
           mirror -R --delete --parallel=4 "$OAUTH_DIR/" "$mu/$stage_oauth/"
           put "source/wp-content/mu-plugins/esc-ai-connector.php" -o "$mu/$stage_connector"
-          put "source/wp-content/mu-plugins/esc-ai-github-bridge.php" -o "$mu/$stage_bridge"
           put "source/wp-content/mu-plugins/esc-ai-oauth.php" -o "$mu/$stage_oauth_loader"
           get "$plugins/$stage_plugin/mcp-adapter.php" -o /tmp/mcp-adapter-stage.php
           get "$mu/$stage_connector" -o /tmp/esc-ai-connector-stage.php
-          get "$mu/$stage_bridge" -o /tmp/esc-ai-github-bridge-stage.php
           get "$mu/$stage_oauth_loader" -o /tmp/esc-ai-oauth-stage.php
           get "$mu/$stage_oauth/vendor/autoload.php" -o /tmp/esc-ai-oauth-autoload-stage.php
           set cmd:fail-exit no
@@ -195,12 +189,10 @@ jobs:
           set cmd:fail-exit yes
           mv "$plugins/$stage_plugin" "$plugins/mcp-adapter"
           mv "$mu/$stage_connector" "$mu/esc-ai-connector.php"
-          mv "$mu/$stage_bridge" "$mu/esc-ai-github-bridge.php"
           mv "$mu/$stage_oauth" "$mu/esc-ai-oauth"
           mv "$mu/$stage_oauth_loader" "$mu/esc-ai-oauth.php"
           get "$plugins/mcp-adapter/mcp-adapter.php" -o /tmp/mcp-adapter-live.php
           get "$mu/esc-ai-connector.php" -o /tmp/esc-ai-connector-live.php
-          get "$mu/esc-ai-github-bridge.php" -o /tmp/esc-ai-github-bridge-live.php
           get "$mu/esc-ai-oauth.php" -o /tmp/esc-ai-oauth-live.php
           get "$mu/esc-ai-oauth/vendor/autoload.php" -o /tmp/esc-ai-oauth-autoload-live.php
           bye
@@ -210,13 +202,11 @@ jobs:
           cmp "$MCP_DIR/mcp-adapter.php" /tmp/mcp-adapter-live.php
           cmp source/wp-content/mu-plugins/esc-ai-connector.php /tmp/esc-ai-connector-stage.php
           cmp source/wp-content/mu-plugins/esc-ai-connector.php /tmp/esc-ai-connector-live.php
-          cmp source/wp-content/mu-plugins/esc-ai-github-bridge.php /tmp/esc-ai-github-bridge-stage.php
-          cmp source/wp-content/mu-plugins/esc-ai-github-bridge.php /tmp/esc-ai-github-bridge-live.php
           cmp source/wp-content/mu-plugins/esc-ai-oauth.php /tmp/esc-ai-oauth-stage.php
           cmp source/wp-content/mu-plugins/esc-ai-oauth.php /tmp/esc-ai-oauth-live.php
           cmp /tmp/esc-ai-oauth/vendor/autoload.php /tmp/esc-ai-oauth-autoload-stage.php
           cmp /tmp/esc-ai-oauth/vendor/autoload.php /tmp/esc-ai-oauth-autoload-live.php
-          echo "MCP Adapter, ESC AI Connector, GitHub bridge, and OAuth runtime deployed and byte-verified."
+          echo "MCP Adapter, ESC AI Connector, and OAuth runtime deployed and byte-verified; retired GitHub bridge removed from live path."
 
       - name: REST route smoke test
         shell: bash

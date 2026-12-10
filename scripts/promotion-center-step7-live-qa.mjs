@@ -237,7 +237,12 @@ async function builderQa(browser,user,pass){
       try{return new URL(res.url()).pathname.endsWith('/esc-builder/v1/update-item');}
       catch{return false;}
     },{timeout:30000});
-    await dialog.locator('#esc-vb-item-confirm').click();
+    await page.evaluate(()=>{
+      const form=document.getElementById('esc-vb-item-form');
+      const confirm=document.getElementById('esc-vb-item-confirm');
+      if(!(form instanceof HTMLFormElement)||!(confirm instanceof HTMLButtonElement))throw Error('Builder item form unavailable');
+      form.requestSubmit(confirm);
+    });
     const response=await responsePromise;
     let body=null;try{body=await response.json();}catch{}
     evidence.builder.lastUpdate={http:response.status(),saved:Boolean(body?.saved),unchanged:Boolean(body?.unchanged),code:body?.code||'',message:body?.message||''};

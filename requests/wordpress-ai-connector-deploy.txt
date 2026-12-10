@@ -1,3 +1,3 @@
 source_sha=e717ff07fbe3e3f54f14869e3c19604949b49c51
 requested_at=2026-12-11
-purpose=Re-run scoped ChatGPT OAuth production QA with deterministic consent redirect capture
+purpose=Re-run ChatGPT OAuth production QA using authenticated WordPress user_login as identity oracle

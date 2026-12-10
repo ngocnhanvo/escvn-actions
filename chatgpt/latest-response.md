@@ -5,21 +5,14 @@
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
 
-Không cần cài GitHub self-hosted runner lên hosting của `admin.esc.vn`.
+Đúng, vẫn dùng `ngocnhanvo/escvn-actions` làm lớp command bridge/Actions cho ESC.
 
-Kiến trúc phù hợp:
-`ChatGPT web → GitHub private repo/bridge → GitHub-hosted Actions (ubuntu-latest) → HTTPS → https://admin.esc.vn/wp-json/mcp/esc-ai-content → WordPress`
+Kiến trúc:
+`ChatGPT web → escvn-actions → GitHub-hosted runner → admin.esc.vn MCP/API → WordPress`
 
-`admin.esc.vn` chỉ cần giữ WordPress + ESC AI Connector/MCP endpoint hiện có. Runner của GitHub chạy trên hạ tầng GitHub rồi gọi endpoint qua Internet.
+Không cần tạo repo Actions mới và không cần self-hosted runner trên hosting WordPress. Nên bổ sung workflow/script riêng trong `escvn-actions` cho AI publishing, giữ tách biệt với các workflow deploy/build hiện có nhưng vẫn trong cùng repo.
 
-Chỉ cần self-hosted runner khi:
-- endpoint WordPress chỉ mở trong private LAN/VPN;
-- cần truy cập filesystem/database nội bộ không expose qua HTTPS;
-- hoặc hosting chặn GitHub-hosted runner/IP và không có phương án auth/network khác.
-
-Với ESC hiện tại endpoint là HTTPS public, nên self-hosted trên hosting WordPress vừa không cần vừa làm tăng bề mặt bảo mật/vận hành; shared hosting còn có thể không cho chạy daemon dài hạn.
-
-Khuyến nghị: dùng GitHub-hosted runner, giữ quyền/auth ở WordPress, không cài runner lên admin.esc.vn.
+Quyền thật, mapping user và kiểm tra capability vẫn nằm ở `admin.esc.vn`; `escvn-actions` chỉ làm transport/orchestration.
 
 Lưu báo cáo: SAVED.
 Chế độ code: auto-build

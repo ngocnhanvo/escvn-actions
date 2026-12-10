@@ -4,27 +4,48 @@
 - Project: ESC.VN
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
-- Trạng thái công việc: DONE — hoàn tất phần phân tích/đề xuất kiến trúc kết nối AI theo từng tài khoản WordPress
+- Trạng thái công việc: PARTIAL — Bước 3 đã commit, chưa kiểm thử render
 
-Được ông. Tui nghĩ ESC nên làm theo mô hình **“AI dùng danh tính WordPress của chính nhân viên”**, tuyệt đối không có tài khoản bot/admin dùng chung.
+# Báo cáo Bước 3 — Thiết kế lại Promotion Card
 
-Tui đã kiểm source `escvn-php`: WordPress đang là **7.1.2**, core có sẵn luồng Application Password, còn **MCP Adapter** hiện chưa thấy trong source. WordPress Application Password gắn với từng user, dùng cho API, có thể thu hồi riêng từng ứng dụng và không cần đưa mật khẩu đăng nhập thật cho AI. citeturn817671search0turn817671search2 MCP Adapter chính thức của WordPress cho phép biến các “Abilities” thành tool cho AI; khi kết nối bằng user + Application Password, mọi thao tác chạy dưới role/quyền của đúng user đó. citeturn817671search1turn817671search3
+**Đã triển khai và commit giao diện mới lên nhánh master của escvn-astro.** Chưa kích hoạt build production.
 
-Kiến trúc tui chọn:
+## 1. Các thay đổi đã thực hiện
 
-1. **Cài MCP Adapter chính thức** và viết thêm MU-plugin `ESC AI Connector`. Chỉ expose các tool cần thiết như `whoami`, `create_post_draft`, `update_post`, `upload_media`, `set_category/seo`, và `publish_post` nếu được phép.
-2. Trong admin tạo mục **“Kết nối AI”**. Nhân viên đang đăng nhập tài khoản nào thì kết nối được tạo cho đúng `user_id` đó. Credential cho AI là credential riêng, có tên kiểu “ChatGPT – Nguyễn A”, có thể revoke độc lập.
-3. Mỗi tool kiểm tra capability như `edit_posts`, `upload_files`, `publish_posts`; server **ép `post_author = get_current_user_id()`**, không cho AI tự truyền author khác. Log thêm `user_id + token/app id + post_id + action + timestamp` để truy ra chính xác ai/AI nào đã làm gì.
-4. Mặc định AI **tạo Draft**; `publish_post` là tool riêng. Nhân viên nào có quyền publish mới gọi được. WordPress MCP Adapter hỗ trợ permission check theo từng ability, nên mô hình này đúng với cách WordPress đang thiết kế tích hợp AI. citeturn817671search1turn817671search6
+| Thành phần | Sau khi chỉnh sửa |
+|---|---|
+| Value First | Giá trị ưu đãi từ trường `offer` chuyển lên đầu thẻ, chữ đỏ đậm 20–24px |
+| Category Icon | Icon riêng theo nhóm, 36px trên mobile và 48px từ breakpoint sm |
+| Category Color | Vùng đầu thẻ sử dụng nền chuyển sắc nhẹ theo 8 nhóm đã duyệt |
+| Nội dung | Tên chương trình, mô tả, trạng thái, mã ưu đãi và thời hạn được sắp xếp lại |
+| Nút xem chi tiết | Nền xanh primary của ESC, chữ trắng, rộng toàn thẻ |
+| Bố cục | Giữ lưới 1–2–3 cột, dùng flex để căn nút ở đáy thẻ |
+| Banner | Không thêm ảnh vào thẻ thường |
 
-Có một điểm quan trọng: **không nên đưa thẳng Application Password của tài khoản Administrator cho AI rồi mở toàn bộ `/wp-json/wp/v2/*`**. Credential đó gắn với user và AI hoạt động theo quyền của user; nếu nhân viên là Administrator thì phạm vi rất rộng. citeturn817671search3turn817671search6 Bản production tốt nhất theo tui là **token AI riêng, vẫn gắn với user WordPress nhưng scope chỉ cho MCP/ESC AI tools**. Như vậy vẫn đúng yêu cầu “dùng tài khoản quản trị của họ”, nhưng AI chỉ được đăng bài/media chứ không được đụng plugin, user hay cấu hình hệ thống.
+Toàn bộ giá trị ưu đãi vẫn lấy từ TablePress; không tự rút gọn thành số tiền hoặc thay đổi nội dung chương trình. Các nhãn và màu nhận diện được quản lý trong code.
 
-Luồng cuối cùng:
+## 2. Kiểm tra và phạm vi
 
-`AI của nhân viên → token riêng → admin.esc.vn MCP → ESC AI Connector → WordPress current user → Post/Media`
+25/25 kiểm tra tĩnh PASS; đã đọc lại commit và xác nhận đúng một file thay đổi. Markup khuyến mãi nổi bật, bộ lọc, popup và script tương tác được giữ nguyên; bảo toàn các marker Visual Builder. Chưa chạy Astro build, Playwright hoặc kiểm tra render thực tế; độ đồng đều chiều cao, hiển thị trên các viewport và độ tương phản thực tế cần nghiệm thu ở các bước sau.
 
-Tui chọn **MCP Adapter + ESC AI Connector + token theo từng user + scope hẹp** làm chuẩn cho ESC. Nó dùng được với nhiều AI hỗ trợ MCP, truy vết đúng nhân viên và thu hồi từng kết nối độc lập. Endpoint HTTP mặc định của MCP Adapter là `/wp-json/mcp/mcp-adapter-default-server`. citeturn817671search1turn817671search3
+## 3. Commit
 
-Chế độ code: auto-build
-Cổng ghi source: bypass
-Trạng thái: DONE — hoàn tất
+- Repository: `ngocnhanvo/escvn-astro`, branch `master`.
+- Commit: [1ed8d8a](https://github.com/ngocnhanvo/escvn-astro/commit/1ed8d8a0fd1fa5220787b90b50ec506df4b0a211), message `Redesign promotion cards`.
+- File: `src/astro/tablepress/Khuyenmai_00.astro`.
+- WordPress, TablePress, database: không thay đổi.
+- Build production: chưa kích hoạt.
+
+## 4. Tiến độ
+
+Bước 1 và 2 đã nghiệm thu; Bước 3 đã triển khai source, chờ nghiệm thu. Bước 4 (hiệu ứng tương tác và responsive), Bước 5 (kiểm thử), Bước 6 (build production và nghiệm thu) chưa thực hiện.
+
+Tôi dừng tại Bước 3, không tự chuyển sang Bước 4.
+
+Lưu báo cáo: SAVED (repo escvn-actions).
+
+Chế độ code: `auto-build`
+
+Cổng ghi source: `bypass`
+
+Trạng thái: PARTIAL — chưa hoàn tất toàn bộ V2.1; Bước 3 đã commit, chưa kiểm thử render.

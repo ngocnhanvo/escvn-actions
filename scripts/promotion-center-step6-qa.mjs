@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
+import http from 'node:http';
 import { chromium } from 'playwright';
 
 const sourceDir = path.resolve(process.env.SOURCE_DIR || 'source');
@@ -193,12 +194,118 @@ function writeIsolatedRoute(table) {
   fs.writeFileSync(routeFile, route);
 }
 
-async function waitForServer(url, child, logFile) {
-  let last = '';
-  for (let attempt = 0; attempt < 90; attempt++) {
-    if (child.exitCode !== null) {
-      throw new Error('Astro dev server exited early. ' + fs.readFileSync(logFile, 'utf8').slice(-5000));
+async function runLogged(command, args, cwd, env, logFile) {
+  const fd = fs.openSync(logFile, 'w');
+  try {
+    const child = spawn(command, args, {
+      cwd,
+      env,
+      stdio: ['ignore', fd, fd]
+    });
+    const exitCode = await new Promise((resolve, reject) => {
+      child.once('error', reject);
+      child.once('exit', code => resolve(code ?? 1));
+    });
+    if (exitCode !== 0) {
+      throw new Error(
+        command + ' ' + args.join(' ') + ' failed with exit ' + exitCode + '. ' +
+        fs.readFileSync(logFile, 'utf8').slice(-8000)
+      );
     }
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+function findStaticRoot() {
+  const candidates = [
+    path.join(sourceDir, 'dist', 'client'),
+    path.join(sourceDir, 'dist')
+  ];
+  for (const root of candidates) {
+    const routeCandidates = [
+      path.join(root, '__promotion-step6', 'index.html'),
+      path.join(root, '__promotion-step6.html')
+    ];
+    if (routeCandidates.some(file => fs.existsSync(file))) return root;
+  }
+  const dist = path.join(sourceDir, 'dist');
+  const listing = fs.existsSync(dist)
+    ? fs.readdirSync(dist, { recursive: true }).slice(0, 300).join('\n')
+    : '(dist missing)';
+  throw new Error('Built Promotion Center QA route not found. dist listing:\n' + listing);
+}
+
+const mimeType = file => ({
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2'
+}[path.extname(file).toLowerCase()] || 'application/octet-stream');
+
+function resolveStaticFile(root, requestUrl) {
+  const url = new URL(requestUrl || '/', 'http://127.0.0.1');
+  let pathname;
+  try {
+    pathname = decodeURIComponent(url.pathname);
+  } catch {
+    return null;
+  }
+  const clean = pathname.replace(/^\/+/, '');
+  if (!clean || clean.includes('..') || clean.includes('\\')) return null;
+  const base = path.resolve(root);
+  const direct = path.resolve(base, clean);
+  const candidates = [
+    direct,
+    direct + '.html',
+    path.join(direct, 'index.html')
+  ];
+  for (const file of candidates) {
+    if (!file.startsWith(base + path.sep)) continue;
+    if (fs.existsSync(file) && fs.statSync(file).isFile()) return file;
+  }
+  return null;
+}
+
+async function startStaticServer(root) {
+  const server = http.createServer((request, response) => {
+    const file = resolveStaticFile(root, request.url);
+    if (!file) {
+      response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+      response.end('Not found');
+      return;
+    }
+    response.writeHead(200, {
+      'content-type': mimeType(file),
+      'cache-control': 'no-store'
+    });
+    fs.createReadStream(file)
+      .on('error', error => {
+        if (!response.headersSent) response.writeHead(500);
+        response.end(String(error?.message || error));
+      })
+      .pipe(response);
+  });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(4321, '127.0.0.1', resolve);
+  });
+  return server;
+}
+
+async function waitForStaticServer(url) {
+  let last = '';
+  for (let attempt = 0; attempt < 30; attempt++) {
     try {
       const response = await fetch(url);
       last = 'HTTP ' + response.status;
@@ -206,9 +313,9 @@ async function waitForServer(url, child, logFile) {
     } catch (error) {
       last = String(error?.message || error);
     }
-    await new Promise(resolve => setTimeout(resolve, 1000));
+    await new Promise(resolve => setTimeout(resolve, 250));
   }
-  throw new Error('Astro dev server did not become ready: ' + last + '\n' + fs.readFileSync(logFile, 'utf8').slice(-5000));
+  throw new Error('Static QA server did not become ready: ' + last);
 }
 
 async function testViewport(browser, table, name, viewport) {
@@ -399,8 +506,7 @@ async function testViewport(browser, table, name, viewport) {
 
 async function main() {
   saveEvidence();
-  let server;
-  let serverLog;
+  let staticServer;
   try {
     const sourceSha = execFileSync('git', ['-C', sourceDir, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
     evidence.source = { repo: 'ngocnhanvo/escvn-astro', branch: 'master', sha: sourceSha };
@@ -410,18 +516,28 @@ async function main() {
     writeIsolatedRoute(table);
     saveEvidence();
 
-    const logFile = path.join(evidenceDir, 'astro-dev.log');
-    serverLog = fs.openSync(logFile, 'w');
-    server = spawn('pnpm', ['exec', 'astro', 'dev', '--host', '0.0.0.0', '--port', '4321'], {
-      cwd: sourceDir,
-      env: {
+    const buildLog = path.join(evidenceDir, 'astro-build.log');
+    await runLogged(
+      'pnpm',
+      ['run', 'build-git'],
+      sourceDir,
+      {
         ...process.env,
+        NODE_ENV: 'production',
         rootDir: path.join(sourceDir, '.step6-root') + path.sep
       },
-      stdio: ['ignore', serverLog, serverLog]
-    });
+      buildLog
+    );
+    const staticRoot = findStaticRoot();
+    staticServer = await startStaticServer(staticRoot);
+    evidence.checks.build = {
+      command: 'pnpm run build-git',
+      deployed: false,
+      staticRoot: path.relative(sourceDir, staticRoot)
+    };
+    saveEvidence();
 
-    await waitForServer('http://127.0.0.1:4321/__promotion-step6', server, logFile);
+    await waitForStaticServer('http://127.0.0.1:4321/__promotion-step6');
 
     const browser = await chromium.launch({ headless: true });
     try {
@@ -437,6 +553,7 @@ async function main() {
     console.log('PROMOTION_STEP6_QA_PASS', JSON.stringify({
       source: evidence.source,
       data: evidence.checks.data,
+      build: evidence.checks.build,
       viewports: evidence.viewports,
       cleanup_remaining: evidence.cleanup_remaining
     }));
@@ -447,12 +564,9 @@ async function main() {
     console.error('PROMOTION_STEP6_QA_FAIL', evidence.error);
     throw error;
   } finally {
-    if (server && server.exitCode === null) {
-      server.kill('SIGTERM');
-      await new Promise(resolve => setTimeout(resolve, 500));
-      if (server.exitCode === null) server.kill('SIGKILL');
+    if (staticServer) {
+      await new Promise(resolve => staticServer.close(resolve));
     }
-    if (serverLog !== undefined) fs.closeSync(serverLog);
   }
 }
 

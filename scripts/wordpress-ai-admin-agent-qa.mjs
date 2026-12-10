@@ -119,7 +119,7 @@ async function verifyVisionChat(bootstrap) {
       attachments: [token],
     },
   });
-  assert(chat.status === 200 && chat.data?.ok === true, `Vision chat failed: HTTP ${chat.status} ${chat.data?.message || ''}`);
+  assert(chat.status === 200 && chat.data?.ok === true, `Vision chat failed: HTTP ${chat.status} ${chat.data?.message || ''} diagnostics=${JSON.stringify(chat.data?.data?.diagnostics || chat.data?.diagnostics || {})}`);
   assert(typeof chat.data?.reply === 'string' && chat.data.reply.trim(), 'Vision chat returned no reply');
   const removed = await jsonFetch(page, `/wp-json/esc-ai-agent/v1/attachment/${token}`, { method: 'DELETE' });
   assert(removed.status === 200 && removed.data?.ok === true, 'Vision temporary attachment cleanup failed');
@@ -152,6 +152,8 @@ async function verifyModelSettings(bootstrap) {
   console.log('ESC_AI_ADMIN_CONFIGURED_MODELS=' + JSON.stringify(configured));
   console.log('ESC_AI_ADMIN_QUEUE=' + JSON.stringify(adminQueue));
   console.log('ESC_AI_RESPONSE_QUEUE=' + JSON.stringify(responseQueue));
+  await page.goto(`${base}/wp-admin/admin.php?page=esc-ai-admin-agent`, { waitUntil: 'domcontentloaded' });
+  await page.locator('#esc-ai-admin-input').waitFor();
   return adminQueue.length ? adminQueue : responseQueue;
 }
 

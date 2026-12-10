@@ -1,2 +1,2 @@
-source_sha=f1ce023abefa9c4ad8901b007894c01454fbbd0d
-reason=Re-run ESC AI Admin Agent QA with safe model diagnostics to resolve vision transport failure
+source_sha=eb483ee58fafbde782769b6c9f70890103e330eb
+reason=Deploy current ESC AI Admin Agent source and re-run production QA with navigation and safe vision diagnostics

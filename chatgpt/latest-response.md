@@ -4,24 +4,31 @@
 - Project: ESC.VN
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
-- Trạng thái: PARTIAL — Promotion Center V2.0 bước 3
+- Trạng thái công việc: PARTIAL — Promotion Center V2.0 bước 3
 
 ## Phản hồi
 
-Tôi sẽ kiểm tra xem `khuyenmai_00` đã tồn tại trong WordPress chưa. Nếu chưa có, tôi sẽ thử tạo bảng và chuyển dữ liệu 7 chương trình khuyến mãi, không tạo bảng trùng hoặc thay đổi giao diện hiện tại.
+Tôi đã xác định được nguyên nhân trực tiếp khiến lần tạo bảng trước không thành công: **lệnh tạo workflow GitHub Actions bị chặn trước khi được thực thi, chứ chưa phải lỗi do ESC Table hoặc WordPress từ chối tạo bảng.**
 
-**Vẫn chưa tạo được bảng `khuyenmai_00`.**
+## 1. Kết quả kiểm tra GitHub
 
-| Kiểm tra lại | Kết quả |
+| Hạng mục | Kết quả |
 |---|---|
-| GitHub Actions | Workflow chuyển dữ liệu chưa tồn tại (404) |
-| WordPress REST API | Không truy cập được từ phiên này |
-| Tạo bảng và chuyển 7 chương trình | Chưa thực hiện |
-| Trang khuyến mãi hiện tại | Không thay đổi trong lượt này |
+| Truy cập repo escvn-actions | PASS |
+| Quyền push GitHub | Có quyền |
+| Branch main | Đúng |
+| Workflow promotion-center-step3.yml | 404 — chưa tồn tại |
+| Lịch sử commit workflow trên | Không có |
 
-Thao tác tạo workflow ở lượt trước bị hệ thống chặn. Tôi đã kiểm tra các đường truy cập khác và tìm được ứng dụng WordPress, nhưng ứng dụng chưa được kết nối. Bạn có thể kết nối WordPress để tôi kiểm tra liệu ứng dụng có hỗ trợ thao tác ESC Table trực tiếp hay không.
+Điều này xác nhận rằng workflow tạo bảng chưa được đưa lên GitHub, nên chưa có job thực thi việc tạo bảng.
 
-Chưa chuyển sang Bước 4.
+## 2. Đối chiếu với các bảng trước
+
+Hai workflow DNS Shield và Vibe Host vẫn active. Kiểm tra trực tiếp REST API của cả ba bảng không truy cập được qua công cụ hiện tại. Vì vậy chưa thể kết luận WordPress bị lỗi, cũng chưa xác minh bảng mới tồn tại hay không.
+
+## 3. Hướng xử lý
+
+Cần một đường thực thi CMS được cấp quyền và hỗ trợ tạo ESC Table để kiểm tra bảng hiện hữu, tạo nếu chưa có, nhập 7 chương trình và đọc lại qua REST. Không cần sửa PHP, Astro hoặc build website chỉ để tạo bảng. Lượt này chỉ chẩn đoán, không ghi WordPress.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

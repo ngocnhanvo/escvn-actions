@@ -143,7 +143,7 @@ async function createConnection() {
   await page.locator('#esc-ai-client-name').fill(`Automated QA ${runId}`);
   await Promise.all([
     page.waitForLoadState('domcontentloaded'),
-    page.locator('#esc-ai-client-name').locator('xpath=ancestor::form').getByRole('button', { name: 'Tạo kết nối' }).click(),
+    page.locator('#esc-ai-client-name').locator('xpath=ancestor::form').getByRole('button', { name: 'Tạo Khóa API', exact: true }).click(),
   ]);
   await page.locator('#esc-ai-one-time').waitFor();
   connectionUuid = await page.locator('#esc-ai-one-time').getAttribute('data-esc-ai-uuid') || '';

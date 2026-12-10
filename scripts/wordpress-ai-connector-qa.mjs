@@ -1,4 +1,5 @@
 import { chromium, request } from 'playwright';
+import { createHash, randomBytes } from 'node:crypto';
 
 const base = 'https://admin.esc.vn';
 const usernameSecret = process.env.WP_ADMIN_USERNAME || '';
@@ -20,6 +21,10 @@ let originalError = null;
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
+}
+
+function base64url(value) {
+  return Buffer.from(value).toString('base64url');
 }
 
 function toolData(payload) {
@@ -98,11 +103,17 @@ async function verifyOAuthBootstrap() {
     baseURL: base,
     extraHTTPHeaders: { 'User-Agent': 'ESC-AI-OAuth-QA/1.0' },
   });
+  let oauthApi;
+  let accessToken = '';
+  const clientId = 'https://chatgpt.com/oauth/client.json';
+  const redirectUri = 'https://chatgpt.com/connector_platform_oauth_redirect';
+  const resourceUrl = `${base}/wp-json/mcp/mcp-oauth-server`;
+
   try {
     const resourceResponse = await publicApi.get('/.well-known/oauth-protected-resource');
     assert(resourceResponse.status() === 200, `OAuth protected-resource discovery failed: HTTP ${resourceResponse.status()}`);
     const resource = await resourceResponse.json();
-    assert(String(resource?.resource || '').includes('/wp-json/mcp/mcp-oauth-server'), 'OAuth protected resource is not the ESC MCP OAuth endpoint');
+    assert(resource?.resource === resourceUrl, 'OAuth protected resource is not the ESC MCP OAuth endpoint');
     assert(Array.isArray(resource?.authorization_servers) && resource.authorization_servers.includes(base), 'OAuth authorization server metadata is invalid');
 
     const authResponse = await publicApi.get('/.well-known/oauth-authorization-server');
@@ -112,8 +123,19 @@ async function verifyOAuthBootstrap() {
     assert(auth?.authorization_endpoint === `${base}/oauth/authorize`, 'OAuth authorize endpoint mismatch');
     assert(auth?.token_endpoint === `${base}/oauth/token`, 'OAuth token endpoint mismatch');
     assert((auth?.code_challenge_methods_supported || []).includes('S256'), 'OAuth PKCE S256 is missing');
+    assert((auth?.token_endpoint_auth_methods_supported || []).includes('none'), 'OAuth public-client token exchange is not advertised');
     assert(auth?.client_id_metadata_document_supported === true, 'OAuth CIMD support is missing');
     assert(auth?.authorization_response_iss_parameter_supported === true, 'OAuth RFC 9207 issuer support is missing');
+
+    const metadataResponse = await publicApi.get(clientId);
+    assert(metadataResponse.status() === 200, `ChatGPT CIMD fetch failed: HTTP ${metadataResponse.status()}`);
+    const metadata = await metadataResponse.json();
+    assert(metadata?.client_id === clientId, 'ChatGPT CIMD client_id mismatch');
+    assert(Array.isArray(metadata?.token_endpoint_auth_methods_supported)
+      && metadata.token_endpoint_auth_methods_supported.includes('none'),
+    'ChatGPT CIMD does not offer the public-client method ESC supports');
+    assert(Array.isArray(metadata?.redirect_uris) && metadata.redirect_uris.includes(redirectUri),
+      'ChatGPT CIMD stable redirect URI is missing');
 
     const body = {
       jsonrpc: '2.0',
@@ -132,7 +154,169 @@ async function verifyOAuthBootstrap() {
     assert(challenge.status() === 401, `Unauthenticated OAuth MCP request was not rejected: HTTP ${challenge.status()}`);
     const wwwAuthenticate = challenge.headers()['www-authenticate'] || '';
     assert(wwwAuthenticate.includes('Bearer') && wwwAuthenticate.includes('oauth-protected-resource'), 'OAuth MCP challenge is missing resource metadata');
+
+    const verifier = base64url(randomBytes(32));
+    const codeChallenge = base64url(createHash('sha256').update(verifier).digest());
+    const state = `esc-ai-oauth-${runId}-${Date.now()}`;
+    const authorizeUrl = new URL(`${base}/oauth/authorize`);
+    authorizeUrl.searchParams.set('response_type', 'code');
+    authorizeUrl.searchParams.set('client_id', clientId);
+    authorizeUrl.searchParams.set('redirect_uri', redirectUri);
+    authorizeUrl.searchParams.set('code_challenge', codeChallenge);
+    authorizeUrl.searchParams.set('code_challenge_method', 'S256');
+    authorizeUrl.searchParams.set('state', state);
+    authorizeUrl.searchParams.set('resource', resourceUrl);
+
+    await page.goto(authorizeUrl.toString(), { waitUntil: 'domcontentloaded' });
+    await page.getByRole('heading', { name: 'Authorize access to your site?', exact: true }).waitFor();
+    const consentText = await page.locator('body').innerText();
+    assert(consentText.includes('ChatGPT'), 'OAuth consent screen did not resolve ChatGPT CIMD');
+    assert(consentText.includes('Verified publisher: openai-chatgpt'), 'ChatGPT CIMD was not recognized as the trusted publisher');
+
+    let callbackUrl = '';
+    await page.route(`${redirectUri}**`, async (route) => {
+      callbackUrl = route.request().url();
+      await route.abort();
+    });
+    try {
+      await page.getByRole('button', { name: 'Allow', exact: true }).click({ noWaitAfter: true });
+      for (let i = 0; i < 50 && !callbackUrl; i += 1) {
+        await page.waitForTimeout(100);
+      }
+    } finally {
+      await page.unroute(`${redirectUri}**`);
+    }
+    assert(callbackUrl, 'OAuth consent did not redirect to the ChatGPT callback');
+    const callback = new URL(callbackUrl);
+    const code = callback.searchParams.get('code') || '';
+    assert(code && callback.searchParams.get('state') === state, 'OAuth callback is missing code/state');
+    assert(callback.searchParams.get('iss') === base, 'OAuth callback issuer mismatch');
+
+    const tokenResponse = await publicApi.post('/oauth/token', {
+      form: {
+        grant_type: 'authorization_code',
+        code,
+        code_verifier: verifier,
+        redirect_uri: redirectUri,
+        client_id: clientId,
+        resource: resourceUrl,
+      },
+    });
+    if (tokenResponse.status() !== 200) {
+      throw new Error(`OAuth token exchange failed: HTTP ${tokenResponse.status()} body=${(await tokenResponse.text()).slice(0, 500)}`);
+    }
+    const tokens = await tokenResponse.json();
+    accessToken = String(tokens?.access_token || '');
+    assert(accessToken && tokens?.token_type === 'Bearer' && Number(tokens?.expires_in) > 0, 'OAuth token response is invalid');
+
+    oauthApi = await request.newContext({
+      baseURL: base,
+      extraHTTPHeaders: {
+        'User-Agent': 'ESC-AI-OAuth-QA/1.0',
+        'Authorization': `Bearer ${accessToken}`,
+      },
+    });
+    const oauthPost = async (payload, sessionId = '') => {
+      const headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
+      if (sessionId) {
+        headers['Mcp-Session-Id'] = sessionId;
+        headers['MCP-Protocol-Version'] = '2025-11-25';
+      }
+      return oauthApi.post('/wp-json/mcp/mcp-oauth-server', { headers, data: payload });
+    };
+
+    const init = await oauthPost(body);
+    assert(init.status() === 200, `OAuth MCP initialize failed: HTTP ${init.status()}`);
+    const sessionId = init.headers()['mcp-session-id'] || '';
+    assert(sessionId, 'OAuth MCP session id missing');
+
+    const initialized = await oauthPost({ jsonrpc: '2.0', method: 'notifications/initialized' }, sessionId);
+    assert([200, 202, 204].includes(initialized.status()), 'OAuth MCP initialized notification failed');
+
+    const listResponse = await oauthPost({ jsonrpc: '2.0', id: 101, method: 'tools/list', params: {} }, sessionId);
+    assert(listResponse.status() === 200, 'OAuth MCP tools/list failed');
+    const listJson = await listResponse.json();
+    const toolNames = (listJson?.result?.tools || []).map((tool) => tool.name).sort();
+    const expectedWrapperTools = [
+      'mcp-adapter-discover-abilities',
+      'mcp-adapter-execute-ability',
+      'mcp-adapter-get-ability-info',
+    ].sort();
+    assert(JSON.stringify(toolNames) === JSON.stringify(expectedWrapperTools),
+      `Unexpected OAuth MCP wrapper tools: ${toolNames.join(', ')}`);
+
+    const discoverResponse = await oauthPost({
+      jsonrpc: '2.0',
+      id: 102,
+      method: 'tools/call',
+      params: { name: 'mcp-adapter-discover-abilities', arguments: {} },
+    }, sessionId);
+    assert(discoverResponse.status() === 200, 'OAuth ability discovery failed');
+    const discovered = toolData(await discoverResponse.json());
+    const abilityNames = (discovered?.abilities || []).map((ability) => String(ability?.name || '')).filter(Boolean).sort();
+    const expectedEscAbilities = [
+      'esc-ai/whoami',
+      'esc-ai/create-post-draft',
+      'esc-ai/update-post',
+      'esc-ai/set-taxonomy-seo',
+      'esc-ai/upload-media',
+      'esc-ai/publish-post',
+    ];
+    for (const ability of expectedEscAbilities) {
+      assert(abilityNames.includes(ability), `OAuth discovery is missing ${ability}`);
+    }
+    const leaked = abilityNames.filter((name) => !name.startsWith('esc-ai/') && !name.startsWith('mcp-adapter/'));
+    assert(leaked.length === 0, `OAuth transport exposed unrelated MCP abilities: ${leaked.join(', ')}`);
+
+    const whoResponse = await oauthPost({
+      jsonrpc: '2.0',
+      id: 103,
+      method: 'tools/call',
+      params: {
+        name: 'mcp-adapter-execute-ability',
+        arguments: { ability_name: 'esc-ai/whoami', parameters: {} },
+      },
+    }, sessionId);
+    assert(whoResponse.status() === 200, 'OAuth execute-ability whoami failed');
+    const executed = toolData(await whoResponse.json());
+    const who = executed?.data || executed;
+    assert(executed?.success === true && who?.user_id > 0 && who?.username === usernameSecret,
+      'OAuth whoami did not preserve the WordPress employee identity');
+
+    const terminated = await oauthApi.delete('/wp-json/mcp/mcp-oauth-server', {
+      headers: {
+        'Mcp-Session-Id': sessionId,
+        'MCP-Protocol-Version': '2025-11-25',
+        'Accept': 'application/json',
+      },
+    });
+    assert([200, 202, 204].includes(terminated.status()), 'OAuth MCP session termination failed');
   } finally {
+    if (accessToken) {
+      const revoke = await publicApi.post('/oauth/revoke', {
+        form: { token: accessToken, client_id: clientId },
+      }).catch(() => null);
+      if (!revoke || revoke.status() !== 200) {
+        throw new Error(`OAuth session cleanup failed: HTTP ${revoke ? revoke.status() : 'network-error'}`);
+      }
+      if (oauthApi) {
+        const revoked = await oauthApi.post('/wp-json/mcp/mcp-oauth-server', {
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          data: {
+            jsonrpc: '2.0',
+            id: 199,
+            method: 'initialize',
+            params: {
+              protocolVersion: '2025-11-25',
+              capabilities: {},
+              clientInfo: { name: 'esc-ai-oauth-revoked-check', version: '1.0.0' },
+            },
+          },
+        });
+        assert(revoked.status() === 401, `Revoked OAuth token still authenticated: HTTP ${revoked.status()}`);
+      }
+    }
+    if (oauthApi) await oauthApi.dispose();
     await publicApi.dispose();
   }
 }

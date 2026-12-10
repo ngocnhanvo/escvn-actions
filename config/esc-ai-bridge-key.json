@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "kid": "37eb9ba99f7050f990cffd26585c460377b01601a5e92d31d68f79060c891530",
+  "alg": "RSA-OAEP",
+  "enc": "A256GCM",
+  "public_key": "-----BEGIN PUBLIC KEY-----\nMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAoYTdGZKRDsxFT1YxKfu9\nVds7RFNeyJW5a3cdb/CLT/p6eyLy37WHSkiGRS32pjxekAghEMyiKKTci6QnvNKb\nwGGlBNaCjuAEK7glhLd79omQTMU6FYzR7dJWAyfTaJXAD0n29RJbIzpRTyAckYkU\nO3mBGRmDg9RT6TBhYBdhT1A+PiSIk2nCJ1xCTwLmHU9xAdIomTjUKkuPXWptW6Xq\nUvfNxTllx0iycdx8LP90wKw/WbC/8hirbdOoJ2NxsCgb0Z/VmFW298NTtk8iZo0W\nds+VpbpJO8fkBRf4p+P9pk6raV1TLp+X3ikUfHVLnlFQcTj0NLdIPoH+oc0i9ueB\njPpoavKgYsEoQyS2uKFR5/A4++NpiEQyEJGkzpTKE8FI/PalOCQafdBkGE5Zj7G8\nLrQg+++zBmB6OUywjEZCtm1u78Kju8+j3Bies3v30urG19a5Qc1+jQlbsp/84A7W\nccjr59si7YVPlu2K3+8dyw9NogTsJ2hARmenA+kWcvyxAgMBAAE=\n-----END PUBLIC KEY-----\n",
+  "source": "https://admin.esc.vn/wp-json/esc-ai/v1/bridge-key"
+}

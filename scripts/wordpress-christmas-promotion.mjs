@@ -6,7 +6,7 @@ const SITE = 'https://esc.vn';
 const OLD = 'BLACK FRIDAY – SĂN DEAL VÀNG GIÁ KỊCH SÀN';
 const TITLE = 'ĐÓN GIÁNG SINH – RINH QUÀ LUNG LINH';
 const mode = process.argv.includes('--mode') ? process.argv[process.argv.indexOf('--mode') + 1] : 'inspect';
-assert.ok(['inspect', 'apply', 'verify'].includes(mode), 'Unknown mode');
+assert.ok(['inspect', 'apply', 'verify', 'table-migrate'].includes(mode), 'Unknown mode');
 const BANNER_PATH = '/wp-content/uploads/2026/12/Khuyen-mai-Giang-Sinh-ESC-Lung-Linh.png';
 
 async function verifyPublic() {
@@ -251,5 +251,187 @@ async function inspectOrApply() {
   } finally { await page.close(); await context.close(); await browser.close(); }
 }
 
+async function migratePromotionTable() {
+  const TABLE_ID = 'khuyenmai_00';
+  const TABLE_NAME = 'ESC Promotion Center';
+  const TABLE_DESC = 'Nguồn dữ liệu khuyến mãi của trang /khuyen-mai';
+  const fields = ['promotion_id','title','category','image','description','content','offer','coupon','start_date','end_date','featured','enabled','badge','button','link'];
+  const labels = ['Mã khuyến mãi','Tiêu đề','Nhóm dịch vụ','Ảnh banner','Mô tả ngắn','Nội dung chi tiết','Ưu đãi','Mã coupon','Ngày bắt đầu','Ngày kết thúc','Nổi bật','Hiển thị','Nhãn','Nút','Liên kết'];
+  const specs = [
+    {id:'christmas-2026', title:'ĐÓN GIÁNG SINH – RINH QUÀ LUNG LINH', category:'hosting,email', offer:'Tặng 01 SSL Positive Sectigo + 01 tên miền AP.VN', coupon:'', featured:'1'},
+    {id:'domain-hosting-30', title:'DEAL HOT KHÔNG THỂ BỎ LỠ!', category:'ten-mien,hosting', offer:'Giảm 30% phí hosting khi đăng ký tên miền .VN', coupon:'', featured:'1'},
+    {id:'vn-domain', title:'Tên Miền Việt Nam Giá Tốt Nhất', category:'ten-mien', offer:'Đăng ký 2 năm tiết kiệm 320.000VND', coupon:'', featured:'0'},
+    {id:'io-vn', title:'Tặng Tên Miền .IO.VN', category:'ten-mien', offer:'Tặng tên miền .IO.VN', coupon:'IO100', featured:'0'},
+    {id:'international-domain', title:'Tên Miền Quốc Tế Giá Tốt Nhất', category:'ten-mien', offer:'Giá ưu đãi 18 đuôi tên miền quốc tế', coupon:'', featured:'0'},
+    {id:'globalsign-alpha', title:'GlobalSign Alpha SSL', category:'ssl', offer:'1.130k 499k', coupon:'', featured:'0'},
+    {id:'biz-vn', title:'Miễn phí .BIZ.VN', category:'ten-mien,hosting,email', offer:'TẶNG KÈM', coupon:'', featured:'0'}
+  ];
+  const evidenceDir='promotion-center-evidence';
+  const browser = await chromium.launch({headless:true});
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const fs = await import('node:fs');
+  fs.mkdirSync(evidenceDir,{recursive:true});
+  const evidence={scope:'Only khuyenmai_00 ESC Table; no Page/Product/Coupon/Media/build writes',created:0,checks:{}};
+  const save=()=>fs.writeFileSync(evidenceDir+'/result.json',JSON.stringify(evidence,null,2));
+  try {
+    const wordpress=process.env.WP_ADMIN_URL;
+    assert.ok(wordpress && process.env.WP_ADMIN_USERNAME && process.env.WP_ADMIN_PASSWORD,'WordPress credentials missing');
+    assert.equal(new URL(wordpress).origin,BASE,'Unexpected WordPress destination');
+    await page.goto(BASE+'/wp-admin/',{waitUntil:'domcontentloaded',timeout:60000});
+    if(await page.locator('#user_login').isVisible().catch(()=>false)){
+      await page.locator('#user_login').fill(process.env.WP_ADMIN_USERNAME);
+      await page.locator('#user_pass').fill(process.env.WP_ADMIN_PASSWORD);
+      const m=(await page.locator('#loginform').innerText()).match(/(\d+)\s*([+\-x×*])\s*(\d+)\s*(?:=|\?)/i);
+      if(m){
+        const f=page.locator('#loginform input[name*="captcha" i],#loginform input[id*="captcha" i],#loginform input[name*="math" i],#loginform input[type="number"]').first();
+        assert.ok(await f.count(),'Unsupported login verification');
+        await f.fill(String(m[2]==='+'?+m[1]+ +m[3]:m[2]==='-'?+m[1]- +m[3]:+m[1]* +m[3]));
+      }
+      await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded',timeout:60000}),page.locator('#wp-submit').click()]);
+    }
+    assert.ok(page.url().includes('/wp-admin/')&&!page.url().includes('wp-login'),'WordPress login failed');
+    const nr=await context.request.get(BASE+'/wp-admin/admin-ajax.php?action=rest-nonce',{timeout:30000});
+    assert.equal(nr.status(),200,'REST nonce request failed');
+    const nonce=(await nr.text()).trim();
+    assert.match(nonce,/^[a-f0-9]{10}$/,'REST nonce unavailable');
+    async function get(path,missing=false){
+      const r=await context.request.get(BASE+path,{headers:{'X-WP-Nonce':nonce,Accept:'application/json'},timeout:30000,maxRedirects:0});
+      if(missing&&r.status()===404)return null;
+      assert.equal(r.status(),200,'GET '+path+' HTTP '+r.status());
+      return r.json();
+    }
+    const pages=await get('/wp-json/wp/v2/pages?slug=khuyen-mai&context=edit&status=publish&per_page=20&_fields=id,slug,status,modified_gmt,content');
+    assert.equal(pages.length,1,'Expected exactly one published khuyen-mai page');
+    const source=pages[0];
+    assert.ok(source.content?.raw,'Promotion source content missing');
+    const rows=await page.evaluate(({html,specs})=>{
+      const doc=new DOMParser().parseFromString(html,'text/html');
+      const normalize=v=>(v||'').replace(/\s+/g,' ').trim();
+      const headings=[...doc.querySelectorAll('h2')].filter(h=>!h.closest('.esc-modal-content'));
+      const toIso=v=>{const m=v.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);return m?(m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0')):'';};
+      return specs.map(spec=>{
+        const hs=headings.filter(h=>normalize(h.textContent)===spec.title);
+        if(hs.length!==1)throw new Error('Promotion heading mismatch: '+spec.title);
+        const h=hs[0];
+        const card=h.parentElement?.parentElement?.parentElement;
+        if(!card)throw new Error('Promotion card missing: '+spec.title);
+        const modal=card.querySelector('.esc-modal-content');
+        const cardClone=card.cloneNode(true);
+        cardClone.querySelectorAll('.esc-modal-content,.esc-modal-overlay,input,script,style').forEach(n=>n.remove());
+        const visibleText=normalize(cardClone.textContent);
+        const list=[...card.querySelectorAll('ul')].filter(u=>!modal?.contains(u)).sort((a,b)=>normalize(b.textContent).length-normalize(a.textContent).length)[0];
+        const description=normalize(list?.textContent||visibleText.replace(spec.title,'').replace(/Xem chi tiết|Đăng ký ngay|Mới nhất|⚡/g,''));
+        const detail=modal?.cloneNode(true);
+        detail?.querySelectorAll('label.esc-modal-close,input,script,style').forEach(n=>n.remove());
+        const imageNode=modal?.querySelector('img[src]')||card.querySelector('img[src]');
+        const image=imageNode?imageNode.outerHTML:'';
+        const cta=[...card.querySelectorAll('a[href]')].find(a=>!modal?.contains(a)&&/đăng ký ngay/i.test(normalize(a.textContent)));
+        if(!cta)throw new Error('Registration CTA missing: '+spec.title);
+        const fullText=normalize(card.textContent);
+        const dateMatches=[...fullText.matchAll(/\d{1,2}\/\d{1,2}\/\d{4}/g)].map(m=>toIso(m[0]));
+        const uniqueDates=[...new Set(dateMatches)];
+        const start=uniqueDates.length>1?uniqueDates[0]:'';
+        const end=uniqueDates.length?uniqueDates[uniqueDates.length-1]:'';
+        const hasFeatured=/Mới nhất/i.test(visibleText);
+        if((spec.featured==='1')!==hasFeatured)throw new Error('Featured marker mismatch: '+spec.title);
+        if(spec.coupon&&!fullText.includes(spec.coupon))throw new Error('Coupon mismatch: '+spec.title);
+        if(spec.id==='globalsign-alpha'&&!visibleText.toLowerCase().includes('499k'))throw new Error('GlobalSign offer mismatch');
+        if(spec.id==='international-domain'&&!fullText.includes('31/12/2025'))throw new Error('International-domain expiry mismatch');
+        if(spec.id==='christmas-2026'&&!fullText.includes('31/12/2026'))throw new Error('Christmas expiry mismatch');
+        return [spec.id,spec.title,spec.category,image,description,detail?.innerHTML.trim()||list?.outerHTML||'',spec.offer,spec.coupon,start,end,spec.featured,'1',spec.featured==='1'?'Mới nhất':'',normalize(cta.textContent)||'Đăng ký ngay',cta.getAttribute('href')||''];
+      });
+    },{html:source.content.raw,specs});
+    assert.equal(rows.length,7);
+    assert.equal(rows.filter(r=>r[10]==='1').length,2);
+    assert.ok(rows.every(r=>r.length===fields.length));
+    const data=[fields,labels,...rows];
+    evidence.checks.source={pageId:source.id,modified:source.modified_gmt,items:rows.map(r=>({id:r[0],title:r[1],featured:r[10],enabled:r[11],end:r[9],link:r[14]}))};
+    save();
+
+    const tablePath=id=>'/wp-json/tablepress/v1/table/'+encodeURIComponent(id);
+    const prefix='/wp-json/tablepress/v1/tables/prefix/khuyenmai?per_page=100';
+    const list=await get(prefix);
+    assert.ok(Array.isArray(list),'Promotion table inventory invalid');
+    function verify(t){
+      assert.ok(t,'khuyenmai_00 missing');
+      assert.equal(t.id,TABLE_ID);
+      assert.deepEqual(t.fields.map(x=>x.key),fields);
+      assert.equal(t.items.length,7);
+      assert.deepEqual(t.items.map(item=>fields.map(key=>String(item[key]??''))),rows);
+      assert.ok(!t.meta?.api||t.meta.api==='None'||t.meta.api==='','khuyenmai_00 must be static S1');
+    }
+    const existing=list.find(t=>t.id===TABLE_ID);
+    if(existing){
+      verify(existing);
+      evidence.skipped=1;
+    }else{
+      assert.equal(list.length,0,'Existing khuyenmai* table needs manual review; refusing duplicate');
+      const current=await get('/wp-json/wp/v2/pages/'+source.id+'?context=edit&_fields=id,modified_gmt,content');
+      assert.equal(current.modified_gmt,source.modified_gmt,'Promotion source changed during migration');
+      assert.equal(current.content.raw,source.content.raw,'Promotion source HTML changed during migration');
+      await page.goto(BASE+'/wp-admin/admin.php?page=tablepress&action=import',{waitUntil:'domcontentloaded',timeout:60000});
+      const importNonce=await page.locator('input[name="_wpnonce"]').first().inputValue();
+      assert.ok(importNonce.length>4,'ESC Table import nonce missing');
+      const desired={id:TABLE_ID,name:TABLE_NAME,description:TABLE_DESC,data,options:{table_head:true,table_foot:false,alternating_row_colors:false,row_hover:false,print_name:false,print_description:false,use_datatables:false}};
+      const imp=await context.request.post(BASE+'/wp-admin/admin-post.php',{form:{action:'tablepress_import',_wpnonce:importNonce,'import[source]':'form-field','import[form-field]':JSON.stringify(desired),'import[type]':'add','import[existing_table]':''},timeout:90000});
+      assert.equal(imp.status(),200,'ESC Table import HTTP '+imp.status());
+      const u=new URL(imp.url());
+      assert.equal(u.origin,BASE);
+      assert.equal(u.searchParams.get('message'),'success_import','ESC Table import did not report success');
+      const importedId=u.searchParams.get('table_id');
+      assert.match(importedId,/^khuyenmai_[a-z0-9_]+$/,'Unexpected imported table ID');
+      evidence.created=1;evidence.importedId=importedId;save();
+      if(importedId!==TABLE_ID){
+        assert.equal(await get(tablePath(TABLE_ID),true),null,'Target table appeared concurrently');
+        const er=await context.request.get(BASE+'/wp-admin/admin.php?page=tablepress&action=edit&table_id='+encodeURIComponent(importedId),{timeout:30000});
+        assert.equal(er.status(),200);
+        const editHtml=await er.text();
+        const editNonce=editHtml.match(/tp\.nonces\s*=\s*\{\s*edit_table:\s*'([A-Za-z0-9]+)'/);
+        assert.ok(editNonce,'ESC Table edit nonce missing');
+        assert.match(editHtml,/currentUserCanEditTableId:\s*true\b/,'Current user cannot edit table ID');
+        await page.goto(BASE+'/wp-admin/admin.php?page=tablepress&action=export',{waitUntil:'domcontentloaded',timeout:60000});
+        const exportNonce=await page.locator('input[name="_wpnonce"]').first().inputValue();
+        assert.ok(exportNonce.length>4);
+        const ex=await context.request.post(BASE+'/wp-admin/admin-post.php',{form:{action:'tablepress_export',_wpnonce:exportNonce,'export[tables_list]':importedId,'export[format]':'json','export[csv_delimiter]':',','export[zip_file]':'false'},timeout:30000});
+        assert.equal(ex.status(),200);
+        const raw=await ex.json();
+        assert.equal(raw.id,importedId);
+        assert.deepEqual(raw.data,data);
+        const sr=await context.request.post(BASE+'/wp-admin/admin-ajax.php',{form:{action:'tablepress_save_table',_ajax_nonce:editNonce[1],'tablepress[id]':importedId,'tablepress[new_id]':TABLE_ID,'tablepress[name]':TABLE_NAME,'tablepress[description]':TABLE_DESC,'tablepress[data]':JSON.stringify(data),'tablepress[options]':JSON.stringify(raw.options),'tablepress[visibility]':JSON.stringify(raw.visibility),'tablepress[number][rows]':String(data.length),'tablepress[number][columns]':String(fields.length),custom_api:'',custom_image:'',custom_cols:'3',custom_rows:''},timeout:30000});
+        assert.equal(sr.status(),200);
+        const saved=await sr.json();
+        assert.equal(saved.success,true,'ESC Table rename/save rejected');
+        assert.equal(saved.table_id,TABLE_ID);
+        assert.equal(await get(tablePath(importedId),true),null,'Temporary imported table still exists');
+      }
+    }
+    const table=await get(tablePath(TABLE_ID));
+    verify(table);
+    const after=await get('/wp-json/wp/v2/pages/'+source.id+'?context=edit&_fields=id,modified_gmt,content');
+    assert.equal(after.modified_gmt,source.modified_gmt,'Promotion page modified');
+    assert.equal(after.content.raw,source.content.raw,'Promotion page content modified');
+    const finalList=await get(prefix);
+    assert.deepEqual(finalList.map(x=>x.id),[TABLE_ID],'Promotion table uniqueness failed');
+    evidence.checks.readback={id:table.id,fields:table.fields.map(x=>x.key),items:table.items.length,meta:table.meta||{}};
+    evidence.checks.pageUnchanged=true;
+    evidence.cleanup_remaining=0;
+    evidence.status='STEP3_TABLE_PASS';
+    save();
+    console.log('PROMOTION_TABLE_PASS',JSON.stringify(evidence));
+  } catch(error) {
+    evidence.status='PARTIAL';
+    evidence.error=String(error?.message||error).slice(0,500);
+    save();
+    console.error('PROMOTION_TABLE_FAIL',JSON.stringify(evidence));
+    throw error;
+  } finally {
+    await page.close().catch(()=>{});
+    await context.close().catch(()=>{});
+    await browser.close().catch(()=>{});
+  }
+}
+
 if (mode === 'verify') await verifyPublic();
+else if (mode === 'table-migrate') await migratePromotionTable();
 else await inspectOrApply();

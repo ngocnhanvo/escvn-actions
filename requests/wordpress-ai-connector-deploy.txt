@@ -1,3 +1,3 @@
-source_sha=e717ff07fbe3e3f54f14869e3c19604949b49c51
+source_sha=654f02d1320bed4baec1e1648f0c2e268cdc9830
 requested_at=2026-12-11
-purpose=Re-run ChatGPT OAuth production QA using authenticated WordPress user_login as identity oracle
+purpose=Deploy MCP internal actor support and retire customer GitHub publishing bridge

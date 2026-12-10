@@ -1,9 +1,9 @@
 workflow=Deploy ESC SEO Files
-status=failure
+status=success
 source_repo=ngocnhanvo/escvn-php
 source_branch=master
 source_sha=b8fc4f6975b55feff8dbbb21f62e9e3ecb82247e
-run_id=48451316429
+run_id=48451456376
 run_attempt=1
-run_url=https://github.com/ngocnhanvo/escvn-actions/actions/runs/48451316429
-completed_at=2026-12-10T01:48:22Z
+run_url=https://github.com/ngocnhanvo/escvn-actions/actions/runs/48451456376
+completed_at=2026-12-10T01:49:27Z

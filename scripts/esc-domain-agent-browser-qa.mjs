@@ -238,12 +238,145 @@ try {
       assert(geometry.width - geometry.contactRight < 50, `Right contact not anchored right: ${JSON.stringify(geometry)}`);
       assert(geometry.width - geometry.panelRight < 50, `Right panel not anchored right: ${JSON.stringify(geometry)}`);
     }
+
+    await page.waitForFunction(() => {
+      const root = document.querySelector('#esc-agent-embed')?.shadowRoot;
+      const handle = root?.querySelector('.esc-resize');
+      return !!handle && getComputedStyle(handle).display !== 'none' &&
+        window.ESC_AGENT_WINDOW_BEHAVIOR?.version >= 4;
+    }, null, { timeout: 15000 });
+
+    const resized = await page.evaluate((side) => {
+      const root = document.querySelector('#esc-agent-embed')?.shadowRoot;
+      const panel = root?.querySelector('.esc-panel');
+      const handle = root?.querySelector('.esc-resize');
+      if (!panel || !handle) return null;
+      const before = panel.getBoundingClientRect();
+      const h = handle.getBoundingClientRect();
+      const startX = h.left + h.width / 2;
+      const startY = h.top + h.height / 2;
+      const moveX = side === 'left' ? startX + 120 : startX - 120;
+      const moveY = startY - 90;
+      const init = { bubbles: true, cancelable: true, pointerId: 17, pointerType: 'mouse', button: 0 };
+      handle.dispatchEvent(new PointerEvent('pointerdown', { ...init, clientX: startX, clientY: startY }));
+      handle.dispatchEvent(new PointerEvent('pointermove', { ...init, clientX: moveX, clientY: moveY }));
+      handle.dispatchEvent(new PointerEvent('pointerup', { ...init, clientX: moveX, clientY: moveY }));
+      const after = panel.getBoundingClientRect();
+
+      const h2 = handle.getBoundingClientRect();
+      const sx2 = h2.left + h2.width / 2;
+      const sy2 = h2.top + h2.height / 2;
+      const extremeX = side === 'left' ? 5000 : -5000;
+      handle.dispatchEvent(new PointerEvent('pointerdown', { ...init, pointerId: 18, clientX: sx2, clientY: sy2 }));
+      handle.dispatchEvent(new PointerEvent('pointermove', { ...init, pointerId: 18, clientX: extremeX, clientY: -5000 }));
+      handle.dispatchEvent(new PointerEvent('pointerup', { ...init, pointerId: 18, clientX: extremeX, clientY: -5000 }));
+      const clamped = panel.getBoundingClientRect();
+      return {
+        before: { left: before.left, top: before.top, width: before.width, height: before.height, right: before.right, bottom: before.bottom },
+        after: { left: after.left, top: after.top, width: after.width, height: after.height, right: after.right, bottom: after.bottom },
+        clamped: { left: clamped.left, top: clamped.top, width: clamped.width, height: clamped.height, right: clamped.right, bottom: clamped.bottom },
+        viewport: { width: innerWidth, height: innerHeight },
+      };
+    }, side);
+    assert(resized, `Missing embed resize geometry for ${side}`);
+    assert(resized.after.width > resized.before.width + 80 && resized.after.height > resized.before.height + 60,
+      `Embed diagonal resize did not grow both dimensions for ${side}: ${JSON.stringify(resized)}`);
+    assert(resized.clamped.left >= 9 && resized.clamped.top >= 9 &&
+      resized.clamped.right <= resized.viewport.width - 9 &&
+      resized.clamped.bottom <= resized.viewport.height - 9,
+      `Embed resize escaped viewport for ${side}: ${JSON.stringify(resized)}`);
+
+    await page.setViewportSize({ width: 390, height: 700 });
+    await page.waitForTimeout(150);
+    const mobile = await page.evaluate(() => {
+      const root = document.querySelector('#esc-agent-embed')?.shadowRoot;
+      const panel = root?.querySelector('.esc-panel');
+      const handle = root?.querySelector('.esc-resize');
+      if (!panel || !handle) return null;
+      const rect = panel.getBoundingClientRect();
+      return {
+        handleDisplay: getComputedStyle(handle).display,
+        left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom,
+        width: rect.width, height: rect.height, viewportWidth: innerWidth, viewportHeight: innerHeight,
+      };
+    });
+    assert(mobile && mobile.handleDisplay === 'none',
+      `Embed resize handle must be disabled on compact viewport: ${JSON.stringify(mobile)}`);
+    assert(mobile.left >= 0 && mobile.top >= 0 && mobile.right <= mobile.viewportWidth + 1 && mobile.bottom <= mobile.viewportHeight + 1,
+      `Embed compact chat escaped viewport: ${JSON.stringify(mobile)}`);
     await context.close();
   }
 
   await verifyEmbedSide('left');
   await verifyEmbedSide('right');
   console.log('ESC_AGENT_EMBED_SIDE_QA=PASS left=1 right=1');
+
+  // Main ESC chatbox: resize from the opposite bottom corner in both dimensions,
+  // clamp hard to viewport bounds, and disable free resize on compact screens.
+  const resizeContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const resizePage = await resizeContext.newPage();
+  attachDiagnostics(resizePage, 'main-resize');
+  await openChat(resizePage);
+  await resizePage.locator('#chat-resize-handle').waitFor({ state: 'visible', timeout: 15000 });
+  const mainResizeGeometry = await resizePage.evaluate(() => {
+    const panel = document.querySelector('#ai-chat-box');
+    const handle = document.querySelector('#chat-resize-handle');
+    if (!panel || !handle) return null;
+    const before = panel.getBoundingClientRect();
+    const h = handle.getBoundingClientRect();
+    const startX = h.left + h.width / 2;
+    const startY = h.top + h.height / 2;
+    const init = { bubbles: true, cancelable: true, pointerId: 27, pointerType: 'mouse', button: 0 };
+    handle.dispatchEvent(new PointerEvent('pointerdown', { ...init, clientX: startX, clientY: startY }));
+    handle.dispatchEvent(new PointerEvent('pointermove', { ...init, clientX: startX - 150, clientY: startY - 100 }));
+    handle.dispatchEvent(new PointerEvent('pointerup', { ...init, clientX: startX - 150, clientY: startY - 100 }));
+    const after = panel.getBoundingClientRect();
+
+    const h2 = handle.getBoundingClientRect();
+    const sx2 = h2.left + h2.width / 2;
+    const sy2 = h2.top + h2.height / 2;
+    handle.dispatchEvent(new PointerEvent('pointerdown', { ...init, pointerId: 28, clientX: sx2, clientY: sy2 }));
+    handle.dispatchEvent(new PointerEvent('pointermove', { ...init, pointerId: 28, clientX: -5000, clientY: -5000 }));
+    handle.dispatchEvent(new PointerEvent('pointerup', { ...init, pointerId: 28, clientX: -5000, clientY: -5000 }));
+    const clamped = panel.getBoundingClientRect();
+    return {
+      before: { width: before.width, height: before.height },
+      after: { width: after.width, height: after.height },
+      clamped: { left: clamped.left, top: clamped.top, right: clamped.right, bottom: clamped.bottom, width: clamped.width, height: clamped.height },
+      viewport: { width: innerWidth, height: innerHeight },
+      behaviorVersion: window.ESC_AGENT_WINDOW_BEHAVIOR?.version || 0,
+    };
+  });
+  assert(mainResizeGeometry?.behaviorVersion >= 4,
+    `Main chat did not load resize behavior v4: ${JSON.stringify(mainResizeGeometry)}`);
+  assert(mainResizeGeometry.after.width > mainResizeGeometry.before.width + 100 &&
+    mainResizeGeometry.after.height > mainResizeGeometry.before.height + 70,
+    `Main diagonal resize did not grow both dimensions: ${JSON.stringify(mainResizeGeometry)}`);
+  assert(mainResizeGeometry.clamped.left >= 9 && mainResizeGeometry.clamped.top >= 9 &&
+    mainResizeGeometry.clamped.right <= mainResizeGeometry.viewport.width - 9 &&
+    mainResizeGeometry.clamped.bottom <= mainResizeGeometry.viewport.height - 9,
+    `Main chat resize escaped viewport: ${JSON.stringify(mainResizeGeometry)}`);
+  await resizePage.setViewportSize({ width: 390, height: 700 });
+  await resizePage.waitForTimeout(150);
+  const compactResize = await resizePage.evaluate(() => {
+    const panel = document.querySelector('#ai-chat-box');
+    const handle = document.querySelector('#chat-resize-handle');
+    if (!panel || !handle) return null;
+    const rect = panel.getBoundingClientRect();
+    return {
+      handleDisplay: getComputedStyle(handle).display,
+      left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom,
+      viewportWidth: innerWidth, viewportHeight: innerHeight,
+    };
+  });
+  assert(compactResize?.handleDisplay === 'none',
+    `Main resize handle must be hidden on compact viewport: ${JSON.stringify(compactResize)}`);
+  assert(compactResize.left >= 0 && compactResize.top >= 0 &&
+    compactResize.right <= compactResize.viewportWidth + 1 &&
+    compactResize.bottom <= compactResize.viewportHeight + 1,
+    `Main compact chat escaped viewport: ${JSON.stringify(compactResize)}`);
+  console.log('ESC_AGENT_RESIZE_QA=PASS main=1 embed_left=1 embed_right=1 viewport_clamp=1 compact_disabled=1');
+  await resizeContext.close();
 
   // Guided service navigation: fresh chat exposes exactly the four approved
   // entry points, then local deterministic subflows before the Agent is needed.

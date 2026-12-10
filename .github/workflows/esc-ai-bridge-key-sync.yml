@@ -68,6 +68,39 @@ jobs:
           print(f'ESC AI bridge public key validated: kid={kid}')
           PY
 
+      - name: Smoke-test encrypted client envelope
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s' '{"operation":"whoami","arguments":{}}' \
+            | node scripts/esc-ai-bridge-encrypt.mjs \
+            > /tmp/esc-ai-bridge-envelope.json
+          python - <<'PY'
+          import base64
+          import json
+          import re
+          from pathlib import Path
+
+          key = json.loads(Path('config/esc-ai-bridge-key.json').read_text(encoding='utf-8'))
+          envelope = json.loads(Path('/tmp/esc-ai-bridge-envelope.json').read_text(encoding='utf-8'))
+          expected = {
+              'version', 'kid', 'request_id', 'alg', 'enc',
+              'encrypted_key', 'iv', 'tag', 'ciphertext',
+          }
+          assert set(envelope) == expected
+          assert envelope['version'] == 1
+          assert envelope['kid'] == key['kid']
+          assert envelope['alg'] == 'RSA-OAEP'
+          assert envelope['enc'] == 'A256GCM'
+          assert re.fullmatch(r'[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}', envelope['request_id'])
+          assert len(base64.b64decode(envelope['iv'], validate=True)) == 12
+          assert len(base64.b64decode(envelope['tag'], validate=True)) == 16
+          assert len(base64.b64decode(envelope['encrypted_key'], validate=True)) >= 256
+          assert len(base64.b64decode(envelope['ciphertext'], validate=True)) > 0
+          print(f"ESC AI encrypted client smoke PASS: kid={envelope['kid']}")
+          PY
+          rm -f /tmp/esc-ai-bridge-envelope.json
+
       - name: Commit safe public key snapshot when changed
         shell: bash
         run: |

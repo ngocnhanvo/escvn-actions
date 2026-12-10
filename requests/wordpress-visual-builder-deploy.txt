@@ -1,4 +1,4 @@
 source_repo=ngocnhanvo/escvn-php
 source_branch=master
-source_sha=b4378c9ddf20e01f366fbc1b6ec2eed0eb7ba0ee
-reason=Match Aqua Visual Builder workspace and capability-driven tool visibility
+source_sha=6b3787a34472610a5d18dddaa5d14bae1d82d7ef
+reason=Deploy Promotion Center Builder item editing

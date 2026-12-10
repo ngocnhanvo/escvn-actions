@@ -173,20 +173,24 @@ async function verifyOAuthBootstrap() {
     assert(consentText.includes('ChatGPT'), 'OAuth consent screen did not resolve ChatGPT CIMD');
     assert(consentText.includes('Verified publisher: openai-chatgpt'), 'ChatGPT CIMD was not recognized as the trusted publisher');
 
-    let callbackUrl = '';
-    await page.route(`${redirectUri}**`, async (route) => {
-      callbackUrl = route.request().url();
-      await route.abort();
+    const consentForm = page.locator('form[action$="/oauth/consent"]');
+    const consentState = await consentForm.locator('input[name="state"]').inputValue();
+    const consentNonce = await consentForm.locator('input[name="mcp_consent_nonce"]').inputValue();
+    assert(consentState === state && consentNonce, 'OAuth consent form state/nonce is invalid');
+
+    const consentResponse = await page.context().request.post(`${base}/oauth/consent`, {
+      form: {
+        state,
+        mcp_action: 'allow',
+        mcp_consent_nonce: consentNonce,
+      },
+      maxRedirects: 0,
+      failOnStatusCode: false,
     });
-    try {
-      await page.getByRole('button', { name: 'Allow', exact: true }).click({ noWaitAfter: true });
-      for (let i = 0; i < 50 && !callbackUrl; i += 1) {
-        await page.waitForTimeout(100);
-      }
-    } finally {
-      await page.unroute(`${redirectUri}**`);
-    }
-    assert(callbackUrl, 'OAuth consent did not redirect to the ChatGPT callback');
+    assert([301, 302, 303, 307, 308].includes(consentResponse.status()),
+      `OAuth consent did not return a redirect: HTTP ${consentResponse.status()}`);
+    const callbackUrl = consentResponse.headers()['location'] || '';
+    assert(callbackUrl.startsWith(redirectUri), 'OAuth consent did not redirect to the ChatGPT callback');
     const callback = new URL(callbackUrl);
     const code = callback.searchParams.get('code') || '';
     assert(code && callback.searchParams.get('state') === state, 'OAuth callback is missing code/state');

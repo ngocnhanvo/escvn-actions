@@ -5,24 +5,21 @@
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
 
-Có thể dùng **một MCP tập trung trên VPS cho toàn công ty**, không bắt buộc mỗi người chạy một MCP server đầy đủ riêng.
+Có thể dùng luôn hosting WordPress của `admin.esc.vn`, và thực tế ESC hiện đã gần như ở kiến trúc đó.
 
-Kiến trúc phù hợp nếu giữ ChatGPT Plus/Desktop:
+Source production `wp-content/mu-plugins/esc-ai-connector.php` đang đăng ký MCP server bằng `WP\MCP\Transport\HttpTransport` và endpoint:
+`https://admin.esc.vn/wp-json/mcp/esc-ai-content`
 
-`ChatGPT Desktop nhân viên → local bridge/plugin mỏng → ESC MCP Gateway trên VPS → admin.esc.vn → WordPress`
+Vì vậy có thể dùng:
+`ChatGPT Desktop → local bridge/plugin mỏng → admin.esc.vn MCP → WordPress`
 
-- MCP logic, tool definitions, audit, cập nhật phiên bản nằm tập trung trên VPS.
-- Mỗi máy chỉ cài bridge nhỏ để ChatGPT Desktop có điểm local/stdio gọi ra VPS.
-- Mỗi nhân viên vẫn có identity riêng: username + Application Password riêng hoặc một employee token ánh xạ về credential WordPress riêng.
-- Tuyệt đối không dùng một Application Password chung cho cả công ty.
-- Có thể lưu credential ở Windows Credential Manager; bridge chỉ gửi qua HTTPS và không ghi ra log.
-- VPS nên thêm rate limit, audit theo user, revoke từng user/device và IP/VPN/Cloudflare Access nếu cần.
+Không cần thêm VPS MCP riêng. MCP logic, tool, permission, audit và Application Password đều nằm ngay WordPress hosting. Mỗi nhân viên vẫn dùng Application Password riêng.
 
-Nếu chuyển sang ChatGPT Business/Enterprise thì còn gọn hơn:
-`ChatGPT web → remote MCP VPS → WordPress`
-không cần local bridge; admin publish một custom MCP cho workspace. OpenAI hiện xác nhận private custom remote MCP/full write support là Business/Enterprise/Edu.
+Local bridge trên máy nhân viên chỉ còn nhiệm vụ chuyển giao thức local/stdio của ChatGPT Desktop sang HTTPS MCP của `admin.esc.vn`; không chứa business logic và không cần chạy server riêng.
 
-Với setup Plus + Design RAG hiện tại, phương án hợp lý nhất là **1 MCP trung tâm trên VPS + 1 bridge/plugin mỏng trên mỗi máy**, chứ không phải N MCP server độc lập.
+Chỉ nên thêm VPS/gateway riêng nếu sau này cần gom nhiều backend, SSO/OAuth tập trung, rate limit nâng cao, VPN/private network, hoặc tách tải MCP khỏi WordPress.
+
+Khuyến nghị hiện tại: **giữ MCP tập trung ngay trên admin.esc.vn**, không dựng VPS mới.
 
 Lưu báo cáo: SAVED.
 Chế độ code: auto-build

@@ -1,2 +1,3 @@
-source_sha=35f6e5965e09fb5ac0283f72e402a2921309cc6b
+source_sha=94ea9f89e298109a1560f6d90ab9a305c0994358
 reason=rename WordPress build admin to ESCHUB and add latest terminal build detail panel
+retry=1

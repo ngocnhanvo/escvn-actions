@@ -1,2 +1,2 @@
-source_sha=a025d71e9a642e901547b19690db4a767daa7460
-reason=Deploy Agent response streaming transport
+source_sha=654f02d1320bed4baec1e1648f0c2e268cdc9830
+reason=Deploy ESC AI Admin Agent with shared multi-model priority, image attachments, clipboard paste and confirmed WordPress actions

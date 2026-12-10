@@ -1,27 +1,40 @@
 # Phản hồi ChatGPT mới nhất — ESC.VN
 
-- Ngày: 2026-12-09 (Asia/Ho_Chi_Minh)
+- Ngày: 2026-12-10 (Asia/Ho_Chi_Minh)
 - Project: ESC.VN
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
-- Trạng thái công việc: DONE — Kiểm kê Vibe Host
+- Trạng thái công việc: DONE — ESCHUB phase timings
 
 ## Nguyên văn phản hồi cuối cùng
 
-**Bước 1 đã hoàn tất. Cần tạo 3 sản phẩm WooCommerce cho Vibe Host.** Cả ba gói trong file mẫu đều khớp với Member ESC về mã, giá và cấu hình. Kiểm kê WooCommerce theo tên gói và trường `member_product_id` không tìm thấy sản phẩm nào để dùng lại.
+Xong rồi ông. Giờ **“Xem chi tiết build gần nhất”** đã là chi tiết thời gian thật của từng công đoạn, đo trực tiếp trên VPS Build Hub và trả về WordPress qua signed result.
 
-| Gói | Member Product ID | Giá kỳ 12 tháng | Quy đổi mỗi tháng | WooCommerce Product ID |
-|---|---:|---:|---:|---|
-| Starter | `133200` | 708.000đ | 59.000đ | Chưa có |
-| Standard | `133300` | 1.428.000đ | 119.000đ | Chưa có |
-| Pro | `133400` | 2.388.000đ | 199.000đ | Chưa có |
+Lần build production vừa QA có số như sau:
 
-Member ESC niêm yết theo **kỳ 12 tháng**. Khi hiển thị giá tháng trên thẻ, nên giữ chú thích “quy đổi từ kỳ 12 tháng” như file mẫu. [Bảng giá Member ESC](https://member.esc.vn/domain/hostsearch.php?product_id=133200)
+| Công đoạn | Thời gian |
+|---|---:|
+| Preflight VPS | **1,395 giây** |
+| Đồng bộ source Git | **1,280 giây** |
+| Dependencies | **0,164 giây** |
+| Astro build | **18,545 giây** |
+| Kiểm tra release | **0,750 giây** |
+| Chuẩn bị release | **0,221 giây** |
+| Chuẩn bị delta | **1,672 giây** |
+| Đóng gói + kiểm tra ZIP | **0,849 giây** |
+| Upload runtime env | **0,517 giây** |
+| Upload ZIP | **0,818 giây** |
+| Giải nén / kích hoạt | **3,931 giây** |
+| Smoke production | **1,026 giây** |
 
-Lượt kiểm kê đã kiểm tra 559 sản phẩm đã xuất bản, 2 bản nháp và thùng rác. Bước này chỉ đọc dữ liệu. [Kết quả kiểm kê WooCommerce](https://github.com/ngocnhanvo/escvn-actions/actions/runs/48315643284)
+Lượt E2E từ lúc kích hoạt build đến kết quả terminal là **39,0 giây**. Lưu ý **Upload runtime env** và **Upload ZIP** chạy song song, nên không cộng cơ học tất cả dòng để suy ra tổng thời gian.
 
-**Đề xuất sau khi anh/chị nghiệm thu:** tạo ba sản phẩm WooCommerce với mã Member tương ứng, rồi dùng ba WooCommerce Product ID vừa cấp cho **một TablePress duy nhất** `vibehost_00` để hiển thị ba thẻ sản phẩm.
+Đã xác minh trên production: browser QA đọc đúng cùng bộ `phase_ms`, `ESC_LATEST_BUILD_DETAIL_QA=PASS`, `ESC_LATENCY_ADMIN_QA_PASS=PASS`. Build đo thật: run `48461272038`; browser QA cuối: run `48461504139`.
 
-Chế độ code: auto-build  
-Cổng ghi source: bypass  
+Source hiện tại: `escvn-php@a059c04d` · `vps-buildweb@ca105be5` · `escvn-astro@3b3d09e7`. Không hiển thị token, request ID hay raw log nhạy cảm trong panel.
+
+Ông reload **Build Website** rồi mở **“Xem chi tiết build gần nhất”**, giờ sẽ thấy đúng các dòng Astro build / ZIP / upload ZIP / kích hoạt như trên.
+
+Chế độ code: auto-build
+Cổng ghi source: bypass
 Trạng thái: DONE — hoàn tất

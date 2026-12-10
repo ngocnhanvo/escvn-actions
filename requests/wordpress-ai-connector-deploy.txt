@@ -1,3 +1,3 @@
-source_sha=6a1f27e02d077037603ef9eda8b038bc8a53b3a7
+source_sha=f5607fdfd53a8499aa4e020f34bcc17ca1da8522
 requested_at=2026-12-11
-purpose=Deploy ESC OAuth 2.1 and per-user API key authentication with legacy Application Password compatibility
+purpose=Deploy ChatGPT CIMD compatibility, scoped OAuth abilities, API key auth, and end-to-end OAuth QA

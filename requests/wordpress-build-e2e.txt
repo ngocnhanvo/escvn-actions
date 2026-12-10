@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Remove duplicate descriptions from promotion dialogs
+reason=Retry remove duplicate descriptions from promotion dialogs
 astro_sha=10453495ea20e50927a65a3896de737aaa52ad0f
 force=1
-attempt=7
+attempt=8

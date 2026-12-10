@@ -305,18 +305,21 @@ async function migratePromotionTable() {
     assert.equal(pages.length,1,'Expected exactly one published khuyen-mai page');
     const source=pages[0];
     assert.ok(source.content?.raw,'Promotion source content missing');
-    const rows=await page.evaluate(({html,specs})=>{
-      const doc=new DOMParser().parseFromString(html,'text/html');
+    const publicPage=await context.newPage();
+    const publicResponse=await publicPage.goto(SITE+'/khuyen-mai',{waitUntil:'domcontentloaded',timeout:60000});
+    assert.equal(publicResponse?.status(),200,'Public promotion page unavailable');
+    await publicPage.getByRole('heading',{name:TITLE,exact:true}).first().waitFor({state:'visible',timeout:20000});
+    const rows=await publicPage.evaluate((specs)=>{
       const normalize=v=>(v||'').replace(/\s+/g,' ').trim();
-      const headings=[...doc.querySelectorAll('h2,h3')].filter(h=>!h.closest('.esc-modal-content'));
+      const headings=[...document.querySelectorAll('h1,h2,h3,h4')].filter(h=>!h.closest('.esc-modal-content'));
       const toIso=v=>{const m=v.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);return m?(m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0')):'';};
       return specs.map(spec=>{
         const hs=headings.filter(h=>normalize(h.textContent)===spec.title);
-        if(hs.length!==1)throw new Error('Promotion heading mismatch: '+spec.title);
+        if(hs.length!==1)throw new Error('Promotion heading mismatch: '+spec.title+'; candidates='+headings.map(h=>normalize(h.textContent)).filter(Boolean).join(' | ').slice(0,1000));
         const h=hs[0];
         let card=h.parentElement;
-        while(card&&card!==doc.body&&!Array.from(card.querySelectorAll('a[href]')).some(a=>/đăng ký ngay/i.test(normalize(a.textContent))))card=card.parentElement;
-        if(!card||card===doc.body)throw new Error('Promotion card missing: '+spec.title);
+        while(card&&card!==document.body&&!Array.from(card.querySelectorAll('a[href]')).some(a=>/đăng ký ngay/i.test(normalize(a.textContent))))card=card.parentElement;
+        if(!card||card===document.body)throw new Error('Promotion card missing: '+spec.title);
         const modal=card.querySelector('.esc-modal-content');
         const cardClone=card.cloneNode(true);
         cardClone.querySelectorAll('.esc-modal-content,.esc-modal-overlay,input,script,style').forEach(n=>n.remove());
@@ -342,7 +345,8 @@ async function migratePromotionTable() {
         if(spec.id==='christmas-2026'&&!fullText.includes('31/12/2026'))throw new Error('Christmas expiry mismatch');
         return [spec.id,spec.title,spec.category,image,description,detail?.innerHTML.trim()||list?.outerHTML||'',spec.offer,spec.coupon,start,end,spec.featured,'1',spec.featured==='1'?'Mới nhất':'',normalize(cta.textContent)||'Đăng ký ngay',cta.getAttribute('href')||''];
       });
-    },{html:source.content.raw,specs});
+    },specs);
+    await publicPage.close();
     assert.equal(rows.length,7);
     assert.equal(rows.filter(r=>r[10]==='1').length,2);
     assert.ok(rows.every(r=>r.length===fields.length));

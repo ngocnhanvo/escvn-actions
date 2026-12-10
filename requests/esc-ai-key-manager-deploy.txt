@@ -1,2 +1,2 @@
 source_sha=f1ce023abefa9c4ad8901b007894c01454fbbd0d
-reason=Re-run ESC AI Admin Agent production QA after correcting hidden file-input assertion
+reason=Re-run ESC AI Admin Agent QA with safe model diagnostics to resolve vision transport failure

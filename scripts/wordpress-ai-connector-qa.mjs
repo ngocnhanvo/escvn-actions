@@ -62,6 +62,37 @@ async function login() {
   assert(page.url().includes('/wp-admin/'), 'WordPress admin login failed');
 }
 
+async function verifyGitHubBridgeBootstrap() {
+  await page.goto(`${base}/wp-admin/tools.php?page=esc-ai-github-bridge`, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('heading', { name: 'Kết nối AI GitHub', exact: true }).waitFor();
+  const bodyText = await page.locator('body').innerText();
+  assert(bodyText.includes('Trạng thái: Sẵn sàng'), 'GitHub bridge keypair was not initialized');
+
+  const publicApi = await request.newContext({
+    baseURL: base,
+    extraHTTPHeaders: { 'User-Agent': 'ESC-AI-GitHub-Bridge-QA/1.0' },
+  });
+  try {
+    const keyResponse = await publicApi.get('/wp-json/esc-ai/v1/bridge-key');
+    assert(keyResponse.status() === 200, `Bridge public key endpoint failed: HTTP ${keyResponse.status()}`);
+    const key = await keyResponse.json();
+    assert(key?.ok === true && key?.version === 1, 'Bridge public key payload is invalid');
+    assert(/^[0-9a-f]{64}$/.test(String(key?.kid || '')), 'Bridge public key id is invalid');
+    assert(key?.alg === 'RSA-OAEP' && key?.enc === 'A256GCM', 'Bridge crypto contract is invalid');
+    assert(String(key?.public_key || '').includes('BEGIN PUBLIC KEY'), 'Bridge public key is missing');
+
+    const unauthorized = await publicApi.post('/wp-json/esc-ai/v1/github-bridge', {
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      data: {},
+    });
+    assert(unauthorized.status() === 401, `Unauthenticated GitHub bridge request was not rejected: HTTP ${unauthorized.status()}`);
+    const error = await unauthorized.json().catch(() => ({}));
+    assert(error?.code === 'esc_ai_bridge_oidc_missing', 'Unexpected GitHub bridge unauthenticated error');
+  } finally {
+    await publicApi.dispose();
+  }
+}
+
 async function createConnection() {
   await page.goto(`${base}/wp-admin/tools.php?page=esc-ai-connector`, { waitUntil: 'domcontentloaded' });
   await page.getByRole('heading', { name: 'Kết nối AI', exact: true }).waitFor();
@@ -285,6 +316,7 @@ try {
   const context = await browser.newContext();
   page = await context.newPage();
   await login();
+  await verifyGitHubBridgeBootstrap();
   await createConnection();
   await exerciseMcp();
 } catch (error) {
@@ -302,4 +334,4 @@ try {
 }
 
 if (originalError) throw originalError;
-console.log('ESC AI Connector production QA PASS: identity, scoped auth, draft/update/SEO, publish dry-run, cleanup=0');
+console.log('ESC AI Connector production QA PASS: GitHub bridge key/auth bootstrap, identity, scoped auth, draft/update/SEO, publish dry-run, cleanup=0');

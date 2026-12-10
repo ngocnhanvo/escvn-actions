@@ -13,8 +13,7 @@ const marker = `ESC-AI-QA-${runId}-${Date.now()}`;
 let browser;
 let page;
 let api;
-let appPassword = '';
-let appUsername = '';
+let apiAuthorization = '';
 let connectionUuid = '';
 let postId = 0;
 let originalError = null;
@@ -82,12 +81,57 @@ async function verifyGitHubBridgeBootstrap() {
     assert(String(key?.public_key || '').includes('BEGIN PUBLIC KEY'), 'Bridge public key is missing');
 
     const unauthorized = await publicApi.post('/wp-json/esc-ai/v1/github-bridge', {
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'Authorization': apiAuthorization },
       data: {},
     });
     assert(unauthorized.status() === 401, `Unauthenticated GitHub bridge request was not rejected: HTTP ${unauthorized.status()}`);
     const error = await unauthorized.json().catch(() => ({}));
     assert(error?.code === 'esc_ai_bridge_oidc_missing', 'Unexpected GitHub bridge unauthenticated error');
+  } finally {
+    await publicApi.dispose();
+  }
+}
+
+
+async function verifyOAuthBootstrap() {
+  const publicApi = await request.newContext({
+    baseURL: base,
+    extraHTTPHeaders: { 'User-Agent': 'ESC-AI-OAuth-QA/1.0' },
+  });
+  try {
+    const resourceResponse = await publicApi.get('/.well-known/oauth-protected-resource');
+    assert(resourceResponse.status() === 200, `OAuth protected-resource discovery failed: HTTP ${resourceResponse.status()}`);
+    const resource = await resourceResponse.json();
+    assert(String(resource?.resource || '').includes('/wp-json/mcp/mcp-oauth-server'), 'OAuth protected resource is not the ESC MCP OAuth endpoint');
+    assert(Array.isArray(resource?.authorization_servers) && resource.authorization_servers.includes(base), 'OAuth authorization server metadata is invalid');
+
+    const authResponse = await publicApi.get('/.well-known/oauth-authorization-server');
+    assert(authResponse.status() === 200, `OAuth authorization-server discovery failed: HTTP ${authResponse.status()}`);
+    const auth = await authResponse.json();
+    assert(auth?.issuer === base, 'OAuth issuer mismatch');
+    assert(auth?.authorization_endpoint === `${base}/oauth/authorize`, 'OAuth authorize endpoint mismatch');
+    assert(auth?.token_endpoint === `${base}/oauth/token`, 'OAuth token endpoint mismatch');
+    assert((auth?.code_challenge_methods_supported || []).includes('S256'), 'OAuth PKCE S256 is missing');
+    assert(auth?.client_id_metadata_document_supported === true, 'OAuth CIMD support is missing');
+    assert(auth?.authorization_response_iss_parameter_supported === true, 'OAuth RFC 9207 issuer support is missing');
+
+    const body = {
+      jsonrpc: '2.0',
+      id: 100,
+      method: 'initialize',
+      params: {
+        protocolVersion: '2025-11-25',
+        capabilities: {},
+        clientInfo: { name: 'esc-ai-oauth-qa', version: '1.0.0' },
+      },
+    };
+    const challenge = await publicApi.post('/wp-json/mcp/mcp-oauth-server', {
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      data: body,
+    });
+    assert(challenge.status() === 401, `Unauthenticated OAuth MCP request was not rejected: HTTP ${challenge.status()}`);
+    const wwwAuthenticate = challenge.headers()['www-authenticate'] || '';
+    assert(wwwAuthenticate.includes('Bearer') && wwwAuthenticate.includes('oauth-protected-resource'), 'OAuth MCP challenge is missing resource metadata');
   } finally {
     await publicApi.dispose();
   }
@@ -103,20 +147,18 @@ async function createConnection() {
   ]);
   await page.locator('#esc-ai-one-time').waitFor();
   connectionUuid = await page.locator('#esc-ai-one-time').getAttribute('data-esc-ai-uuid') || '';
-  appUsername = await page.locator('#esc-ai-username').inputValue();
-  appPassword = await page.locator('#esc-ai-onetime-password').inputValue();
+  apiAuthorization = await page.locator('#esc-ai-onetime-api-key').inputValue();
   const endpoint = await page.locator('#esc-ai-endpoint').inputValue();
-  assert(connectionUuid && appUsername && appPassword, 'One-time ESC AI credential was not created');
+  assert(connectionUuid && /^Bearer escai_[a-f0-9]{16}_[A-Za-z0-9_-]{43}$/.test(apiAuthorization), 'One-time ESC AI API key was not created');
   assert(endpoint.includes('/wp-json/mcp/esc-ai-content'), 'Unexpected MCP endpoint');
 }
 
 async function exerciseMcp() {
-  const basicAuth = Buffer.from(`${appUsername}:${appPassword}`, 'utf8').toString('base64');
   api = await request.newContext({
     baseURL: base,
     extraHTTPHeaders: {
       'User-Agent': 'ESC-AI-Connector-QA/1.0',
-      'Authorization': `Basic ${basicAuth}`,
+      'Authorization': apiAuthorization,
     },
   });
 
@@ -169,7 +211,7 @@ async function exerciseMcp() {
     params: { name: 'esc-ai-whoami', arguments: {} },
   }, sessionId);
   const who = toolData(await whoResponse.json());
-  assert(who?.user_id > 0 && who?.username === appUsername, 'whoami did not preserve WordPress user identity');
+  assert(who?.user_id > 0 && who?.username === usernameSecret, 'whoami did not preserve WordPress user identity');
   assert(who?.can_edit_posts === true, 'QA account cannot edit posts');
 
   const createResponse = await mcpPost({
@@ -270,7 +312,7 @@ async function cleanupPost() {
 async function revokeConnection() {
   if (!page) return;
 
-  // Revoke all connections created by automated QA, including leftovers from failed attempts.
+  // Revoke all API keys created by automated QA, including leftovers from failed attempts.
   let revokedCurrent = false;
   for (let guard = 0; guard < 20; guard += 1) {
     await page.goto(`${base}/wp-admin/tools.php?page=esc-ai-connector`, { waitUntil: 'domcontentloaded' });
@@ -278,7 +320,7 @@ async function revokeConnection() {
     if (await rows.count() === 0) break;
 
     const form = rows.first().locator('form[data-esc-ai-uuid]').first();
-    assert(await form.count() === 1, 'QA connection row is missing revoke form');
+    assert(await form.count() === 1, 'QA API key row is missing revoke form');
     const uuid = await form.getAttribute('data-esc-ai-uuid') || '';
     if (uuid && uuid === connectionUuid) revokedCurrent = true;
 
@@ -289,7 +331,7 @@ async function revokeConnection() {
   }
 
   await page.goto(`${base}/wp-admin/tools.php?page=esc-ai-connector`, { waitUntil: 'domcontentloaded' });
-  assert(await page.locator('tr', { hasText: 'Automated QA' }).count() === 0, 'Temporary QA connection cleanup failed');
+  assert(await page.locator('tr', { hasText: 'Automated QA' }).count() === 0, 'Temporary QA API key cleanup failed');
 
   if (connectionUuid && api) {
     assert(revokedCurrent, 'Current QA connection was not revoked');
@@ -309,6 +351,7 @@ async function revokeConnection() {
     assert([401, 403].includes(revoked.status()), `Revoked credential still authenticated: HTTP ${revoked.status()}`);
   }
   connectionUuid = '';
+  apiAuthorization = '';
 }
 
 try {
@@ -317,6 +360,7 @@ try {
   page = await context.newPage();
   await login();
   await verifyGitHubBridgeBootstrap();
+  await verifyOAuthBootstrap();
   await createConnection();
   await exerciseMcp();
 } catch (error) {
@@ -334,4 +378,4 @@ try {
 }
 
 if (originalError) throw originalError;
-console.log('ESC AI Connector production QA PASS: GitHub bridge key/auth bootstrap, identity, scoped auth, draft/update/SEO, publish dry-run, cleanup=0');
+console.log('ESC AI Connector production QA PASS: GitHub bridge, OAuth discovery/challenge, API-key identity/scope, draft/update/SEO, publish dry-run, cleanup=0');

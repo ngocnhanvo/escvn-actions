@@ -203,3 +203,30 @@ jobs:
             200|301|302|303) echo "ESC_AI_KEYS_ADMIN_HTTP=$status" ;;
             *) echo "::error::Unexpected WP Admin HTTP $status"; exit 1 ;;
           esac
+
+  qa:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install matching Playwright driver
+        run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0
+      - name: Run authenticated ESC AI Admin Agent production QA
+        shell: bash
+        env:
+          WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
+          WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$WP_ADMIN_USERNAME"
+          test -n "$WP_ADMIN_PASSWORD"
+          node scripts/wordpress-ai-admin-agent-qa.mjs

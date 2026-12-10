@@ -4,48 +4,35 @@
 - Project: ESC.VN
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
-- Trạng thái công việc: PARTIAL — Bước 3 đã commit, chưa kiểm thử render
+- Trạng thái: PARTIAL — Bước 4 đã commit
 
-# Báo cáo Bước 3 — Thiết kế lại Promotion Card
+# Báo cáo Bước 4 — Hiệu ứng tương tác và Responsive
 
-**Đã triển khai và commit giao diện mới lên nhánh master của escvn-astro.** Chưa kích hoạt build production.
+Đã triển khai và xác minh commit source trên master, chưa build production.
 
-## 1. Các thay đổi đã thực hiện
+## Hiệu ứng tương tác
+- Hover nâng thẻ 4px, tăng đổ bóng và đổi viền xanh ESC.
+- Icon phóng to 10%; mũi tên CTA dịch 4px khi hover hoặc focus bằng bàn phím.
+- Hiệu ứng 200ms; hỗ trợ prefers-reduced-motion, không có animation liên tục.
+- CTA cao tối thiểu 48px, trạng thái nhấn và focus rõ ràng.
 
-| Thành phần | Sau khi chỉnh sửa |
-|---|---|
-| Value First | Giá trị ưu đãi từ trường `offer` chuyển lên đầu thẻ, chữ đỏ đậm 20–24px |
-| Category Icon | Icon riêng theo nhóm, 36px trên mobile và 48px từ breakpoint sm |
-| Category Color | Vùng đầu thẻ sử dụng nền chuyển sắc nhẹ theo 8 nhóm đã duyệt |
-| Nội dung | Tên chương trình, mô tả, trạng thái, mã ưu đãi và thời hạn được sắp xếp lại |
-| Nút xem chi tiết | Nền xanh primary của ESC, chữ trắng, rộng toàn thẻ |
-| Bố cục | Giữ lưới 1–2–3 cột, dùng flex để căn nút ở đáy thẻ |
-| Banner | Không thêm ảnh vào thẻ thường |
+## Responsive
+- Mobile dưới 640px: 1 cột, icon 36px, padding 16px, gap 16px.
+- Tablet 640–1023px: 2 cột, icon 48px, padding 20px, gap 20px.
+- Desktop từ 1024px: 3 cột, icon 48px, gap 24px; padding 24px từ 1280px.
+- Giữ chiều cao đồng đều theo hàng và CTA ở đáy bằng grid/flex; cho phép nội dung dài tự xuống dòng. Chủ động bỏ giới hạn 3 dòng mô tả để không che mất thông tin ưu đãi; thẻ có thể cao hơn nếu mô tả dài.
 
-Toàn bộ giá trị ưu đãi vẫn lấy từ TablePress; không tự rút gọn thành số tiền hoặc thay đổi nội dung chương trình. Các nhãn và màu nhận diện được quản lý trong code.
+## Kiểm tra và commit
+18/18 kiểm tra tĩnh PASS, xác minh HEAD và diff chỉ thay đổi khu vực regular trong một file. Toàn bộ nội dung bên ngoài khu vực này giữ nguyên từng byte, gồm mapping, khuyến mãi nổi bật, bộ lọc, popup và script. Không đổi dữ liệu WordPress, TablePress hoặc database. Chưa kiểm thử render thực tế, chưa chạy Astro build; cần xác minh hiệu ứng, chiều cao, tràn ngang, bàn phím và responsive bằng Playwright ở Bước 5.
 
-## 2. Kiểm tra và phạm vi
+- Repo: ngocnhanvo/escvn-astro, master.
+- Commit: [2c00d66](https://github.com/ngocnhanvo/escvn-astro/commit/2c00d6614700da1099f3b3d4f0fc6703dcf25c60).
+- Message: Polish promotion card interactions.
+- File: src/astro/tablepress/Khuyenmai_00.astro.
 
-25/25 kiểm tra tĩnh PASS; đã đọc lại commit và xác nhận đúng một file thay đổi. Markup khuyến mãi nổi bật, bộ lọc, popup và script tương tác được giữ nguyên; bảo toàn các marker Visual Builder. Chưa chạy Astro build, Playwright hoặc kiểm tra render thực tế; độ đồng đều chiều cao, hiển thị trên các viewport và độ tương phản thực tế cần nghiệm thu ở các bước sau.
+Tiến độ: Bước 1–3 đã nghiệm thu; Bước 4 đã commit, chờ nghiệm thu; Bước 5–6 chưa thực hiện. Dừng tại Bước 4, chưa build production.
 
-## 3. Commit
-
-- Repository: `ngocnhanvo/escvn-astro`, branch `master`.
-- Commit: [1ed8d8a](https://github.com/ngocnhanvo/escvn-astro/commit/1ed8d8a0fd1fa5220787b90b50ec506df4b0a211), message `Redesign promotion cards`.
-- File: `src/astro/tablepress/Khuyenmai_00.astro`.
-- WordPress, TablePress, database: không thay đổi.
-- Build production: chưa kích hoạt.
-
-## 4. Tiến độ
-
-Bước 1 và 2 đã nghiệm thu; Bước 3 đã triển khai source, chờ nghiệm thu. Bước 4 (hiệu ứng tương tác và responsive), Bước 5 (kiểm thử), Bước 6 (build production và nghiệm thu) chưa thực hiện.
-
-Tôi dừng tại Bước 3, không tự chuyển sang Bước 4.
-
-Lưu báo cáo: SAVED (repo escvn-actions).
-
-Chế độ code: `auto-build`
-
-Cổng ghi source: `bypass`
-
-Trạng thái: PARTIAL — chưa hoàn tất toàn bộ V2.1; Bước 3 đã commit, chưa kiểm thử render.
+Lưu báo cáo: SAVED (escvn-actions).
+Chế độ code: auto-build
+Cổng ghi source: bypass
+Trạng thái: PARTIAL — Bước 4 đã triển khai source, chưa kiểm thử render; toàn bộ V2.1 chưa hoàn tất.

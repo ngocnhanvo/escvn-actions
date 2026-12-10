@@ -130,7 +130,7 @@ async function verifyVisionChat(bootstrap) {
 async function verifyModelSettings(bootstrap) {
   if (!bootstrap.can_manage_models) {
     console.log('ESC_AI_ADMIN_MODEL_UI_QA=SKIP QA user lacks manage_options');
-    return;
+    return [];
   }
   await page.goto(`${base}/wp-admin/admin.php?page=esc-ai-admin-models`, { waitUntil: 'domcontentloaded' });
   await page.getByRole('heading', { name: 'ESC Agent — Cấu hình LLM', exact: true }).waitFor();
@@ -141,7 +141,18 @@ async function verifyModelSettings(bootstrap) {
   for (let i = 0; i < count; i += 1) {
     assert((await passwordInputs.nth(i).inputValue()) === '', 'Stored provider secret leaked into HTML');
   }
+  const configured = await page.locator('.esc-llm-profile > summary').allInnerTexts();
+  const adminQueue = await page.locator('.esc-llm-list[data-phase="admin"] select').evaluateAll(nodes =>
+    nodes.map(node => node.options[node.selectedIndex]?.textContent?.trim() || '').filter(Boolean)
+  );
+  const responseQueue = await page.locator('.esc-llm-list[data-phase="response"] select').evaluateAll(nodes =>
+    nodes.map(node => node.options[node.selectedIndex]?.textContent?.trim() || '').filter(Boolean)
+  );
   console.log('ESC_AI_ADMIN_MODEL_UI_QA=PASS admin queue visible, secrets redacted');
+  console.log('ESC_AI_ADMIN_CONFIGURED_MODELS=' + JSON.stringify(configured));
+  console.log('ESC_AI_ADMIN_QUEUE=' + JSON.stringify(adminQueue));
+  console.log('ESC_AI_RESPONSE_QUEUE=' + JSON.stringify(responseQueue));
+  return adminQueue.length ? adminQueue : responseQueue;
 }
 
 async function verifyChatAndConfirmedDraft(bootstrap) {
@@ -200,8 +211,8 @@ try {
   await login();
   const bootstrap = await verifyUiAndBootstrap();
   await pasteAndRemoveImage();
-  await verifyVisionChat(bootstrap);
   await verifyModelSettings(bootstrap);
+  await verifyVisionChat(bootstrap);
   await verifyChatAndConfirmedDraft(bootstrap);
 } catch (error) {
   originalError = error;

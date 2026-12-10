@@ -1,3 +1,3 @@
-source_sha=b58950be267c59982b8015f6f30aeb9e493d16ae
+source_sha=444596831dee7d03d94fb6e74608a3f4c1e72913
 requested_at=2026-12-11
-purpose=Deploy ESC OAuth 2.1 and per-user API key authentication with legacy compatibility
+purpose=Retry ESC OAuth 2.1 and per-user API key authentication after regression correction

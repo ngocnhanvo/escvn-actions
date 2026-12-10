@@ -5,17 +5,11 @@
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
 
-Đúng bạn. Với **bridge hiện tại**, mỗi nhân viên cần có **GitHub account riêng và kết nối GitHub đó với ChatGPT của họ**.
+Có bạn. Với kiến trúc bridge hiện tại, tài khoản GitHub của từng nhân viên phải có quyền ghi vào `ngocnhanvo/escvn-actions`.
 
-“Mã ghép nối” hoạt động như sau: nhân viên đăng nhập `admin.esc.vn` bằng tài khoản WordPress của mình → tạo mã 10 phút → dán mã đó vào ChatGPT. ChatGPT dùng GitHub account đang kết nối để gửi request; WordPress ghi nhớ ánh xạ:
+Repo là public nên ai cũng đọc được, nhưng để ChatGPT tạo file `requests/esc-ai-publish/<uuid>.json` và tạo `push` vào `main`, GitHub account đang kết nối với ChatGPT phải có quyền push. Nếu nhân viên chưa có quyền thì cần mời họ làm collaborator với mức Write; không cần Maintain/Admin và không cần quyền ở `escvn-astro` hay `escvn-php`.
 
-`GitHub của nhân viên A ↔ WordPress nhân viên A`.
-
-Sau này mọi bài do AI gửi sẽ chạy bằng quyền WordPress của A.
-
-Nếu dùng **một GitHub chung** cho cả công ty thì mất ý nghĩa nhận diện từng nhân viên, nên tui không khuyến nghị.
-
-Nếu mục tiêu của ông là **nhân viên không cần biết/dùng GitHub**, thì kiến trúc hiện tại hơi bất tiện. Khi đó nên đổi sang bridge tập trung của ESC: nhân viên chỉ cần WordPress + ChatGPT, còn GitHub là tài khoản kỹ thuật phía sau.
+Đây là điểm bất tiện của kiến trúc hiện tại: quyền Write của GitHub là quyền trên repo, không giới hạn riêng thư mục request. OIDC + workflow hash bảo vệ WordPress khá tốt, nhưng về quản trị GitHub thì tui không thích cấp Write vào repo Actions cho toàn bộ nhân viên. Nếu mục tiêu là nhân viên chỉ cần tài khoản WordPress + ChatGPT, không phải tham gia GitHub repo, thì nên đổi lớp transport/identity thay vì giữ thiết kế này.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

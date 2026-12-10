@@ -2,4 +2,4 @@ page_id=606
 slug=khuyen-mai
 table=khuyenmai_00
 scope=page_content_only
-attempt=2
+attempt=3

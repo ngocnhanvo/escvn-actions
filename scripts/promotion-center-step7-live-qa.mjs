@@ -224,6 +224,15 @@ async function builderQa(browser,user,pass){
     const input=dialog.locator('[data-esc-item-field="badge"]');
     await input.waitFor({state:'visible',timeout:20000});
     await input.fill(value);
+    await page.waitForFunction(()=>{
+      const confirm=document.getElementById('esc-vb-item-confirm');
+      const status=document.getElementById('esc-vb-item-dialog-status');
+      return !!confirm && !confirm.disabled && !(status?.textContent||'').trim();
+    },null,{timeout:20000});
+    // openPopup() clears its internal busy flag in finally immediately after
+    // exposing the fields. Yield one browser task so submit cannot race that
+    // transition and be intentionally ignored by the Builder handler.
+    await page.waitForTimeout(150);
     const responsePromise=page.waitForResponse(res=>{
       try{return new URL(res.url()).pathname.endsWith('/esc-builder/v1/update-item');}
       catch{return false;}

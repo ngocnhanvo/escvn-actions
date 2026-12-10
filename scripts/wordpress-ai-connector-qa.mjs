@@ -1,0 +1,293 @@
+import { chromium, request } from 'playwright';
+
+const base = 'https://admin.esc.vn';
+const usernameSecret = process.env.WP_ADMIN_USERNAME || '';
+const passwordSecret = process.env.WP_ADMIN_PASSWORD || '';
+const runId = process.env.GITHUB_RUN_ID || String(Date.now());
+
+if (!usernameSecret || !passwordSecret) {
+  throw new Error('Missing WordPress QA credentials');
+}
+
+const marker = `ESC-AI-QA-${runId}-${Date.now()}`;
+let browser;
+let page;
+let api;
+let appPassword = '';
+let appUsername = '';
+let connectionUuid = '';
+let postId = 0;
+let originalError = null;
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+function toolData(payload) {
+  const result = payload?.result;
+  if (!result) return null;
+  if (result.isError) {
+    throw new Error('MCP tool returned an error');
+  }
+  if (result.structuredContent && typeof result.structuredContent === 'object') {
+    return result.structuredContent;
+  }
+  const text = result.content?.find?.((item) => item?.type === 'text')?.text;
+  if (typeof text === 'string') {
+    try { return JSON.parse(text); } catch {}
+  }
+  return result;
+}
+
+async function mcpPost(body, sessionId = '') {
+  const headers = {
+    'Content-Type': 'application/json',
+    'Accept': 'application/json',
+  };
+  if (sessionId) {
+    headers['Mcp-Session-Id'] = sessionId;
+    headers['MCP-Protocol-Version'] = '2025-11-25';
+  }
+  return api.post('/wp-json/mcp/esc-ai-content', { headers, data: body });
+}
+
+async function login() {
+  await page.goto(`${base}/wp-login.php`, { waitUntil: 'domcontentloaded' });
+  await page.locator('#user_login').fill(usernameSecret);
+  await page.locator('#user_pass').fill(passwordSecret);
+  await Promise.all([
+    page.waitForLoadState('domcontentloaded'),
+    page.locator('#wp-submit').click(),
+  ]);
+  assert(page.url().includes('/wp-admin/'), 'WordPress admin login failed');
+}
+
+async function createConnection() {
+  await page.goto(`${base}/wp-admin/tools.php?page=esc-ai-connector`, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('heading', { name: 'Kết nối AI', exact: true }).waitFor();
+  await page.locator('#esc-ai-client-name').fill(`Automated QA ${runId}`);
+  await Promise.all([
+    page.waitForLoadState('domcontentloaded'),
+    page.locator('#esc-ai-client-name').locator('xpath=ancestor::form').getByRole('button', { name: 'Tạo kết nối' }).click(),
+  ]);
+  await page.locator('#esc-ai-one-time').waitFor();
+  connectionUuid = await page.locator('#esc-ai-one-time').getAttribute('data-esc-ai-uuid') || '';
+  appUsername = await page.locator('#esc-ai-username').inputValue();
+  appPassword = await page.locator('#esc-ai-onetime-password').inputValue();
+  const endpoint = await page.locator('#esc-ai-endpoint').inputValue();
+  assert(connectionUuid && appUsername && appPassword, 'One-time ESC AI credential was not created');
+  assert(endpoint.includes('/wp-json/mcp/esc-ai-content'), 'Unexpected MCP endpoint');
+}
+
+async function exerciseMcp() {
+  api = await request.newContext({
+    baseURL: base,
+    httpCredentials: { username: appUsername, password: appPassword },
+    extraHTTPHeaders: { 'User-Agent': 'ESC-AI-Connector-QA/1.0' },
+  });
+
+  const init = await mcpPost({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'initialize',
+    params: {
+      protocolVersion: '2025-11-25',
+      capabilities: {},
+      clientInfo: { name: 'esc-ai-connector-qa', version: '1.0.0' },
+    },
+  });
+  assert(init.status() === 200, `MCP initialize failed: HTTP ${init.status()}`);
+  const sessionId = init.headers()['mcp-session-id'] || '';
+  assert(sessionId, 'MCP session id missing');
+
+  const initialized = await mcpPost({
+    jsonrpc: '2.0',
+    method: 'notifications/initialized',
+  }, sessionId);
+  assert([200, 202, 204].includes(initialized.status()), 'MCP initialized notification failed');
+
+  const listResponse = await mcpPost({
+    jsonrpc: '2.0',
+    id: 2,
+    method: 'tools/list',
+    params: {},
+  }, sessionId);
+  assert(listResponse.status() === 200, 'MCP tools/list failed');
+  const listJson = await listResponse.json();
+  const names = (listJson?.result?.tools || []).map((tool) => tool.name).sort();
+  const expected = [
+    'esc-ai-create-post-draft',
+    'esc-ai-publish-post',
+    'esc-ai-set-taxonomy-seo',
+    'esc-ai-update-post',
+    'esc-ai-upload-media',
+    'esc-ai-whoami',
+  ].sort();
+  assert(JSON.stringify(names) === JSON.stringify(expected), `Unexpected MCP tools: ${names.join(', ')}`);
+
+  const whoResponse = await mcpPost({
+    jsonrpc: '2.0',
+    id: 3,
+    method: 'tools/call',
+    params: { name: 'esc-ai-whoami', arguments: {} },
+  }, sessionId);
+  const who = toolData(await whoResponse.json());
+  assert(who?.user_id > 0 && who?.username === appUsername, 'whoami did not preserve WordPress user identity');
+  assert(who?.can_edit_posts === true, 'QA account cannot edit posts');
+
+  const createResponse = await mcpPost({
+    jsonrpc: '2.0',
+    id: 4,
+    method: 'tools/call',
+    params: {
+      name: 'esc-ai-create-post-draft',
+      arguments: {
+        title: marker,
+        content: `<p>Temporary ESC AI Connector QA record. ${marker}</p>`,
+      },
+    },
+  }, sessionId);
+  const created = toolData(await createResponse.json());
+  postId = Number(created?.post_id || 0);
+  assert(postId > 0, 'Draft creation did not return a post id');
+  assert(created?.status === 'draft', 'AI-created post was not a draft');
+  assert(Number(created?.author_id) === Number(who.user_id), 'AI-created post author is not the authenticated employee');
+
+  const updateResponse = await mcpPost({
+    jsonrpc: '2.0',
+    id: 5,
+    method: 'tools/call',
+    params: {
+      name: 'esc-ai-update-post',
+      arguments: {
+        post_id: postId,
+        title: `${marker} updated`,
+        excerpt: 'Temporary QA excerpt',
+      },
+    },
+  }, sessionId);
+  const updated = toolData(await updateResponse.json());
+  assert(Number(updated?.post_id) === postId, 'Post update failed');
+  assert(Number(updated?.author_id) === Number(who.user_id), 'Post update changed the author unexpectedly');
+
+  const seoResponse = await mcpPost({
+    jsonrpc: '2.0',
+    id: 6,
+    method: 'tools/call',
+    params: {
+      name: 'esc-ai-set-taxonomy-seo',
+      arguments: {
+        post_id: postId,
+        seo_title: `QA ${marker}`,
+        meta_description: 'Temporary ESC AI Connector QA SEO metadata',
+      },
+    },
+  }, sessionId);
+  const seo = toolData(await seoResponse.json());
+  assert(Number(seo?.post_id) === postId, 'SEO update failed');
+
+  const publishCheckResponse = await mcpPost({
+    jsonrpc: '2.0',
+    id: 7,
+    method: 'tools/call',
+    params: {
+      name: 'esc-ai-publish-post',
+      arguments: { post_id: postId, dry_run: true },
+    },
+  }, sessionId);
+  const publishCheck = toolData(await publishCheckResponse.json());
+  assert(publishCheck?.dry_run === true && publishCheck?.can_publish === true, 'Publish permission dry-run failed');
+
+  const escaped = await api.get('/wp-json/wp/v2/users/me');
+  assert([401, 403].includes(escaped.status()), `Scoped credential escaped MCP boundary: HTTP ${escaped.status()}`);
+
+  const terminated = await api.delete('/wp-json/mcp/esc-ai-content', {
+    headers: {
+      'Mcp-Session-Id': sessionId,
+      'MCP-Protocol-Version': '2025-11-25',
+      'Accept': 'application/json',
+    },
+  });
+  assert([200, 202, 204].includes(terminated.status()), 'MCP session termination failed');
+}
+
+async function cleanupPost() {
+  if (!postId || !page) return;
+  await page.goto(`${base}/wp-admin/edit.php?post_type=post&post_status=draft&s=${encodeURIComponent(marker)}`, { waitUntil: 'domcontentloaded' });
+  let row = page.locator(`#post-${postId}`);
+  if (await row.count()) {
+    const trash = row.locator('a.submitdelete').first();
+    if (await trash.count()) {
+      await Promise.all([page.waitForLoadState('domcontentloaded'), trash.click()]);
+    }
+  }
+
+  await page.goto(`${base}/wp-admin/edit.php?post_type=post&post_status=trash&s=${encodeURIComponent(marker)}`, { waitUntil: 'domcontentloaded' });
+  row = page.locator(`#post-${postId}`);
+  if (await row.count()) {
+    const permanent = row.locator('a.submitdelete').first();
+    if (await permanent.count()) {
+      await Promise.all([page.waitForLoadState('domcontentloaded'), permanent.click()]);
+    }
+  }
+
+  await page.goto(`${base}/wp-admin/edit.php?post_type=post&post_status=all&s=${encodeURIComponent(marker)}`, { waitUntil: 'domcontentloaded' });
+  assert(await page.locator(`#post-${postId}`).count() === 0, 'Temporary QA post cleanup failed');
+  postId = 0;
+}
+
+async function revokeConnection() {
+  if (!connectionUuid || !page) return;
+  await page.goto(`${base}/wp-admin/tools.php?page=esc-ai-connector`, { waitUntil: 'domcontentloaded' });
+  const form = page.locator(`form[data-esc-ai-uuid="${connectionUuid}"]`);
+  if (await form.count()) {
+    await Promise.all([
+      page.waitForLoadState('domcontentloaded'),
+      form.evaluate((node) => node.submit()),
+    ]);
+  }
+  await page.goto(`${base}/wp-admin/tools.php?page=esc-ai-connector`, { waitUntil: 'domcontentloaded' });
+  assert(await page.locator(`form[data-esc-ai-uuid="${connectionUuid}"]`).count() === 0, 'Temporary QA connection cleanup failed');
+
+  if (api) {
+    const revoked = await api.post('/wp-json/mcp/esc-ai-content', {
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      data: {
+        jsonrpc: '2.0',
+        id: 99,
+        method: 'initialize',
+        params: {
+          protocolVersion: '2025-11-25',
+          capabilities: {},
+          clientInfo: { name: 'esc-ai-revoked-check', version: '1.0.0' },
+        },
+      },
+    });
+    assert([401, 403].includes(revoked.status()), `Revoked credential still authenticated: HTTP ${revoked.status()}`);
+  }
+  connectionUuid = '';
+}
+
+try {
+  browser = await chromium.launch({ headless: true });
+  const context = await browser.newContext();
+  page = await context.newPage();
+  await login();
+  await createConnection();
+  await exerciseMcp();
+} catch (error) {
+  originalError = error;
+} finally {
+  try {
+    if (page) await cleanupPost();
+    if (page) await revokeConnection();
+  } catch (cleanupError) {
+    if (!originalError) originalError = cleanupError;
+    else originalError = new Error(`${originalError.message}; cleanup failed: ${cleanupError.message}`);
+  }
+  if (api) await api.dispose();
+  if (browser) await browser.close();
+}
+
+if (originalError) throw originalError;
+console.log('ESC AI Connector production QA PASS: identity, scoped auth, draft/update/SEO, publish dry-run, cleanup=0');

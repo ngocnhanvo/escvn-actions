@@ -1,4 +1,4 @@
 source_repo=ngocnhanvo/escvn-php
 source_branch=master
-source_sha=6b3787a34472610a5d18dddaa5d14bae1d82d7ef
-reason=Deploy Promotion Center Builder item editing
+source_sha=305a2479732161884ca3b8377ef4599f16b0cb11
+reason=Fix Promotion Center Builder relative links

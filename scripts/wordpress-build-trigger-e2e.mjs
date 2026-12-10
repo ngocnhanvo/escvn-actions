@@ -211,6 +211,22 @@ try {
       }
       const status = resultStatus.data?.data?.status;
       if (status === 'success' && resultStatus.data?.data?.build_active === false) {
+        const phaseMs = resultStatus.data?.data?.latest_build?.phase_ms;
+        const requiredPhases = [
+          'preflight', 'source_sync', 'dependencies', 'astro_build',
+          'production_validation', 'release_staging', 'delta_prepare',
+          'zip_package', 'runtime_env_upload', 'zip_upload', 'activation',
+          'production_smoke'
+        ];
+        if (!phaseMs || typeof phaseMs !== 'object') {
+          throw new Error('Direct build completed without phase timing metrics.');
+        }
+        for (const key of requiredPhases) {
+          if (!Number.isInteger(phaseMs[key]) || phaseMs[key] < 0) {
+            throw new Error('Missing direct build phase timing: ' + key);
+          }
+        }
+        console.log('WORDPRESS_DIRECT_PHASE_TIMINGS_MS=' + JSON.stringify(phaseMs));
         console.log('WORDPRESS_DIRECT_QA_PASS duration_seconds=' +
           ((Date.now() - requestStartedAt) / 1000).toFixed(1));
         break;

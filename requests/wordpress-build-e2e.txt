@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Move promotion filters below other offers
-astro_sha=a99d799dee83f16681182035a3db549125a2cae6
+reason=Hide descriptions in Christmas and Deal Hot promotion dialogs
+astro_sha=d23885e36dcc64670ed7649fb5287d960f10e8e7
 force=1
-attempt=4
+attempt=5

@@ -5,22 +5,21 @@
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
 
-Đã kiểm tra trực tiếp máy Windows qua self-hosted runner.
+Có thể áp dụng đúng mô hình trung gian đã dùng với Design RAG cho `admin.esc.vn`:
 
-Kết quả run `48583094484`:
-- `RUNNING_PROCESS=chrome|COUNT=137`
-- `RUNNING_PROCESS=msedge|COUNT=7`
-- không có process ChatGPT
-- không có AppX/registry/local path khớp ChatGPT/OpenAI
-- `CHATGPT_DESKTOP_MATCH=False`
+`ChatGPT web → GitHub command bridge → GitHub Actions → admin.esc.vn → WordPress`
 
-Vì vậy người dùng đúng: máy hiện tại **không cài ChatGPT Desktop**. Phiên ChatGPT đang dùng là web/browser.
+ChatGPT không cần kết nối MCP trực tiếp. Actions đóng vai trò MCP client/bridge gọi endpoint ESC hiện có.
 
-Đồng thời đã rà lại Design RAG. Workflow `design-rag-install.yml` có tạo local MCP stdio tại `D:\DesignRAG\start-mcp.cmd` và test MCP handshake bằng Python client, nhưng **không đăng ký MCP đó vào ChatGPT Desktop hay ChatGPT web**. Các lần dùng Design RAG thực tế được chạy qua self-hosted GitHub Actions/local scripts (`rag_engine.py`) rồi ChatGPT dùng kết quả retrieval để thiết kế.
+Điểm cần xử lý trước khi dùng cho cả công ty:
+1. Identity: không tin field `user` do AI gửi; phải lấy danh tính từ GitHub actor đã xác thực rồi ánh xạ sang WordPress user.
+2. Secrets: không đưa Application Password vào issue/commit/log. Tốt hơn dùng GitHub OIDC hoặc một service credential + server-side actor mapping, không dùng tài khoản WordPress chung.
+3. Permissions: mặc định tạo Draft; publish là action riêng và WordPress vẫn kiểm tra `publish_posts`.
+4. Reliability: request ID/idempotency, chống gửi trùng, timeout, audit, rate limit.
+5. Privacy: nếu dùng GitHub Issue/command file thì nội dung bài sẽ tồn tại trong private Git history/issue; nội dung nhạy cảm nên dùng một command inbox ngắn hạn trên admin.esc.vn thay vì lưu toàn bộ trên GitHub.
+6. Latency/quota: Actions phù hợp thao tác đăng bài vài lần/phút hoặc ít hơn, không phù hợp hội thoại tool-call liên tục realtime.
 
-Do đó nhận định trước rằng “Design RAG chứng minh Plus + ChatGPT Desktop local MCP đang hoạt động” là sai. Nó chứng minh local MCP/RAG engine tồn tại trên Windows, không chứng minh ChatGPT Plus web kết nối trực tiếp được vào MCP đó.
-
-Workflow diagnostic tạm đã được hoàn tác về nguyên trạng; restore run `48583291074` PASS.
+Khuyến nghị: dùng một private command bridge riêng cho ESC; GitHub chỉ làm transport/audit, còn quyền thật và mapping user nằm ở WordPress.
 
 Lưu báo cáo: SAVED.
 Chế độ code: auto-build

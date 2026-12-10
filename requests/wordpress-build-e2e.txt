@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Support promotion description line breaks
-astro_sha=b0fba6cdd554eda47ad9ccbf53cd1c23b5578f90
+reason=Remove duplicate descriptions from promotion dialogs
+astro_sha=10453495ea20e50927a65a3896de737aaa52ad0f
 force=1
-attempt=6
+attempt=7

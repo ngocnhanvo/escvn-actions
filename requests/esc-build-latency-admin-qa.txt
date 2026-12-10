@@ -1,5 +1,4 @@
-check=latest-manual-wordpress-direct-build-duration-20261202
-mode=READ_ONLY
-purpose=confirm-newly-completed-signed-build-timer-and-regular-latency-summary
-expected_source_sha=5e1adeaeab666d3743429a1792c7b5c346b544ec
-vps_diagnosis=46799733284
+ESC WordPress Build Hub read-only QA
+reason=verify ESCHUB branding and latest build detail panel
+php_source_sha=e23a68a493ef2e0b91e13589aa3ff63885f391ee
+qa_source_sha=62a088a5a3fc26561592c971f79d50e61c3adcdb

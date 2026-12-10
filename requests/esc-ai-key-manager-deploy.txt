@@ -1,2 +1,2 @@
-source_sha=0af9bb6289f064a7529cdebf50786da9723097d6
-reason=Release completed ESC AI Admin Agent UI result links and expanded production QA coverage
+source_sha=ceff0e7c2e8c9f3efcdbeba8e7cc0b82d94cc280
+reason=Final ESC AI Admin Agent v1 regression lock and production acceptance run

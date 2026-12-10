@@ -1,4 +1,4 @@
-name: Deploy ESC AI Key Manager PHP
+name: Deploy ESC AI Admin Agent and Model Manager
 on:
   push:
     branches: [main]
@@ -56,11 +56,14 @@ jobs:
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           php -l wp-content/mu-plugins/esc-ai-key-manager.php
           php -l wp-content/mu-plugins/esc-zz-agent-llm-manager.php
+          php -l wp-content/mu-plugins/esc-ai-admin-agent.php
           php -l wp-content/mu-plugins/tests/esc-ai-key-manager-smoke.php
           php -l wp-content/mu-plugins/tests/esc-llm-regression.php
+          php -l wp-content/mu-plugins/tests/esc-ai-admin-agent-regression.php
           php wp-content/mu-plugins/tests/esc-ai-key-manager-smoke.php
           php wp-content/mu-plugins/tests/esc-llm-regression.php
-      - name: Publish ESC AI Key Manager and LLM Profiles by authenticated FTPS and verify remote SHA-256
+          php wp-content/mu-plugins/tests/esc-ai-admin-agent-regression.php wp-content/mu-plugins/esc-ai-admin-agent.php
+      - name: Publish ESC AI Admin Agent, Key Manager and LLM Profiles by authenticated FTPS and verify remote SHA-256
         shell: bash
         env:
           WP_ADMIN_URL: ${{ secrets.WP_ADMIN_URL }}
@@ -158,6 +161,35 @@ jobs:
                       raise
                   if llm_backup: ftp.delete(llm_backup)
               print('ESC_LLM_PROFILES_FTPS=PASS sha_prefix=' + llm_expected[:12])
+
+              agent_src = Path('source/wp-content/mu-plugins/esc-ai-admin-agent.php')
+              agent_expected = hashlib.sha256(agent_src.read_bytes()).hexdigest()
+              agent_final = 'esc-ai-admin-agent.php'
+              agent_stage = '.esc-ai-admin-agent-' + agent_expected[:16] + '.pending'
+              try:
+                  agent_current = remote_sha(agent_final)
+              except ftplib.error_perm as ex:
+                  if not str(ex).startswith('550'): raise
+                  agent_current = None
+              if agent_current != agent_expected:
+                  with agent_src.open('rb') as content:
+                      ftp.storbinary('STOR ' + agent_stage, content, blocksize=262144)
+                  if remote_sha(agent_stage) != agent_expected:
+                      raise RuntimeError('Staged ESC AI Admin Agent checksum mismatch')
+                  agent_backup = '.esc-ai-admin-agent-' + agent_current[:16] + '.previous' if agent_current else None
+                  if agent_backup: ftp.rename(agent_final, agent_backup)
+                  try:
+                      ftp.rename(agent_stage, agent_final)
+                      if remote_sha(agent_final) != agent_expected:
+                          raise RuntimeError('Production ESC AI Admin Agent checksum mismatch')
+                  except Exception:
+                      if agent_backup:
+                          try: ftp.delete(agent_final)
+                          except ftplib.error_perm: pass
+                          ftp.rename(agent_backup, agent_final)
+                      raise
+                  if agent_backup: ftp.delete(agent_backup)
+              print('ESC_AI_ADMIN_AGENT_FTPS=PASS sha_prefix=' + agent_expected[:12])
           finally:
               try: ftp.quit()
               except ftplib.all_errors: ftp.close()

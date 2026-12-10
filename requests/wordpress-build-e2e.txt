@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=hold Agent reading viewport while answer grows
-astro_sha=beff38a2271eed99271d9f19eb797da02405c423
+reason=add diagonal resize for Agent chatbox within viewport
+astro_sha=58a5047feaf4b8271f50ec89dda13f0b2aad3d6f
 controller_sha=current-vps-buildweb
 force=1

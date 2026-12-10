@@ -132,6 +132,10 @@ async function main(){
       // session. A stale lock normally expires by itself; retry for a bounded
       // window and abort with no CMS write if another editor keeps heartbeating.
       const lock=page.locator('#post-lock-dialog');
+      // WordPress post-lock UI is populated asynchronously after the editor
+      // shell loads. Give heartbeat/lock detection a bounded settle window
+      // before deciding the Page is free.
+      await page.waitForTimeout(4000);
       let lockDetected=false,lockText='';
       const lockDeadline=Date.now()+180000;
       while(await lock.isVisible().catch(()=>false)){

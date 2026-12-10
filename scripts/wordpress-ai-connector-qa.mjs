@@ -252,7 +252,7 @@ async function revokeConnection() {
     if (uuid && uuid === connectionUuid) revokedCurrent = true;
 
     await Promise.all([
-      page.waitForLoadState('domcontentloaded'),
+      page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
       form.evaluate((node) => HTMLFormElement.prototype.submit.call(node)),
     ]);
   }

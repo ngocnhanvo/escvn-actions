@@ -199,9 +199,9 @@ jobs:
     needs: [deploy, qa]
     if: ${{ always() && needs.deploy.result == 'success' && needs.qa.result == 'success' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
+    timeout-minutes: 5
     steps:
-      - name: Remove deployment backups after QA PASS
+      - name: Remove deployment backups server-side after QA PASS
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
@@ -214,19 +214,123 @@ jobs:
           protocol="${FTP_PROTOCOL:-ftp}"
           root="/domains/admin.esc.vn/public_html"
           endpoint="$protocol://$FTP_SERVER"
+          token="$(openssl rand -hex 32)"
+          token_hash="$(printf '%s' "$token" | sha256sum | awk '{print $1}')"
+
+          cat > /tmp/esc-ai-release-cleanup.php <<'PHP'
+          <?php
+          /**
+           * Plugin Name: ESC AI Release Cleanup
+           * Description: One-shot release cleanup. Uploaded by the verified release workflow and self-deletes.
+           */
+          if (!defined('ABSPATH')) {
+              exit;
+          }
+
+          add_action('init', static function (): void {
+              if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST'
+                  || (string) ($_GET['esc_ai_release_cleanup'] ?? '') !== '1') {
+                  return;
+              }
+
+              $provided = (string) ($_SERVER['HTTP_X_ESC_RELEASE_CLEANUP'] ?? '');
+              if (!hash_equals('__TOKEN_HASH__', hash('sha256', $provided))) {
+                  status_header(403);
+                  exit;
+              }
+
+              $remove_tree = null;
+              $remove_tree = static function (string $path) use (&$remove_tree): bool {
+                  if (is_link($path) || is_file($path)) {
+                      return @unlink($path);
+                  }
+                  if (!is_dir($path)) {
+                      return true;
+                  }
+                  $items = @scandir($path);
+                  if ($items === false) {
+                      return false;
+                  }
+                  $ok = true;
+                  foreach ($items as $item) {
+                      if ($item === '.' || $item === '..') {
+                          continue;
+                      }
+                      if (!$remove_tree($path . DIRECTORY_SEPARATOR . $item)) {
+                          $ok = false;
+                      }
+                  }
+                  return @rmdir($path) && $ok;
+              };
+
+              $plugin_backups = glob(WP_PLUGIN_DIR . '/.mcp-adapter-backup-*', GLOB_ONLYDIR) ?: [];
+              $connector_backups = glob(WPMU_PLUGIN_DIR . '/.esc-ai-connector-*.bak') ?: [];
+              $errors = [];
+
+              foreach ($plugin_backups as $path) {
+                  if (!$remove_tree($path)) {
+                      $errors[] = basename($path);
+                  }
+              }
+              foreach ($connector_backups as $path) {
+                  if (!$remove_tree($path)) {
+                      $errors[] = basename($path);
+                  }
+              }
+
+              $remaining_plugins = glob(WP_PLUGIN_DIR . '/.mcp-adapter-backup-*', GLOB_ONLYDIR) ?: [];
+              $remaining_connectors = glob(WPMU_PLUGIN_DIR . '/.esc-ai-connector-*.bak') ?: [];
+              $self_removed = @unlink(__FILE__) && !file_exists(__FILE__);
+              $ok = empty($errors) && empty($remaining_plugins) && empty($remaining_connectors) && $self_removed;
+
+              nocache_headers();
+              header('Content-Type: application/json; charset=utf-8');
+              status_header($ok ? 200 : 500);
+              echo wp_json_encode([
+                  'ok' => $ok,
+                  'removed_plugin_backups' => count($plugin_backups),
+                  'removed_connector_backups' => count($connector_backups),
+                  'remaining_plugin_backups' => count($remaining_plugins),
+                  'remaining_connector_backups' => count($remaining_connectors),
+                  'self_removed' => $self_removed,
+                  'errors' => $errors,
+              ]);
+              exit;
+          }, 0);
+          PHP
+
+          sed -i "s/__TOKEN_HASH__/$token_hash/" /tmp/esc-ai-release-cleanup.php
 
           lftp -u "$FTP_USERNAME","$FTP_PASSWORD" "$endpoint" <<LFTP
-          set cmd:fail-exit no
-          set net:max-retries 1
-          set net:timeout 10
-          set net:reconnect-interval-base 1
-          set ssl:verify-certificate no
-          glob -a rm -r $root/wp-content/plugins/.mcp-adapter-backup-*
-          glob -a rm $root/wp-content/mu-plugins/.esc-ai-connector-*.bak
           set cmd:fail-exit yes
-          glob --not-exist $root/wp-content/plugins/.mcp-adapter-backup-*
-          glob --not-exist $root/wp-content/mu-plugins/.esc-ai-connector-*.bak
+          set net:max-retries 2
+          set net:timeout 20
+          set ssl:verify-certificate no
+          put /tmp/esc-ai-release-cleanup.php -o $root/wp-content/mu-plugins/esc-ai-release-cleanup.php
           bye
           LFTP
 
-          echo "Deployment backups cleaned and verified after authenticated QA PASS."
+          http_code="$(curl -sS --max-time 120 -o /tmp/esc-ai-release-cleanup.json -w '%{http_code}' \
+            -X POST 'https://admin.esc.vn/?esc_ai_release_cleanup=1' \
+            -H "X-ESC-Release-Cleanup: $token")"
+          if [ "$http_code" != "200" ]; then
+            echo "Cleanup endpoint returned HTTP $http_code"
+            cat /tmp/esc-ai-release-cleanup.json
+            exit 1
+          fi
+
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          data=json.loads(Path('/tmp/esc-ai-release-cleanup.json').read_text())
+          assert data.get('ok') is True, data
+          assert data.get('remaining_plugin_backups') == 0, data
+          assert data.get('remaining_connector_backups') == 0, data
+          assert data.get('self_removed') is True, data
+          print(
+              "Deployment backups cleaned server-side:",
+              f"plugin={data.get('removed_plugin_backups')}",
+              f"connector={data.get('removed_connector_backups')}",
+              "remaining=0 self_removed=true",
+          )
+          PY

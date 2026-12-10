@@ -83,8 +83,11 @@ jobs:
           echo "escvn-php@master $actual"
           test "$actual" = "$EXPECTED_SHA"
           php -l source/wp-content/mu-plugins/esc-ai-connector.php
+          php -l source/wp-content/mu-plugins/esc-ai-github-bridge.php
           php -l source/wp-content/mu-plugins/tests/esc-ai-connector-regression.php
+          php -l source/wp-content/mu-plugins/tests/esc-ai-github-bridge-regression.php
           php source/wp-content/mu-plugins/tests/esc-ai-connector-regression.php source/wp-content/mu-plugins/esc-ai-connector.php
+          php source/wp-content/mu-plugins/tests/esc-ai-github-bridge-regression.php source/wp-content/mu-plugins/esc-ai-github-bridge.php
 
       - name: Fetch pinned official MCP Adapter v0.7.2
         id: adapter
@@ -128,6 +131,8 @@ jobs:
           backup_plugin=".mcp-adapter-backup-$GITHUB_RUN_ID"
           stage_connector=".esc-ai-connector-$GITHUB_RUN_ID.tmp"
           backup_connector=".esc-ai-connector-$GITHUB_RUN_ID.bak"
+          stage_bridge=".esc-ai-github-bridge-$GITHUB_RUN_ID.tmp"
+          backup_bridge=".esc-ai-github-bridge-$GITHUB_RUN_ID.bak"
           endpoint="$protocol://$FTP_SERVER"
 
           lftp -u "$FTP_USERNAME","$FTP_PASSWORD" "$endpoint" <<LFTP
@@ -138,16 +143,21 @@ jobs:
           mkdir -p "$plugins/$stage_plugin"
           mirror -R --delete --parallel=4 "$MCP_DIR/" "$plugins/$stage_plugin/"
           put "source/wp-content/mu-plugins/esc-ai-connector.php" -o "$mu/$stage_connector"
+          put "source/wp-content/mu-plugins/esc-ai-github-bridge.php" -o "$mu/$stage_bridge"
           get "$plugins/$stage_plugin/mcp-adapter.php" -o /tmp/mcp-adapter-stage.php
           get "$mu/$stage_connector" -o /tmp/esc-ai-connector-stage.php
+          get "$mu/$stage_bridge" -o /tmp/esc-ai-github-bridge-stage.php
           set cmd:fail-exit no
           mv "$plugins/mcp-adapter" "$plugins/$backup_plugin"
           mv "$mu/esc-ai-connector.php" "$mu/$backup_connector"
+          mv "$mu/esc-ai-github-bridge.php" "$mu/$backup_bridge"
           set cmd:fail-exit yes
           mv "$plugins/$stage_plugin" "$plugins/mcp-adapter"
           mv "$mu/$stage_connector" "$mu/esc-ai-connector.php"
+          mv "$mu/$stage_bridge" "$mu/esc-ai-github-bridge.php"
           get "$plugins/mcp-adapter/mcp-adapter.php" -o /tmp/mcp-adapter-live.php
           get "$mu/esc-ai-connector.php" -o /tmp/esc-ai-connector-live.php
+          get "$mu/esc-ai-github-bridge.php" -o /tmp/esc-ai-github-bridge-live.php
           bye
           LFTP
 
@@ -155,7 +165,9 @@ jobs:
           cmp "$MCP_DIR/mcp-adapter.php" /tmp/mcp-adapter-live.php
           cmp source/wp-content/mu-plugins/esc-ai-connector.php /tmp/esc-ai-connector-stage.php
           cmp source/wp-content/mu-plugins/esc-ai-connector.php /tmp/esc-ai-connector-live.php
-          echo "MCP Adapter and ESC AI Connector deployed and byte-verified."
+          cmp source/wp-content/mu-plugins/esc-ai-github-bridge.php /tmp/esc-ai-github-bridge-stage.php
+          cmp source/wp-content/mu-plugins/esc-ai-github-bridge.php /tmp/esc-ai-github-bridge-live.php
+          echo "MCP Adapter, ESC AI Connector, and GitHub bridge deployed and byte-verified."
 
       - name: REST route smoke test
         shell: bash
@@ -265,6 +277,7 @@ jobs:
 
               $plugin_backups = glob(WP_PLUGIN_DIR . '/.mcp-adapter-backup-*', GLOB_ONLYDIR) ?: [];
               $connector_backups = glob(WPMU_PLUGIN_DIR . '/.esc-ai-connector-*.bak') ?: [];
+              $bridge_backups = glob(WPMU_PLUGIN_DIR . '/.esc-ai-github-bridge-*.bak') ?: [];
               $errors = [];
 
               foreach ($plugin_backups as $path) {
@@ -277,11 +290,17 @@ jobs:
                       $errors[] = basename($path);
                   }
               }
+              foreach ($bridge_backups as $path) {
+                  if (!$remove_tree($path)) {
+                      $errors[] = basename($path);
+                  }
+              }
 
               $remaining_plugins = glob(WP_PLUGIN_DIR . '/.mcp-adapter-backup-*', GLOB_ONLYDIR) ?: [];
               $remaining_connectors = glob(WPMU_PLUGIN_DIR . '/.esc-ai-connector-*.bak') ?: [];
+              $remaining_bridges = glob(WPMU_PLUGIN_DIR . '/.esc-ai-github-bridge-*.bak') ?: [];
               $self_removed = @unlink(__FILE__) && !file_exists(__FILE__);
-              $ok = empty($errors) && empty($remaining_plugins) && empty($remaining_connectors) && $self_removed;
+              $ok = empty($errors) && empty($remaining_plugins) && empty($remaining_connectors) && empty($remaining_bridges) && $self_removed;
 
               nocache_headers();
               header('Content-Type: application/json; charset=utf-8');
@@ -290,8 +309,10 @@ jobs:
                   'ok' => $ok,
                   'removed_plugin_backups' => count($plugin_backups),
                   'removed_connector_backups' => count($connector_backups),
+                  'removed_bridge_backups' => count($bridge_backups),
                   'remaining_plugin_backups' => count($remaining_plugins),
                   'remaining_connector_backups' => count($remaining_connectors),
+                  'remaining_bridge_backups' => count($remaining_bridges),
                   'self_removed' => $self_removed,
                   'errors' => $errors,
               ]);
@@ -326,11 +347,13 @@ jobs:
           assert data.get('ok') is True, data
           assert data.get('remaining_plugin_backups') == 0, data
           assert data.get('remaining_connector_backups') == 0, data
+          assert data.get('remaining_bridge_backups') == 0, data
           assert data.get('self_removed') is True, data
           print(
               "Deployment backups cleaned server-side:",
               f"plugin={data.get('removed_plugin_backups')}",
               f"connector={data.get('removed_connector_backups')}",
+              f"bridge={data.get('removed_bridge_backups')}",
               "remaining=0 self_removed=true",
           )
           PY

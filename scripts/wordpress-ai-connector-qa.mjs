@@ -80,10 +80,13 @@ async function createConnection() {
 }
 
 async function exerciseMcp() {
+  const basicAuth = Buffer.from(`${appUsername}:${appPassword}`, 'utf8').toString('base64');
   api = await request.newContext({
     baseURL: base,
-    httpCredentials: { username: appUsername, password: appPassword },
-    extraHTTPHeaders: { 'User-Agent': 'ESC-AI-Connector-QA/1.0' },
+    extraHTTPHeaders: {
+      'User-Agent': 'ESC-AI-Connector-QA/1.0',
+      'Authorization': `Basic ${basicAuth}`,
+    },
   });
 
   const init = await mcpPost({
@@ -96,7 +99,10 @@ async function exerciseMcp() {
       clientInfo: { name: 'esc-ai-connector-qa', version: '1.0.0' },
     },
   });
-  assert(init.status() === 200, `MCP initialize failed: HTTP ${init.status()}`);
+  if (init.status() !== 200) {
+    const diagnostic = (await init.text()).slice(0, 500).replace(/\s+/g, ' ');
+    throw new Error(`MCP initialize failed: HTTP ${init.status()} body=${diagnostic}`);
+  }
   const sessionId = init.headers()['mcp-session-id'] || '';
   assert(sessionId, 'MCP session id missing');
 
@@ -243,7 +249,7 @@ async function revokeConnection() {
   if (await form.count()) {
     await Promise.all([
       page.waitForLoadState('domcontentloaded'),
-      form.evaluate((node) => node.submit()),
+      form.evaluate((node) => HTMLFormElement.prototype.submit.call(node)),
     ]);
   }
   await page.goto(`${base}/wp-admin/tools.php?page=esc-ai-connector`, { waitUntil: 'domcontentloaded' });

@@ -159,14 +159,29 @@ jobs:
           WP_ADMIN_URL: ${{ secrets.WP_ADMIN_URL }}
         run: |
           set -euo pipefail
-          base="${WP_ADMIN_URL%/}"
+          origin="$(python3 - <<'PY'
+          import os
+          from urllib.parse import urlparse
+          raw = os.environ["WP_ADMIN_URL"].strip()
+          parsed = urlparse(raw if "://" in raw else "https://" + raw)
+          if not parsed.hostname:
+              raise SystemExit("Unable to resolve origin from WP_ADMIN_URL")
+          scheme = parsed.scheme or "https"
+          print(f"{scheme}://{parsed.hostname}")
+          PY
+          )"
           tmp="$(mktemp)"
           trap 'rm -f "$tmp"' EXIT
           status="$(curl --location --silent --show-error --connect-timeout 10 --max-time 30 \
             --header 'Cache-Control: no-cache' \
             --output "$tmp" --write-out '%{http_code}' \
-            "$base/wp-json/esc-seo-files/v1/public?release_check=${GITHUB_RUN_ID}")"
-          test "$status" = "200"
+            "$origin/wp-json/esc-seo-files/v1/public?release_check=${GITHUB_RUN_ID}")"
+          echo "ESC_SEO_FILES_REST_HTTP status=$status"
+          if [ "$status" != "200" ]; then
+            head -c 500 "$tmp" || true
+            echo
+            exit 1
+          fi
           python3 - "$tmp" <<'PY'
           import json, sys
           data = json.load(open(sys.argv[1], encoding='utf-8'))

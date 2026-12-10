@@ -224,9 +224,19 @@ async function builderQa(browser,user,pass){
     const input=dialog.locator('[data-esc-item-field="badge"]');
     await input.waitFor({state:'visible',timeout:20000});
     await input.fill(value);
+    const responsePromise=page.waitForResponse(res=>{
+      try{return new URL(res.url()).pathname.endsWith('/esc-builder/v1/update-item');}
+      catch{return false;}
+    },{timeout:30000});
     await dialog.locator('#esc-vb-item-confirm').click();
-    await page.waitForFunction(()=>!document.getElementById('esc-vb-item-dialog')?.hasAttribute('open'),null,{timeout:25000});
-    await page.waitForFunction(()=>/Đã sửa item|không có thay đổi/i.test(document.getElementById('esc-vb-item-status')?.textContent||''),null,{timeout:15000});
+    const response=await responsePromise;
+    let body=null;try{body=await response.json();}catch{}
+    evidence.builder.lastUpdate={http:response.status(),saved:Boolean(body?.saved),unchanged:Boolean(body?.unchanged),code:body?.code||'',message:body?.message||''};
+    save();
+    if(!response.ok()||body?.code)throw Error('Builder update-item failed: HTTP '+response.status()+' '+JSON.stringify(body));
+    await page.waitForFunction(()=>!document.getElementById('esc-vb-item-dialog')?.hasAttribute('open'),null,{timeout:12000});
+    await page.waitForFunction(()=>/Đã sửa item|không có thay đổi/i.test(document.getElementById('esc-vb-item-status')?.textContent||''),null,{timeout:12000});
+    return body;
   }
   async function fallbackRestore(){
     const current=await readTable();
@@ -268,17 +278,23 @@ async function builderQa(browser,user,pass){
     evidence.builder={row,field:'badge',promotion_id:'vn-domain',saveReadback:true,restoreReadback:true,previewPage:PAGE_ID};
     evidence.cleanup_remaining=0;save();
   }finally{
-    if(tempApplied&&!restored){
+    if(!restored){
       try{
-        restored=await fallbackRestore();
-        evidence.builder.fallbackRestore=restored;
+        const current=await readTable();
+        const markerPresent=current.items.some(x=>String(x.badge??'').includes('[QA STEP7]'));
+        if(markerPresent){
+          restored=await fallbackRestore();
+          evidence.builder.fallbackRestore=restored;
+        }else if(JSON.stringify(current.items)===JSON.stringify(baseline.items)){
+          restored=true;
+          evidence.builder.fallbackRestore='NOT_NEEDED';
+        }
       }catch(error){
         evidence.builder.cleanupError=String(error?.message||error).slice(0,300);
       }
       try{
         const finalTable=await readTable();
-        if(restored&&JSON.stringify(finalTable.items)===JSON.stringify(baseline.items))evidence.cleanup_remaining=0;
-        else evidence.cleanup_remaining=1;
+        evidence.cleanup_remaining=JSON.stringify(finalTable.items)===JSON.stringify(baseline.items)?0:1;
       }catch{evidence.cleanup_remaining=1;}
       save();
     }

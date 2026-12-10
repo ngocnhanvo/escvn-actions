@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Promotion Center V2.0 step 7 production build
-astro_sha=d91ea45974eaa652a0d2ff03799c8918f7d1726f
+reason=Fix Promotion Center banner images
+astro_sha=9064af9f84c53616a7b3c42f6208ae3faaa484c5
 force=1
-attempt=2
+attempt=3

@@ -33,8 +33,8 @@ jobs:
         run: |
           set -euo pipefail
           node --check scripts/promotion-smart-banner-step7-live-qa.mjs
-          grep -Fq '2bfdc3a1e7118301c0a53945229ffbe93def10dd' scripts/promotion-smart-banner-step7-live-qa.mjs
-          grep -Fq '48715437535' scripts/promotion-smart-banner-step7-live-qa.mjs
+          grep -Fq '247d8165a0d8c58bbf738c5dcea525808717dddf' scripts/promotion-smart-banner-step7-live-qa.mjs
+          grep -Fq '48716645924' scripts/promotion-smart-banner-step7-live-qa.mjs
 
       - name: Check readonly WordPress access
         env:

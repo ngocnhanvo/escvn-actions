@@ -288,7 +288,8 @@ async function verifyDocumentHistory(bootstrap) {
   assert(await page.locator('.esc-ai-history-open').filter({ hasText: documentMarker }).count() >= 1, 'Chat mới unexpectedly deleted history');
 
   await page.locator('.esc-ai-history-open').filter({ hasText: documentMarker }).first().click();
-  await page.locator('#esc-ai-admin-messages').waitFor();
+  await page.locator('.esc-ai-user .esc-ai-bubble').filter({ hasText: documentMarker }).waitFor();
+  await page.locator('.esc-ai-assistant .esc-ai-bubble').filter({ hasText: documentMarker }).waitFor();
   const reopenedText = await page.locator('#esc-ai-admin-messages').innerText();
   assert(reopenedText.includes(documentMarker), 'Reopened conversation did not restore messages');
   assert(reopenedText.includes(pdfName), 'Reopened conversation did not show PDF metadata');

@@ -48,11 +48,30 @@ try {
 
   await page.goto(base + "/?esc_chatbox_qa=" + Date.now(), { waitUntil: "commit", timeout: 45000 });
   await page.locator("#widget-toggle").waitFor({ state: "visible", timeout: 45000 });
-  await page.locator("#widget-toggle").click();
-  await page.locator("#ai-agent-btn").waitFor({ state: "visible" });
+  await page.locator("#chat-form").waitFor({ state: "attached", timeout: 45000 });
+
+  let menuOpened = false;
+  for (let attempt = 0; attempt < 8 && !menuOpened; attempt += 1) {
+    await page.locator("#widget-toggle").click({ force: true });
+    try {
+      await page.waitForFunction(() => {
+        const menu = document.querySelector("#widget-menu");
+        return !!menu && !menu.classList.contains("pointer-events-none") && menu.classList.contains("opacity-100");
+      }, null, { timeout: 1200 });
+      menuOpened = true;
+    } catch {
+      await page.waitForTimeout(350);
+    }
+  }
+  assert(menuOpened, "Contact widget menu did not open after script initialization");
+  await page.locator("#ai-agent-btn").waitFor({ state: "visible", timeout: 5000 });
   await page.locator("#ai-agent-btn").click();
 
   const panel = page.locator("#ai-chat-box");
+  await page.waitForFunction(() => {
+    const box = document.querySelector("#ai-chat-box");
+    return !!box && box.classList.contains("scale-100") && box.classList.contains("opacity-100");
+  }, null, { timeout: 5000 });
   await panel.waitFor({ state: "visible" });
   const starter = page.locator('#chat-messages [data-starter-suggestions="true"]');
   await starter.waitFor({ state: "visible" });

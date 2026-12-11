@@ -1,5 +1,4 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Retry ESC Smart Promotion Home Builder signed activation after same-stage transient
-astro_sha=247d8165a0d8c58bbf738c5dcea525808717dddf
+reason=Mobile homepage domain list
+astro_sha=730578568c015fea55af3ac1b0298f1301336055
 force=1
-attempt=2

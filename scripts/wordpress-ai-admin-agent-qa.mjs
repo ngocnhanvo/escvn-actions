@@ -292,15 +292,16 @@ async function verifyManagedContext(bootstrap) {
     assert((await page.locator('#esc-ai-global-context').inputValue()) === globalRule, 'Global context UI readback mismatch');
     assert((await page.locator('#esc-ai-user-context').inputValue()) === userRule, 'Per-user context UI readback mismatch');
 
+    await page.goto(`${base}/wp-admin/admin.php?page=esc-ai-admin-agent`, { waitUntil: 'domcontentloaded' });
+    await page.locator('#esc-ai-admin-status').waitFor();
     const afterSave = await jsonFetch(page, '/wp-json/esc-ai-agent/v1/bootstrap');
     console.log('ESC_AI_ADMIN_CONTEXT_BOOTSTRAP=' + JSON.stringify(afterSave.data?.context ?? null) + ' user=' + String(afterSave.data?.user?.id || ''));
-    assert(afterSave.status === 200 && afterSave.data?.context?.global === true && afterSave.data?.context?.user === true, 'Managed context bootstrap flags missing: ' + JSON.stringify(afterSave.data?.context ?? null));
+    assert(afterSave.status === 200 && afterSave.data?.context?.global === true && afterSave.data?.context?.user === true, 'Managed context bootstrap flags missing: HTTP ' + afterSave.status + ' ' + JSON.stringify(afterSave.data?.context ?? null));
     assert(afterSave.data?.context?.label === 'Chung + Cá nhân', 'Managed context bootstrap label mismatch: ' + JSON.stringify(afterSave.data?.context ?? null));
     const serializedBootstrap = JSON.stringify(afterSave.data);
     assert(!serializedBootstrap.includes(globalMarker) && !serializedBootstrap.includes(userMarker), 'Managed context text leaked through bootstrap API');
 
-    await page.goto(`${base}/wp-admin/admin.php?page=esc-ai-admin-agent`, { waitUntil: 'domcontentloaded' });
-    await page.locator('#esc-ai-admin-status').waitFor();
+
     const status = await page.locator('#esc-ai-admin-status').innerText();
     assert(status.includes('Ngữ cảnh: Chung + Cá nhân'), 'ESC AI status does not show managed context layers');
 

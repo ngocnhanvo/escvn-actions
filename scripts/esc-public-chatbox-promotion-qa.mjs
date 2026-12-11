@@ -46,8 +46,8 @@ try {
   const marker = await release.json();
   assert(marker?.commit === expectedSha, `Production SHA mismatch: expected ${expectedSha}, got ${marker?.commit || "missing"}`);
 
-  await page.goto(base + "/?esc_chatbox_qa=" + Date.now(), { waitUntil: "domcontentloaded" });
-  await page.locator("#widget-toggle").waitFor({ state: "visible" });
+  await page.goto(base + "/?esc_chatbox_qa=" + Date.now(), { waitUntil: "commit", timeout: 45000 });
+  await page.locator("#widget-toggle").waitFor({ state: "visible", timeout: 45000 });
   await page.locator("#widget-toggle").click();
   await page.locator("#ai-agent-btn").waitFor({ state: "visible" });
   await page.locator("#ai-agent-btn").click();

@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=ESC Smart Promotion Banner V1.0 Step 7 production release
-astro_sha=2bfdc3a1e7118301c0a53945229ffbe93def10dd
+reason=ESC Smart Promotion V1.0 Step 7 Home Builder preview fix
+astro_sha=247d8165a0d8c58bbf738c5dcea525808717dddf
 force=1
 attempt=1

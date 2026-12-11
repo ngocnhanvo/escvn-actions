@@ -5,18 +5,23 @@
 - Repository thực thi: ngocnhanvo/escvn-actions
 - Branch: main
 
-Đã hoàn tất **ESC AI Admin Agent v1** và nghiệm thu lại từ trạng thái repo thực tế, không dựa vào checkpoint chat cũ.
+Đúng, và tui vừa kiểm tra source hiện tại: **ESC AI đang chạy đúng nguyên tắc đó**, nên lượt này không cần sửa code hay deploy lại.
 
-Kết quả cuối:
-- Production code acceptance của WordPress là `escvn-php@ceff0e7c2e8c9f3efcdbeba8e7cc0b82d94cc280`; PHP head hiện là `71e5950adabaef6f8e698e25985bbb8e676683ec` do các commit sau chỉ đóng Feature Matrix / checkpoint / README.
-- Admin Agent acceptance run **48637106804**: deploy + regressions SUCCESS; Playwright PASS cho UI/auto-grow, picker/paste/drag ảnh, model config và secret redaction, vision, multi-turn, one-time action token, draft + Media Library + featured/inline image, link Sửa/Xem trước, xác nhận trash và cleanup=0.
-- MCP compatibility run **48635328203**: deploy + browser QA + finalize SUCCESS; bridge GitHub cũ trả 404, OAuth discovery/challenge + PKCE/CIMD PASS, API-key identity/scope PASS, draft/update/SEO + publish dry-run PASS, revoke/cleanup PASS.
-- Customer-facing **GitHub Publishing Bridge** đã được dọn khỏi source/path của cả PHP và Actions; GitHub Actions chỉ còn vai trò deploy/QA cho flow này. MCP OAuth/API-key vẫn được giữ.
-- `FEATURE_MATRIX.md` hiện không còn TODO: toàn bộ P0/P1 có Code=PASS, Test=PASS; hành vi cần production/browser là QA=PASS, các check server/architecture thuần túy dùng N/A. `checkpoints/CURRENT.md` đã chuyển sang **v1 COMPLETE**.
-- Lỗi vision trước đó được xác định là fixture PNG QA bị hỏng, không phải transport production; fixture đã được thay và vision production đã PASS.
-- Trạng thái model production lúc nghiệm thu: Admin queue đang để trống và Admin Agent fallback hợp lệ sang Response queue với `gpt-6.2-sol`. Đây là trạng thái hỗ trợ chính thức của v1; admin có thể cấu hình queue riêng sau mà không cần sửa code.
+Cụ thể:
+- Chatbox **ESC AI trong WordPress Admin** chạy bằng chính session WordPress đang đăng nhập. `esc_ai_connector_with_internal_actor()` không đổi user và không nâng lên admin.
+- Tạo bài: bài nháp mang `post_author = get_current_user_id()`.
+- Sửa bài: kiểm tra `current_user_can('edit_post', $post_id)`, nên Author không thể sửa bài người khác nếu WordPress không cho, còn Editor có quyền thì AI cũng có.
+- Đăng bài: phải đồng thời có quyền sửa bài đó và capability publish của post type; Contributor không thể nhờ AI lách để Publish.
+- Ảnh: phải có `upload_files`.
+- Xóa: phải có `delete_post` trên đúng bài.
+- Danh mục/tag: kiểm tra capability `assign_terms`.
+- Cấu hình model: chỉ `manage_options` mới truy cập được.
 
-Không còn hạng mục v1 nào chưa hoàn tất.
+MCP cũng giữ nguyên nguyên tắc này: **Khóa API gắn với user WordPress đã tạo khóa**, request xác thực xong sẽ chạy dưới đúng `user_id` đó; OAuth cũng giữ danh tính WordPress và QA hiện có đã kiểm tra `whoami` không bị đổi user.
+
+Nói ngắn gọn: **AI không có role riêng và model/API key không cấp thêm quyền. User A đăng nhập thì AI = quyền của User A; User B đăng nhập thì AI = quyền của User B.** Các action vẫn kiểm tra quyền lại ở backend tại thời điểm thực thi, nên việc AI “đề xuất” một hành động không có nghĩa là nó thực hiện được nếu tài khoản thiếu quyền.
+
+Một chi tiết hiện tại: menu ESC AI chỉ hiện cho tài khoản có `edit_posts`, phù hợp với mục tiêu trợ lý đăng bài. Tài khoản chỉ có quyền đọc như Subscriber sẽ không thấy công cụ này.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

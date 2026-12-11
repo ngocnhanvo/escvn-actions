@@ -1,2 +1,2 @@
-source_sha=8ea8786fb5ca8f704aba6de3bec374c1320eafad
-reason=Enforce ESC AI permissions from the active WordPress account and verify identity in production
+source_sha=d09851df98547f871f97edbf09db6e6fc7794f95
+reason=Release Page and ESC Table actions for the logged-in WordPress user's capabilities

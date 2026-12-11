@@ -1,2 +1,2 @@
-Deploy live Agent progress snapshots
-source_sha=b8fc4f6975b55feff8dbbb21f62e9e3ecb82247e
+Deploy promotion detail follow-up context fix
+source_sha=4545c70a23f966c5cf7e271bf57b515afd21752d

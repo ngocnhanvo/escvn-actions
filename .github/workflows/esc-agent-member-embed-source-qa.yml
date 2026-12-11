@@ -92,7 +92,7 @@ jobs:
             ['domainCheckPrefix',widget],
             ['inputIntent',widget],
             ['ESC_AGENT_WINDOW_BEHAVIOR',windowBehavior],
-            ['version: 3',windowBehavior],
+            ['version: 4',windowBehavior],
             ['pointerdown',windowBehavior],
             ['setPointerCapture',windowBehavior],
             ['requestAnimationFrame',windowBehavior],

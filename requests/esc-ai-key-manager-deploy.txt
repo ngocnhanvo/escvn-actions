@@ -1,2 +1,2 @@
-source_sha=658b71366fdbe1056bf4d8c1bcbacf0b02723bb1
-reason=Recognize TablePress wording as ESC Table and verify the exact customer phrasing
+source_sha=e95bce21450dd09f8fde79ecf2085fda908b3fde
+reason=Deploy ESC AI per-user conversation history, Chat moi and PDF Word Excel attachments

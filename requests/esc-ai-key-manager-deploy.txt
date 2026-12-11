@@ -1,2 +1,2 @@
-source_sha=e74515bfbd2a7ac0454af98ec4d2bf55fa34a7c0
-reason=Restore independent WordPress admin menu scrolling while keeping ESC AI page locked
+source_sha=77059c44d0277661e48960a3162aa57e6e8b8b48
+reason=Deploy ESC AI global and per-user managed text context with prompt precedence and production QA

@@ -67,6 +67,19 @@ async function verifyUiAndBootstrap() {
   assert(bootstrap.status === 200 && bootstrap.data?.ok === true, 'Admin agent bootstrap failed');
   assert(Number.isInteger(bootstrap.data?.configured_models), 'Configured model count missing');
   assert(typeof bootstrap.data?.has_vision_model === 'boolean', 'Vision readiness flag missing');
+  assert(Number(bootstrap.data?.user?.id || 0) > 0, 'Admin agent did not expose current WordPress identity');
+  assert(typeof bootstrap.data?.user?.username === 'string' && bootstrap.data.user.username, 'Current WordPress username missing');
+  assert(Array.isArray(bootstrap.data?.user?.roles), 'Current WordPress roles missing');
+  assert(bootstrap.data?.user?.capabilities?.edit_posts === true, 'Current WordPress edit_posts capability missing');
+
+  const me = await jsonFetch(page, '/wp-json/wp/v2/users/me?context=edit');
+  assert(me.status === 200 && Number(me.data?.id || 0) > 0, 'Could not independently read current WordPress user');
+  assert(Number(bootstrap.data.user.id) === Number(me.data.id), 'Admin agent identity does not match the logged-in WordPress account');
+
+  const identityLabel = bootstrap.data.user.display_name || bootstrap.data.user.username;
+  await page.locator('#esc-ai-admin-status').waitFor({ state: 'visible' });
+  const statusText = await page.locator('#esc-ai-admin-status').innerText();
+  assert(statusText.includes(identityLabel), 'Admin agent status does not show the active WordPress account');
   return bootstrap.data;
 }
 
@@ -377,4 +390,4 @@ try {
 }
 
 if (originalError) throw originalError;
-console.log('ESC AI Admin Agent production QA PASS: UI/autogrow, picker/paste/drag images, model config, vision, multi-turn chat, one-time confirmed draft+media+links, destructive trash confirmation, cleanup=0');
+console.log('ESC AI Admin Agent production QA PASS: WordPress identity/capability inheritance, UI/autogrow, picker/paste/drag images, model config, vision, multi-turn chat, one-time confirmed draft+media+links, destructive trash confirmation, cleanup=0');

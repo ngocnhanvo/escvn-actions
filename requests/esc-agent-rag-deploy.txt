@@ -1,2 +1,2 @@
-Deploy public ESC Agent coding scope guard
-source_sha=a29d9497abcf745529052f155538d2fdb16c7354
+Deploy strict public ESC Agent customer-support scope
+source_sha=00e7ebca92b3c2c9c3cb97231d99cad1789d567b

@@ -1,1 +1,2 @@
-source_sha=00e7ebca92b3c2c9c3cb97231d99cad1789d567b
+source_sha=b3e28a49b0d9bc845d42eaffe9401e474c194e10
+retry=competitor-comparison-policy

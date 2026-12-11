@@ -62,8 +62,8 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          pnpm exec astro check --js-only > /tmp/smart-promotion-astro-check.log 2>&1
-          result=$?
+          result=0
+          pnpm exec astro check --js-only > /tmp/smart-promotion-astro-check.log 2>&1 || result=$?
           echo "Astro checker exit: $result (legacy diagnostics outside scope may exist)"
           python3 - <<'PY'
           import pathlib

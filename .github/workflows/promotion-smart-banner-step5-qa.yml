@@ -48,6 +48,17 @@ jobs:
           echo "PHP=$(git -C php rev-parse HEAD)"
           test -f astro/docs/esc-smart-promotion-builder.md
           test -f astro/src/lib/promotions/promotionBuilderBridge.test.ts
+          # The Home Preview wrapper belongs to home_00. Never reuse native
+          # Builder S1 row markers on cross-Page promotion display mirrors.
+          for component in SmartPromotionBanner HotPromotionGift; do
+            file="astro/src/astro/components/Promotion/${component}.astro"
+            grep -Fq 'data-esc-promotion-row' "$file"
+            grep -Fq 'data-esc-source-scope' "$file"
+            if grep -Eq 'data-esc-builder-(row|cell-row|image-row)' "$file"; then
+              echo "::error::External promotion mirror must not claim Home Page S1 rows: $file"
+              exit 1
+            fi
+          done
 
       - name: Verify existing Page-scoped WordPress writer
         shell: bash

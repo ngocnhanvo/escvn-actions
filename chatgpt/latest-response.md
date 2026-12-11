@@ -6,16 +6,20 @@
 - Branch: main
 - Trạng thái lưu: SAVED
 
-Tui đọc được đúng cuộc trò chuyện **TGD ESC (A.Tuấn)** trên Zalo, phần **Hôm nay 11/12/2026**. Tui thấy đoạn trao đổi như sau:
+Tui đã đọc phần **Hôm nay 11/12/2026** trong nhóm Zalo **“PSE - Nâng cấp Web pse.vn”**. Nội dung chính là:
 
-- **16:00 – ông:** “Bên mình đang thiếu mã hóa hậu lượng tử a nhỉ”
-- **16:06 – TGD ESC:** “Cảnh báo này không có nghĩa là SSL của ESC bị lỗi hoặc website đang mất an toàn, mà cho biết website chưa sử dụng cơ chế trao đổi khóa chống lại nguy cơ giải mã bằng máy tính lượng tử trong tương lai.”
-- **TGD ESC:** “để mình nâng cấp ssl”
-- **16:06 – ông:** “Dạ”
+- Có trao đổi về **2 tài khoản quản trị/biên tập website** và đã xác nhận **đăng nhập được**. Tui không lặp lại thông tin đăng nhập.
+- Khoảng **14:30**, anh Hoàng Nam gửi 2 file chính:
+  - **Biên bản làm việc nâng cấp website PSE.VN**
+  - **Biên bản nghiệm thu và bàn giao website PSE.VN**
+- Minh Huệ xác nhận **lấy 2 bản này làm bản final**.
+- Sau đó anh Hoàng Nam yêu cầu chuẩn bị **hồ sơ thanh toán**, gồm: biên bản làm việc, biên bản nghiệm thu/bàn giao, file giao diện web in màu đóng dấu, hóa đơn và đề nghị thanh toán.
+- Có gửi thêm **Giao diện website PSE.VN.pdf**.
+- Minh Huệ gửi **hóa đơn nháp** để kiểm tra; anh Hoàng Nam phản hồi **“Thông tin hóa đơn đúng rồi nhé”**, Minh Huệ xác nhận lại.
 
-Nói gọn lại, hôm nay hai bên đang nói về **SSL của ESC và khả năng chống giải mã hậu lượng tử**. TGD ESC xác nhận đây không phải lỗi SSL hiện tại, mà là cảnh báo về cơ chế trao đổi khóa trong tương lai, và ảnh nói sẽ **nâng cấp SSL**.
+Tóm lại, phần trao đổi hôm nay cho thấy dự án **đã chuyển sang giai đoạn chốt hồ sơ nghiệm thu – bàn giao – thanh toán**, chứ không còn tập trung vào sửa kỹ thuật website nữa. Hai biên bản đã được xem là bản final và thông tin hóa đơn nháp cũng đã được xác nhận đúng.
 
-Tui không thấy thêm nội dung nào khác dưới mốc **Hôm nay** trong cuộc trò chuyện này. Việc thử selfhost lần này cũng chạy đúng đường đã chốt: **self-host runner → UI Automation**; workflow tạm đã được xóa sau khi đọc xong.
+Workflow đọc Zalo tạm đã được xóa sau khi hoàn tất.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

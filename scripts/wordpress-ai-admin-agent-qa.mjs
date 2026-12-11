@@ -11,6 +11,35 @@ if (!username || !password) throw new Error('Missing WordPress QA credentials');
 function assert(value, message) {
   if (!value) throw new Error(message);
 }
+function makePdf(text) {
+  const escaped = String(text).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+  const stream = `BT\n/F1 16 Tf\n72 720 Td\n(${escaped}) Tj\nET\n`;
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    `<< /Length ${Buffer.byteLength(stream, 'ascii')} >>\nstream\n${stream}endstream`,
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets = [0];
+  objects.forEach((body, index) => {
+    offsets.push(Buffer.byteLength(pdf, 'ascii'));
+    pdf += `${index + 1} 0 obj\n${body}\nendobj\n`;
+  });
+  const xref = Buffer.byteLength(pdf, 'ascii');
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (let i = 1; i <= objects.length; i += 1) {
+    pdf += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
+  }
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(pdf, 'ascii');
+}
+function rememberConversation(data) {
+  const id = String(data?.conversation?.id || '');
+  if (/^[a-f0-9]{32}$/.test(id)) conversationIds.add(id);
+  return id;
+}
 async function jsonFetch(page, path, options = {}) {
   return page.evaluate(async ({ path, options }) => {
     const cfg = window.ESC_AI_ADMIN || {};
@@ -35,6 +64,8 @@ let createdPageId = 0;
 let createdTableId = '';
 let visionAttachmentToken = '';
 let draftAttachmentToken = '';
+let documentAttachmentToken = '';
+const conversationIds = new Set();
 let originalError = null;
 
 async function login() {
@@ -54,6 +85,12 @@ async function verifyUiAndBootstrap() {
   await page.locator('#esc-ai-admin-input').waitFor();
   await page.locator('#esc-ai-admin-file').waitFor({ state: 'attached' });
   await page.getByRole('button', { name: 'Gửi', exact: true }).waitFor();
+  await page.locator('#esc-ai-admin-new-chat').waitFor();
+  await page.locator('#esc-ai-admin-history').waitFor();
+  const accept = await page.locator('#esc-ai-admin-file').getAttribute('accept');
+  assert(String(accept || '').includes('application/pdf'), 'PDF picker support missing');
+  assert(String(accept || '').includes('wordprocessingml.document'), 'Word picker support missing');
+  assert(String(accept || '').includes('spreadsheetml.sheet'), 'Excel picker support missing');
   const cfg = await page.evaluate(() => window.ESC_AI_ADMIN || null);
   assert(cfg?.rest?.includes('/wp-json/esc-ai-agent/v1'), 'Admin agent REST base missing');
   assert(typeof cfg?.nonce === 'string' && cfg.nonce.length > 5, 'Admin agent REST nonce missing');
@@ -181,17 +218,83 @@ async function verifyVisionChat(bootstrap) {
   const chat = await jsonFetch(page, '/wp-json/esc-ai-agent/v1/chat', {
     method: 'POST',
     json: {
-      message: 'Hãy nhìn ảnh đính kèm và mô tả thật ngắn. Đây chỉ là trò chuyện, không đề xuất thay đổi WordPress nên action phải là null.',
-      history: [],
+      message: marker + ' Hãy nhìn ảnh đính kèm và mô tả thật ngắn. Đây chỉ là trò chuyện, không đề xuất thay đổi WordPress nên action phải là null.',
       attachments: [token],
     },
   });
   assert(chat.status === 200 && chat.data?.ok === true, `Vision chat failed: HTTP ${chat.status} ${chat.data?.message || ''} diagnostics=${JSON.stringify(chat.data?.data?.diagnostics || chat.data?.diagnostics || {})}`);
   assert(typeof chat.data?.reply === 'string' && chat.data.reply.trim(), 'Vision chat returned no reply');
+  rememberConversation(chat.data);
   const removed = await jsonFetch(page, `/wp-json/esc-ai-agent/v1/attachment/${token}`, { method: 'DELETE' });
   assert(removed.status === 200 && removed.data?.ok === true, 'Vision temporary attachment cleanup failed');
   visionAttachmentToken = '';
   console.log(`ESC_AI_ADMIN_VISION_QA=PASS model=${chat.data?.model?.provider || ''}/${chat.data?.model?.model || ''}`);
+}
+
+async function verifyDocumentHistory(bootstrap) {
+  if (bootstrap.configured_models < 1) throw new Error('No model configured for document QA');
+  await page.goto(`${base}/wp-admin/admin.php?page=esc-ai-admin-agent`, { waitUntil: 'domcontentloaded' });
+  await page.locator('#esc-ai-admin-new-chat').waitFor();
+
+  const documentMarker = `${marker}-PDF-HISTORY`;
+  const pdfName = 'esc-ai-history-qa.pdf';
+  const uploadResponsePromise = page.waitForResponse((response) =>
+    response.url().includes('/wp-json/esc-ai-agent/v1/attachment') && response.request().method() === 'POST'
+  );
+  await page.locator('#esc-ai-admin-file').setInputFiles({
+    name: pdfName,
+    mimeType: 'application/pdf',
+    buffer: makePdf(documentMarker),
+  });
+  const uploadResponse = await uploadResponsePromise;
+  const uploadData = await uploadResponse.json();
+  assert(uploadResponse.status() === 200 && uploadData?.attachment?.token, 'PDF attachment upload failed');
+  assert(uploadData.attachment.kind === 'document', 'PDF attachment was not classified as document');
+  documentAttachmentToken = uploadData.attachment.token;
+  await page.locator('.esc-ai-att-file').waitFor();
+  assert((await page.locator('.esc-ai-att-file').innerText()).includes(pdfName), 'PDF file tile missing');
+
+  const prompt = `${documentMarker} Đọc tệp PDF đính kèm. Hãy trả lời có chứa chính xác mã "${documentMarker}". Không đề xuất thay đổi WordPress; action phải là null.`;
+  await page.locator('#esc-ai-admin-input').fill(prompt);
+  const chatPromise = page.waitForResponse((response) =>
+    response.url().includes('/wp-json/esc-ai-agent/v1/chat') && response.request().method() === 'POST'
+  );
+  await page.getByRole('button', { name: 'Gửi', exact: true }).click();
+  const chatResponse = await chatPromise;
+  const chatData = await chatResponse.json();
+  assert(chatResponse.status() === 200 && chatData?.ok === true, 'PDF chat failed: HTTP ' + chatResponse.status() + ' ' + (chatData?.message || ''));
+  assert(String(chatData?.reply || '').includes(documentMarker), 'AI did not read the PDF marker');
+  const conversationId = rememberConversation(chatData);
+  assert(conversationId, 'PDF chat did not return a conversation id');
+
+  const list = await jsonFetch(page, '/wp-json/esc-ai-agent/v1/conversations');
+  assert(list.status === 200 && Array.isArray(list.data?.conversations), 'Conversation list failed');
+  assert(list.data.conversations.some((row) => row.id === conversationId && String(row.title || '').includes(documentMarker)), 'PDF conversation missing from history list');
+
+  const loaded = await jsonFetch(page, '/wp-json/esc-ai-agent/v1/conversations/' + conversationId);
+  assert(loaded.status === 200 && loaded.data?.conversation?.id === conversationId, 'Conversation readback failed');
+  const storedMessages = loaded.data.conversation.messages || [];
+  assert(storedMessages.length >= 2, 'Conversation did not persist both user and assistant messages');
+  assert(storedMessages.some((m) => m.role === 'user' && String(m.content || '').includes(documentMarker)), 'Stored user message missing');
+  assert(storedMessages.some((m) => m.role === 'assistant' && String(m.content || '').includes(documentMarker)), 'Stored assistant response missing');
+  assert(storedMessages.some((m) => Array.isArray(m.attachments) && m.attachments.some((a) => a.name === pdfName && a.kind === 'document')), 'Stored PDF attachment metadata missing');
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  const historyItem = page.locator('.esc-ai-history-open').filter({ hasText: documentMarker }).first();
+  await historyItem.waitFor();
+  await page.locator('#esc-ai-admin-new-chat').click();
+  await page.locator('.esc-ai-bubble').first().waitFor();
+  assert((await page.locator('.esc-ai-bubble').first().innerText()).includes('Xin chào!'), 'Chat mới did not reset the conversation view');
+  assert(await page.locator('.esc-ai-history-open').filter({ hasText: documentMarker }).count() >= 1, 'Chat mới unexpectedly deleted history');
+
+  await page.locator('.esc-ai-history-open').filter({ hasText: documentMarker }).first().click();
+  await page.locator('#esc-ai-admin-messages').waitFor();
+  const reopenedText = await page.locator('#esc-ai-admin-messages').innerText();
+  assert(reopenedText.includes(documentMarker), 'Reopened conversation did not restore messages');
+  assert(reopenedText.includes(pdfName), 'Reopened conversation did not show PDF metadata');
+
+  documentAttachmentToken = '';
+  console.log('ESC_AI_ADMIN_DOCUMENT_HISTORY_QA=PASS pdf_read=PASS server_history=PASS reload=PASS new_chat=PASS');
 }
 
 async function verifyModelSettings(bootstrap) {
@@ -256,6 +359,7 @@ async function verifyChatAndConfirmedDraft(bootstrap) {
   const chat = { status: chatResponse.status(), data: chatData };
   assert(chat.status === 200 && chat.data?.ok === true, `Admin chat failed: HTTP ${chat.status} ${chat.data?.message || ''}`);
   assert(typeof chat.data?.reply === 'string' && chat.data.reply.trim(), 'Admin chat returned no reply');
+  rememberConversation(chat.data);
   assert(chat.data?.action?.type === 'create_post_draft', `Expected create_post_draft proposal, got ${chat.data?.action?.type || 'none'}`);
   assert(/^[a-f0-9]{48}$/.test(String(chat.data.action.token || '')), 'One-time action token missing');
   assert(String(chat.data.action.summary || '').includes('ảnh đại diện'), 'Draft proposal did not retain featured image intent');
@@ -311,6 +415,7 @@ async function verifyChatAndConfirmedDraft(bootstrap) {
   const trashChatResponse = await trashChatPromise;
   const trashChatData = await trashChatResponse.json();
   assert(trashChatResponse.status() === 200 && trashChatData?.action?.type === 'trash_post', 'Multi-turn trash proposal failed');
+  rememberConversation(trashChatData);
   assert(trashChatData.action.destructive === true, 'Trash proposal was not marked destructive');
 
   const trashCard = page.locator('.esc-ai-action-card');
@@ -351,6 +456,7 @@ async function executeAgentAction(prompt, expectedType, destructive = false) {
   const chatResponse = await chatPromise;
   const chatData = await chatResponse.json();
   assert(chatResponse.status() === 200 && chatData?.action?.type === expectedType, 'Expected ' + expectedType + ', got ' + (chatData?.action?.type || 'none'));
+  rememberConversation(chatData);
   assert(Boolean(chatData.action.destructive) === destructive, expectedType + ' destructive flag mismatch');
 
   const card = page.locator('.esc-ai-action-card').last();
@@ -452,6 +558,10 @@ async function cleanup() {
     await jsonFetch(page, `/wp-json/esc-ai-agent/v1/attachment/${draftAttachmentToken}`, { method: 'DELETE' }).catch(() => null);
     draftAttachmentToken = '';
   }
+  if (documentAttachmentToken) {
+    await jsonFetch(page, `/wp-json/esc-ai-agent/v1/attachment/${documentAttachmentToken}`, { method: 'DELETE' }).catch(() => null);
+    documentAttachmentToken = '';
+  }
   if (createdTableId) {
     try {
       const deleted = await executeAgentAction(
@@ -471,6 +581,20 @@ async function cleanup() {
     const pageCheck = await jsonFetch(page, '/wp-json/wp/v2/pages/' + createdPageId + '?context=edit');
     assert([404, 410].includes(pageCheck.status), 'Temporary QA page still exists after cleanup');
     createdPageId = 0;
+  }
+  try {
+    const list = await jsonFetch(page, '/wp-json/esc-ai-agent/v1/conversations');
+    if (list.status === 200 && Array.isArray(list.data?.conversations)) {
+      for (const row of list.data.conversations) {
+        const id = String(row?.id || '');
+        const title = String(row?.title || '');
+        if (!conversationIds.has(id) && !title.includes(marker)) continue;
+        const deletedConversation = await jsonFetch(page, '/wp-json/esc-ai-agent/v1/conversations/' + id, { method: 'DELETE' });
+        assert([200, 404].includes(deletedConversation.status), 'QA conversation cleanup failed: HTTP ' + deletedConversation.status);
+      }
+    }
+  } catch (error) {
+    throw new Error('QA conversation cleanup failed: ' + error.message);
   }
   if (createdPostId > 0) {
     const media = await jsonFetch(page, `/wp-json/wp/v2/media?parent=${createdPostId}&per_page=100&context=edit`);
@@ -502,6 +626,7 @@ try {
   await pasteAndRemoveImage();
   await dragAndRemoveImage();
   await verifyModelSettings(bootstrap);
+  await verifyDocumentHistory(bootstrap);
   await verifyVisionChat(bootstrap);
   await verifyChatAndConfirmedDraft(bootstrap);
   await verifyPageAndEscTableActions(bootstrap);
@@ -518,4 +643,4 @@ try {
 }
 
 if (originalError) throw originalError;
-console.log('ESC AI Admin Agent production QA PASS: WordPress identity/capability inheritance, Post/Page/ESC Table actions, UI/autogrow, picker/paste/drag images, model config, vision, confirmations, cleanup=0');
+console.log('ESC AI Admin Agent production QA PASS: identity/capabilities, per-user conversation history + Chat mới, PDF model reading, file/image uploads, Post/Page/ESC Table actions, confirmations, cleanup=0');

@@ -24,7 +24,7 @@ jobs:
           import fs from 'node:fs';
           import {chromium} from 'playwright';
           const site='https://esc.vn';
-          const sha='9f205cf0b568efc8b95352f1e9c59eafc4792df6';
+          const sha='1d65cf422fcc07ee79355c43a56b435c0025ff46';
           fs.mkdirSync('domain-qa',{recursive:true});
           const browser=await chromium.launch();
           try{
@@ -59,19 +59,21 @@ jobs:
                 const condition=vn.locator('span.italic');
                 assert.ok(await condition.count(),'Missing .vn condition');
                 const display=await condition.evaluate(e=>getComputedStyle(e).display);
+                const conditionBelow=await condition.evaluate(e=>e.getBoundingClientRect().top>=e.previousElementSibling.getBoundingClientRect().bottom-1);
+                assert.equal(conditionBelow,true,'Condition must be below price '+width);
                 const banner=page.locator('[data-esc-smart-banner]');
                 if(width<768){
                   assert.equal(await visible.count(),7,'Default count '+width);
                   assert.equal(display,'block','Condition must wrap '+width);
                   assert.equal(await button.isVisible(),true);
                   assert.equal(await button.getAttribute('aria-expanded'),'false');
-                  const before=await banner.boundingBox().catch(()=>null);
+                  const before=await banner.evaluate(el=>({y:el.getBoundingClientRect().top+window.scrollY})).catch(()=>null);
                   await page.screenshot({path:'domain-qa/'+width+'-collapsed.png'});
                   await button.click();
                   assert.equal(await visible.count(),total,'Expanded count '+width);
                   assert.equal(await button.getAttribute('aria-expanded'),'true');
                   assert.match(await button.innerText(),/Thu gọn/);
-                  const after=await banner.boundingBox().catch(()=>null);
+                  const after=await banner.evaluate(el=>({y:el.getBoundingClientRect().top+window.scrollY})).catch(()=>null);
                   if(before&&after)assert.ok(after.y>before.y,'Banner did not move');
                   await page.screenshot({path:'domain-qa/'+width+'-expanded.png'});
                   await button.click();
@@ -81,7 +83,7 @@ jobs:
                 }else{
                   assert.equal(await visible.count(),total,'Desktop must show all');
                   assert.equal(await button.isVisible(),false);
-                  assert.equal(display,'inline','Desktop condition changed');
+                  assert.equal(display,'block','Desktop condition must wrap');
                   await page.screenshot({path:'domain-qa/'+width+'-desktop.png'});
                 }
                 console.log('PASS',width,total);

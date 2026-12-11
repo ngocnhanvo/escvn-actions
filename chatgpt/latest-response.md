@@ -2,22 +2,21 @@
 
 - Thời điểm: 2026-12-11 (Asia/Ho_Chi_Minh)
 - Project: ESC.VN
-- Repository thực thi: ngocnhanvo/escvn-actions
-- Branch: main
-- PHP source: ngocnhanvo/escvn-php@658b71366fdbe1056bf4d8c1bcbacf0b02723bb1
-- Admin Agent run: 48704594327 — SUCCESS
+- Repository: ngocnhanvo/escvn-astro
+- Branch: master
+- Source: 1d65cf422fcc07ee79355c43a56b435c0025ff46
 
-Đúng, ảnh đó lộ ra một lỗi khác: **quyền WordPress đã đúng nhưng bộ action của Agent vẫn bị khóa Post-only**, nên nó tự nói không sửa Trang/không tạo TablePress.
+**Đã cập nhật thành công trên ESC.VN.** Điều kiện đăng ký tên miền `.vn` hiện nằm dưới dòng giá trên cả Desktop và Mobile.
 
-Tui đã sửa và đưa production:
-- Page: tạo nháp, sửa, xuất bản, đưa vào thùng rác theo đúng capability của user.
-- TablePress được ánh xạ thành **ESC Table**: tạo, sửa, xóa theo đúng `tablepress_*` capability.
-- Prompt không còn được nói “chưa xác nhận quyền” khi capability thực tế đang là `true`.
-- QA dùng đúng câu **“tạo tablepress…”** và đã PASS; Page create/update và Table create/update/delete đều readback PASS, cleanup=0.
-- Source: `escvn-php@658b71366fdbe1056bf4d8c1bcbacf0b02723bb1`
-- Production run **48704594327 — SUCCESS**.
+Minh họa: .vn 405k / Khi đăng ký 2 năm (dòng dưới).
 
-Lưu ý: quyền user và phạm vi tool là hai lớp khác nhau; plugin khác muốn AI thao tác cũng cần action adapter tương ứng, nhưng AI không được vượt quyền user.
+- Giữ nguyên kiểu thẻ, giá và dữ liệu TablePress.
+- Mobile vẫn hiển thị 7 thẻ cùng nút Xem thêm / Thu gọn.
+- Desktop vẫn hiển thị đầy đủ 14 thẻ.
+- [Build production](https://github.com/ngocnhanvo/escvn-actions/actions/runs/48749236133): **PASS**.
+- [Playwright](https://github.com/ngocnhanvo/escvn-actions/actions/runs/48749265240): **PASS cả 6 kích thước màn hình**.
+
+[Commit](https://github.com/ngocnhanvo/escvn-astro/commit/1d65cf422fcc07ee79355c43a56b435c0025ff46). Không còn lỗi kiểm thử trong phạm vi thay đổi.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

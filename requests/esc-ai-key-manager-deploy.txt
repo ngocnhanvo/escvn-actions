@@ -1,2 +1,2 @@
-source_sha=789e0f7c412eaa3bad45fd46651608f5c839c3bd
-reason=Lift ESC AI composer above the viewport bottom and verify desktop spacing
+source_sha=ec52773c8c5e89ed75e322edab41bcd62fb3dadc
+reason=Lock ESC AI page scroll and keep history/chat panels independently scrollable

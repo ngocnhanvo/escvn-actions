@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {chromium} from 'playwright';
 
-const SOURCE='2bfdc3a1e7118301c0a53945229ffbe93def10dd';
-const ACTION_COMMIT='a7c61cfc05d73397c62a86b1a07d0e1242f9b7be';
-const BUILD_RUN=48715437535;
+const SOURCE='247d8165a0d8c58bbf738c5dcea525808717dddf';
+const ACTION_COMMIT='082dd394dc8f0974f6a6f18391b3dde6d001bd1d';
+const BUILD_RUN=48716645924;
 const SITE='https://esc.vn';
 const ADMIN='https://admin.esc.vn';
 const DIR=path.resolve('smart-promotion-step7-evidence');
@@ -29,11 +29,18 @@ async function buildGate(){
  const token=process.env.GH_TOKEN;
  assert.ok(token,'Missing Actions status token');
  const url='https://api.github.com/repos/ngocnhanvo/escvn-actions/actions/runs/'+BUILD_RUN;
- const res=await fetch(url,{headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json'},signal:AbortSignal.timeout(15000)});
- assert.equal(res.status,200,'Cannot confirm authoritative GitHub build status');
- const run=await res.json();
- assert.equal(run.head_sha,ACTION_COMMIT,'Wrong build request commit');
- assert.equal(run.status,'completed','Requested production build still running');
+ const deadline=Date.now()+360000;
+ let run;
+ while(Date.now()<deadline){
+  const res=await fetch(url,{headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json'},signal:AbortSignal.timeout(15000)});
+  assert.equal(res.status,200,'Cannot confirm authoritative GitHub build status');
+  run=await res.json();
+  assert.equal(run.head_sha,ACTION_COMMIT,'Wrong build request commit');
+  if(run.status==='completed')break;
+  console.log('BUILD_WAIT run='+BUILD_RUN+' status='+run.status);
+  await sleep(8000);
+ }
+ assert.ok(run?.status==='completed','BUILD_TIMEOUT for run '+BUILD_RUN);
  assert.equal(run.conclusion,'success','Production build failed');
  evidence.checks.build={run:BUILD_RUN,status:'success',requestSha:ACTION_COMMIT};evidence.stage='BUILD_SUCCESS';save();
  console.log('BUILD_SUCCESS '+BUILD_RUN);
@@ -224,11 +231,14 @@ async function checkBuilderReadOnly(session,activeFeatured){
   const moved=page.url().includes('esc_vb_page=606')||page.url().includes('esc_vb_page%3D606')||(await page.locator('iframe[src*="/esc-builder/preview/606"]').count())>0;
   evidence.builder={preview:true,sourcePage:'/khuyen-mai',navigation:moved?'PASS':'NOT_CONFIRMED',readOnly:true,saveReadback:'NOT_TESTED'};
   save();
-  if(!moved)console.warn('BUILDER_PREVIEW_SOURCE_NAV_NOT_CONFIRMED');
-  else console.log('BUILDER_PREVIEW_NAV_PASS');
+  assert.ok(moved,'Builder did not navigate selected promotion to its owner /khuyen-mai');
+  console.log('BUILDER_PREVIEW_NAV_PASS');
  }catch(e){
-  evidence.builder={status:'ERROR',reason:safe(e.message),saveReadback:'NOT_TESTED'};
-  save();console.warn('BUILDER_PREVIEW_REVIEW '+safe(e.message));
+  const framePaths=page.frames().map(frame=>{try{return new URL(frame.url()).pathname;}catch{return 'invalid';}}).filter(x=>x.startsWith('/esc-builder/')||x.startsWith('/wp-admin/'));
+  evidence.builder={status:'ERROR',reason:safe(e.message),framePaths,saveReadback:'NOT_TESTED'};
+  save();
+  console.error('BUILDER_PREVIEW_FAILED '+JSON.stringify({reason:safe(e.message),framePaths}));
+  throw e;
  }
 }
 

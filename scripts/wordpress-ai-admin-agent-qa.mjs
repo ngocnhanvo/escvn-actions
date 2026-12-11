@@ -195,6 +195,9 @@ async function verifyUiAndBootstrap() {
       bodyOverflowY: getComputedStyle(document.body).overflowY,
       messagesOverflowY: messages ? getComputedStyle(messages).overflowY : '',
       historyOverflowY: history ? getComputedStyle(history).overflowY : '',
+      adminMenuOverflowY: document.querySelector('#adminmenuwrap') ? getComputedStyle(document.querySelector('#adminmenuwrap')).overflowY : '',
+      adminMenuScrollHeight: document.querySelector('#adminmenuwrap')?.scrollHeight ?? 0,
+      adminMenuClientHeight: document.querySelector('#adminmenuwrap')?.clientHeight ?? 0,
       bodyClass: document.body.className,
     };
   });
@@ -204,7 +207,18 @@ async function verifyUiAndBootstrap() {
   assert(layout.bodyOverflowY === 'hidden', 'ESC AI page-level scroll is not locked: overflowY=' + layout.bodyOverflowY);
   assert(['auto','scroll'].includes(layout.messagesOverflowY), 'Chat messages are not internally scrollable: overflowY=' + layout.messagesOverflowY);
   assert(['auto','scroll'].includes(layout.historyOverflowY), 'Conversation history is not internally scrollable: overflowY=' + layout.historyOverflowY);
-  console.log('ESC_AI_ADMIN_LAYOUT_QA=PASS page_scroll=LOCKED history_scroll=' + layout.historyOverflowY + ' chat_scroll=' + layout.messagesOverflowY + ' bottom_gap=' + Math.round(layout.bottomGap) + 'px messages_height=' + Math.round(layout.messagesHeight) + 'px viewport=' + layout.viewportHeight + 'px');
+  assert(['auto','scroll'].includes(layout.adminMenuOverflowY), 'WordPress admin menu is not scrollable: overflowY=' + layout.adminMenuOverflowY);
+  if (layout.adminMenuScrollHeight > layout.adminMenuClientHeight + 2) {
+    const menuScrolled = await page.evaluate(async () => {
+      const menu = document.querySelector('#adminmenuwrap');
+      if (!menu) return false;
+      menu.scrollTop = Math.min(120, menu.scrollHeight - menu.clientHeight);
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return menu.scrollTop > 0;
+    });
+    assert(menuScrolled, 'WordPress admin menu has overflow but cannot scroll');
+  }
+  console.log('ESC_AI_ADMIN_LAYOUT_QA=PASS page_scroll=LOCKED wp_menu_scroll=' + layout.adminMenuOverflowY + ' history_scroll=' + layout.historyOverflowY + ' chat_scroll=' + layout.messagesOverflowY + ' bottom_gap=' + Math.round(layout.bottomGap) + 'px messages_height=' + Math.round(layout.messagesHeight) + 'px viewport=' + layout.viewportHeight + 'px');
 
   const bootstrap = await jsonFetch(page, '/wp-json/esc-ai-agent/v1/bootstrap');
   assert(bootstrap.status === 200 && bootstrap.data?.ok === true, 'Admin agent bootstrap failed');

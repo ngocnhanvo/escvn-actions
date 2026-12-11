@@ -1,2 +1,2 @@
-source_sha=e95bce21450dd09f8fde79ecf2085fda908b3fde
-reason=Deploy ESC AI per-user conversation history, Chat moi and PDF Word Excel attachments
+source_sha=55ad42f4befd84b9bd11fac1b8946467431f80bf
+reason=Retry ESC AI conversation history and document attachments after regression literal fix

@@ -151,11 +151,20 @@ async function runCase(browser,name,viewport,label){
     assert.equal(await page.locator('[data-esc-smart-dot]:visible').count(),3,key+': max 3 dots');
     const slide=page.locator('[data-esc-smart-slide]:visible');
     const before=await slide.getAttribute('data-esc-smart-id');
-    await page.locator('[data-esc-smart-next]').click();
-    assert.notEqual(await slide.getAttribute('data-esc-smart-id'),before,key+': next arrow failed');
-    await page.locator('[data-esc-smart-prev]').click();
-    assert.equal(await slide.getAttribute('data-esc-smart-id'),before,key+': previous failed');
-    await page.locator('[data-esc-smart-dot]:visible').nth(1).click();
+    const dots=page.locator('[data-esc-smart-dot]:visible');
+    const dotSize=await dots.first().boundingBox();
+    assert.ok(dotSize&&dotSize.width>=36&&dotSize.height>=36,key+': slider dot touch target too small');
+    if(viewport.width>=640){
+     assert.equal(await isVisible(page.locator('[data-esc-smart-next]')),true,key+': desktop arrow missing');
+     await page.locator('[data-esc-smart-next]').click();
+     assert.notEqual(await slide.getAttribute('data-esc-smart-id'),before,key+': next arrow failed');
+     await page.locator('[data-esc-smart-prev]').click();
+     assert.equal(await slide.getAttribute('data-esc-smart-id'),before,key+': previous failed');
+    }else{
+     assert.equal(await isVisible(page.locator('[data-esc-smart-next]')),false,key+': mobile arrow obscures banner');
+     assert.equal(await isVisible(page.locator('[data-esc-smart-prev]')),false,key+': mobile arrow obscures banner');
+    }
+    await dots.nth(1).click();
     assert.ok((await page.locator('[data-esc-smart-counter]').textContent()).includes('2 trên 3'),key+': dot failed');
     await page.locator('[data-esc-smart-stage]').dispatchEvent('pointerdown',{pointerType:'touch',clientX:180,clientY:90});
     await page.locator('[data-esc-smart-stage]').dispatchEvent('pointerup',{pointerType:'touch',clientX:55,clientY:90});
@@ -179,6 +188,7 @@ async function runCase(browser,name,viewport,label){
    assert.equal(await popup.evaluate(el=>el.open),false,key+': popup auto-opened');
    await page.locator('[data-esc-hot-gift-open]').click();
    assert.equal(await popup.evaluate(el=>el.open),true,key+': popup did not open');
+   if(name==='multi'||name==='long')await page.screenshot({path:path.join(evidence,key.replace('/','-')+'-popup.png'),fullPage:false});
    assert.equal(await page.locator('[data-esc-hot-item]:visible').count(),name==='one'||name==='noimage'||name==='broken'?1:3,key+': HOT card count');
    await page.locator('[data-esc-hot-item]:visible [data-esc-hot-promotion-detail]').first().click();
    assert.equal(await page.locator('[data-esc-hot-detail]:visible').count(),1,key+': details missing');

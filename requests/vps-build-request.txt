@@ -1,3 +1,3 @@
-Promotion Center V2.0 step 7 production build
-source_sha=d91ea45974eaa652a0d2ff03799c8918f7d1726f
+Mobile homepage domain list production build
+source_sha=730578568c015fea55af3ac1b0298f1301336055
 cache_mode=fresh

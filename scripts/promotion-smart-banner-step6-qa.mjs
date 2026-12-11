@@ -143,7 +143,7 @@ async function runCase(browser,name,viewport,label){
    if(name==='noimage')assert.equal(await banner.count(),0,key+': image-less banner rendered');
    if(name==='broken')assert.equal(await isVisible(banner),false,key+': broken image banner not hidden');
    if(!['noimage','broken'].includes(name)){
-    const box=await banner.boundingBox();
+    const box=await page.locator('[data-esc-smart-stage]').boundingBox();
     assert.ok(box&&Math.abs(box.width/box.height-5)<0.2,key+': banner not 5:1');
     assert.equal(await page.locator('[data-esc-smart-slide]:visible').count(),1,key+': active slide count');
    }

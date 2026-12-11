@@ -31,6 +31,8 @@ async function jsonFetch(page, path, options = {}) {
 let browser;
 let page;
 let createdPostId = 0;
+let createdPageId = 0;
+let createdTableId = '';
 let visionAttachmentToken = '';
 let draftAttachmentToken = '';
 let originalError = null;
@@ -71,6 +73,10 @@ async function verifyUiAndBootstrap() {
   assert(typeof bootstrap.data?.user?.username === 'string' && bootstrap.data.user.username, 'Current WordPress username missing');
   assert(Array.isArray(bootstrap.data?.user?.roles), 'Current WordPress roles missing');
   assert(bootstrap.data?.user?.capabilities?.edit_posts === true, 'Current WordPress edit_posts capability missing');
+  assert(bootstrap.data?.user?.capabilities?.edit_pages === true, 'Current WordPress edit_pages capability missing');
+  assert(bootstrap.data?.user?.capabilities?.tablepress_add_tables === true, 'Current WordPress ESC Table create capability missing');
+  assert(bootstrap.data?.can_edit_pages === true, 'Admin agent Page capability projection missing');
+  assert(bootstrap.data?.can_create_tables === true, 'Admin agent ESC Table capability projection missing');
 
   const me = await jsonFetch(page, '/wp-json/wp/v2/users/me?context=edit');
   assert(me.status === 200 && Number(me.data?.id || 0) > 0, 'Could not independently read current WordPress user');
@@ -279,7 +285,7 @@ async function verifyChatAndConfirmedDraft(bootstrap) {
   const renderedLinks = await resultLinks.evaluateAll((nodes) =>
     nodes.map((node) => ({ label: node.textContent?.trim() || '', href: node.href, rel: node.rel, target: node.target }))
   );
-  assert(renderedLinks.some((link) => link.label === 'Sửa bài' && link.href === execute.data.result.edit_url), 'Rendered edit URL mismatch');
+  assert(renderedLinks.some((link) => link.label === 'Mở để sửa' && link.href === execute.data.result.edit_url), 'Rendered edit URL mismatch');
   assert(renderedLinks.some((link) => link.label === 'Xem trước' && link.href === execute.data.result.preview_url), 'Rendered preview URL mismatch');
   assert(renderedLinks.every((link) => link.target === '_blank' && link.rel.includes('noopener')), 'Result links missing safe target/rel');
 
@@ -335,6 +341,107 @@ async function verifyChatAndConfirmedDraft(bootstrap) {
   console.log(`ESC_AI_ADMIN_ACTION_QA=PASS post_id=${createdPostId} media=PASS result_links=PASS multi_turn_trash=PASS model=${chat.data?.model?.provider || ''}/${chat.data?.model?.model || ''}`);
 }
 
+
+async function executeAgentAction(prompt, expectedType, destructive = false) {
+  await page.locator('#esc-ai-admin-input').fill(prompt);
+  const chatPromise = page.waitForResponse((response) =>
+    response.url().includes('/wp-json/esc-ai-agent/v1/chat') && response.request().method() === 'POST'
+  );
+  await page.getByRole('button', { name: 'Gửi', exact: true }).click();
+  const chatResponse = await chatPromise;
+  const chatData = await chatResponse.json();
+  assert(chatResponse.status() === 200 && chatData?.action?.type === expectedType, 'Expected ' + expectedType + ', got ' + (chatData?.action?.type || 'none'));
+  assert(Boolean(chatData.action.destructive) === destructive, expectedType + ' destructive flag mismatch');
+
+  const card = page.locator('.esc-ai-action-card').last();
+  await card.waitFor();
+  let confirmText = '';
+  if (destructive) {
+    page.once('dialog', async (dialog) => {
+      confirmText = dialog.message();
+      await dialog.accept();
+    });
+  }
+  const actionPromise = page.waitForResponse((response) =>
+    response.url().includes('/wp-json/esc-ai-agent/v1/action') && response.request().method() === 'POST'
+  );
+  await card.locator('.button-primary').click();
+  const actionResponse = await actionPromise;
+  const actionData = await actionResponse.json();
+  if (destructive) assert(confirmText.includes('Xác nhận'), expectedType + ' confirmation dialog missing');
+  assert(actionResponse.status() === 200 && actionData?.ok === true, expectedType + ' execution failed: HTTP ' + actionResponse.status() + ' ' + (actionData?.message || ''));
+  return actionData.result || {};
+}
+
+async function verifyPageAndEscTableActions(bootstrap) {
+  assert(bootstrap.can_edit_pages === true, 'QA user cannot edit Pages');
+  assert(bootstrap.can_create_tables === true, 'QA user cannot create ESC Tables');
+  await page.goto(base + '/wp-admin/admin.php?page=esc-ai-admin-agent', { waitUntil: 'domcontentloaded' });
+  await page.locator('#esc-ai-admin-input').waitFor();
+
+  const pageTitle = marker + '-PAGE';
+  const pageCreated = await executeAgentAction(
+    'Tạo bản nháp Trang WordPress. Tiêu đề chính xác: ' + pageTitle + '. Nội dung chính xác: <p>Temporary ESC AI Page QA.</p>. Hãy đề xuất action create_page_draft và chờ xác nhận.',
+    'create_page_draft'
+  );
+  createdPageId = Number(pageCreated.page_id || 0);
+  assert(createdPageId > 0 && pageCreated.status === 'draft', 'Page draft was not created');
+  let pageRead = await jsonFetch(page, '/wp-json/wp/v2/pages/' + createdPageId + '?context=edit');
+  assert(pageRead.status === 200 && pageRead.data?.title?.raw === pageTitle, 'Page create readback mismatch');
+
+  const pageUpdatedTitle = marker + '-PAGE-UPDATED';
+  await executeAgentAction(
+    'Sửa Trang #' + createdPageId + '. Đổi tiêu đề chính xác thành ' + pageUpdatedTitle + ' và nội dung chính xác thành <p>Updated ESC AI Page QA.</p>. Hãy đề xuất action update_page và chờ xác nhận.',
+    'update_page'
+  );
+  pageRead = await jsonFetch(page, '/wp-json/wp/v2/pages/' + createdPageId + '?context=edit');
+  assert(pageRead.status === 200 && pageRead.data?.title?.raw === pageUpdatedTitle, 'Page update readback mismatch');
+  assert(String(pageRead.data?.content?.raw || '').includes('Updated ESC AI Page QA'), 'Page content update readback mismatch');
+
+  const tableName = marker + '-TABLE';
+  const tableCreated = await executeAgentAction(
+    'Tạo ESC Table tên chính xác "' + tableName + '" với dữ liệu 2 hàng 2 cột: hàng 1 ["Cột A","Cột B"], hàng 2 ["Giá trị A","Giá trị B"]. Hãy đề xuất action create_esc_table và chờ xác nhận.',
+    'create_esc_table'
+  );
+  createdTableId = String(tableCreated.table_id || '');
+  assert(createdTableId && typeof tableCreated.edit_url === 'string' && tableCreated.edit_url, 'ESC Table create result missing');
+
+  const verifyTablePage = await page.context().newPage();
+  try {
+    await verifyTablePage.goto(tableCreated.edit_url, { waitUntil: 'domcontentloaded' });
+    await verifyTablePage.locator('#table-name').waitFor();
+    assert((await verifyTablePage.locator('#table-name').inputValue()) === tableName, 'ESC Table create UI readback mismatch');
+  } finally {
+    await verifyTablePage.close();
+  }
+
+  const updatedTableName = marker + '-TABLE-UPDATED';
+  const tableUpdated = await executeAgentAction(
+    'Sửa ESC Table #' + createdTableId + '. Đổi tên chính xác thành "' + updatedTableName + '" và thay dữ liệu thành [["H1","H2"],["X","Y"]]. Hãy đề xuất action update_esc_table và chờ xác nhận.',
+    'update_esc_table'
+  );
+  assert(String(tableUpdated.table_id || '') === createdTableId, 'ESC Table update targeted wrong table');
+
+  const verifyUpdatedTablePage = await page.context().newPage();
+  try {
+    await verifyUpdatedTablePage.goto(tableUpdated.edit_url, { waitUntil: 'domcontentloaded' });
+    await verifyUpdatedTablePage.locator('#table-name').waitFor();
+    assert((await verifyUpdatedTablePage.locator('#table-name').inputValue()) === updatedTableName, 'ESC Table update UI readback mismatch');
+  } finally {
+    await verifyUpdatedTablePage.close();
+  }
+
+  const deleted = await executeAgentAction(
+    'Xóa vĩnh viễn ESC Table #' + createdTableId + ' vừa tạo để dọn dữ liệu kiểm thử. Hãy đề xuất action delete_esc_table và chờ xác nhận.',
+    'delete_esc_table',
+    true
+  );
+  assert(deleted.deleted === true && String(deleted.table_id || '') === createdTableId, 'ESC Table cleanup action failed');
+  createdTableId = '';
+
+  console.log('ESC_AI_ADMIN_PAGE_TABLE_QA=PASS page_id=' + createdPageId + ' page_edit=PASS table_create_update_delete=PASS');
+}
+
 async function cleanup() {
   if (!page) return;
   if (visionAttachmentToken) {
@@ -344,6 +451,26 @@ async function cleanup() {
   if (draftAttachmentToken) {
     await jsonFetch(page, `/wp-json/esc-ai-agent/v1/attachment/${draftAttachmentToken}`, { method: 'DELETE' }).catch(() => null);
     draftAttachmentToken = '';
+  }
+  if (createdTableId) {
+    try {
+      const deleted = await executeAgentAction(
+        'Xóa vĩnh viễn ESC Table #' + createdTableId + ' để dọn dữ liệu kiểm thử tự động. Hãy đề xuất action delete_esc_table và chờ xác nhận.',
+        'delete_esc_table',
+        true
+      );
+      assert(deleted.deleted === true, 'Temporary QA ESC Table still exists after cleanup');
+      createdTableId = '';
+    } catch (error) {
+      throw new Error('QA ESC Table cleanup failed for #' + createdTableId + ': ' + error.message);
+    }
+  }
+  if (createdPageId > 0) {
+    const deletedPage = await jsonFetch(page, '/wp-json/wp/v2/pages/' + createdPageId + '?force=true', { method: 'DELETE' });
+    assert([200, 410].includes(deletedPage.status), 'QA page cleanup failed: HTTP ' + deletedPage.status);
+    const pageCheck = await jsonFetch(page, '/wp-json/wp/v2/pages/' + createdPageId + '?context=edit');
+    assert([404, 410].includes(pageCheck.status), 'Temporary QA page still exists after cleanup');
+    createdPageId = 0;
   }
   if (createdPostId > 0) {
     const media = await jsonFetch(page, `/wp-json/wp/v2/media?parent=${createdPostId}&per_page=100&context=edit`);
@@ -377,6 +504,7 @@ try {
   await verifyModelSettings(bootstrap);
   await verifyVisionChat(bootstrap);
   await verifyChatAndConfirmedDraft(bootstrap);
+  await verifyPageAndEscTableActions(bootstrap);
 } catch (error) {
   originalError = error;
 } finally {
@@ -390,4 +518,4 @@ try {
 }
 
 if (originalError) throw originalError;
-console.log('ESC AI Admin Agent production QA PASS: WordPress identity/capability inheritance, UI/autogrow, picker/paste/drag images, model config, vision, multi-turn chat, one-time confirmed draft+media+links, destructive trash confirmation, cleanup=0');
+console.log('ESC AI Admin Agent production QA PASS: WordPress identity/capability inheritance, Post/Page/ESC Table actions, UI/autogrow, picker/paste/drag images, model config, vision, confirmations, cleanup=0');

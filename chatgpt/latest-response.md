@@ -4,19 +4,20 @@
 - Project: ESC.VN
 - Repository thực thi: ngocnhanvo/escvn-actions
 - Branch: main
-- PHP source: ngocnhanvo/escvn-php@8ea8786fb5ca8f704aba6de3bec374c1320eafad
-- Admin Agent run: 48692303700 — SUCCESS
-- MCP run: 48692313374 — SUCCESS
+- PHP source: ngocnhanvo/escvn-php@658b71366fdbe1056bf4d8c1bcbacf0b02723bb1
+- Admin Agent run: 48704594327 — SUCCESS
 
-Đã triển khai xong lên production.
+Đúng, ảnh đó lộ ra một lỗi khác: **quyền WordPress đã đúng nhưng bộ action của Agent vẫn bị khóa Post-only**, nên nó tự nói không sửa Trang/không tạo TablePress.
 
-- PHP source: `ngocnhanvo/escvn-php@8ea8786fb5ca8f704aba6de3bec374c1320eafad`.
-- ESC AI giờ kiểm quyền **trước khi tạo action** và **kiểm lại ngay lúc thực thi**. Quyền lấy trực tiếp từ tài khoản WordPress hiện đang đăng nhập; không có service account hay cơ chế nâng quyền.
-- Giao diện hiển thị tài khoản WordPress đang được AI sử dụng.
-- Admin Agent run **48692303700**: deploy + Playwright QA **SUCCESS**; identity/capability inheritance PASS, cleanup=0.
-- MCP run **48692313374**: deploy + OAuth/API-key QA + finalize **SUCCESS**; API-key identity/scope PASS, OAuth giữ đúng user WordPress, cleanup=0.
+Tui đã sửa và đưa production:
+- Page: tạo nháp, sửa, xuất bản, đưa vào thùng rác theo đúng capability của user.
+- TablePress được ánh xạ thành **ESC Table**: tạo, sửa, xóa theo đúng `tablepress_*` capability.
+- Prompt không còn được nói “chưa xác nhận quyền” khi capability thực tế đang là `true`.
+- QA dùng đúng câu **“tạo tablepress…”** và đã PASS; Page create/update và Table create/update/delete đều readback PASS, cleanup=0.
+- Source: `escvn-php@658b71366fdbe1056bf4d8c1bcbacf0b02723bb1`
+- Production run **48704594327 — SUCCESS**.
 
-Vậy nguyên tắc đã được khóa: **tài khoản có quyền gì thì AI dùng đúng quyền đó, không hơn**.
+Lưu ý: quyền user và phạm vi tool là hai lớp khác nhau; plugin khác muốn AI thao tác cũng cần action adapter tương ứng, nhưng AI không được vượt quyền user.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

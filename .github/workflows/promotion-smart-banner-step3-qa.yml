@@ -38,6 +38,7 @@ jobs:
           echo "SHA=$(git rev-parse HEAD)"
           test -f src/astro/components/Promotion/SmartPromotionBanner.astro
           test -f src/lib/promotions/smartPromotionBanner.test.ts
+          test -f src/lib/promotions/smartPromotionBanner.behavior.test.ts
 
       - uses: pnpm/action-setup@v4
         with:
@@ -55,7 +56,7 @@ jobs:
 
       - name: Run Smart Promotion unit and integration contract tests
         working-directory: source
-        run: pnpm exec vitest run src/lib/promotions/smartPromotionData.test.ts src/lib/promotions/smartPromotionBanner.test.ts
+        run: pnpm exec vitest run src/lib/promotions/smartPromotionData.test.ts src/lib/promotions/smartPromotionBanner.test.ts src/lib/promotions/smartPromotionBanner.behavior.test.ts
 
       - name: Astro source diagnostics, scoped to changed files
         working-directory: source
@@ -78,6 +79,7 @@ jobs:
               'src/lib/promotions/smartPromotionData.ts',
               'src/lib/promotions/smartPromotionData.test.ts',
               'src/lib/promotions/smartPromotionBanner.test.ts',
+              'src/lib/promotions/smartPromotionBanner.behavior.test.ts',
           )
           lines = text.splitlines()
           errors = []

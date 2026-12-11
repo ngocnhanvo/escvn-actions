@@ -1,2 +1,2 @@
-source_sha=77059c44d0277661e48960a3162aa57e6e8b8b48
-reason=Deploy ESC AI global and per-user managed text context with prompt precedence and production QA
+source_sha=880d20ca4cb6fbd4cf3938e5ac5c2aaa8bd6205c
+reason=Retry ESC AI managed context deployment after updating regression invariant

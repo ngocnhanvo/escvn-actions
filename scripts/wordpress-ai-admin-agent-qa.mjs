@@ -130,6 +130,7 @@ async function jsonFetch(page, path, options = {}) {
       headers,
       body: options.json !== undefined ? JSON.stringify(options.json) : options.body,
       credentials: 'same-origin',
+      cache: options.cache || 'no-store',
     });
     let data = null;
     try { data = await response.json(); } catch {}
@@ -294,7 +295,7 @@ async function verifyManagedContext(bootstrap) {
 
     await page.goto(`${base}/wp-admin/admin.php?page=esc-ai-admin-agent`, { waitUntil: 'domcontentloaded' });
     await page.locator('#esc-ai-admin-status').waitFor();
-    const afterSave = await jsonFetch(page, '/wp-json/esc-ai-agent/v1/bootstrap');
+    const afterSave = await jsonFetch(page, '/wp-json/esc-ai-agent/v1/bootstrap?esc_context_qa=' + Date.now(), { cache: 'no-store' });
     console.log('ESC_AI_ADMIN_CONTEXT_BOOTSTRAP=' + JSON.stringify(afterSave.data?.context ?? null) + ' user=' + String(afterSave.data?.user?.id || ''));
     assert(afterSave.status === 200 && afterSave.data?.context?.global === true && afterSave.data?.context?.user === true, 'Managed context bootstrap flags missing: HTTP ' + afterSave.status + ' ' + JSON.stringify(afterSave.data?.context ?? null));
     assert(afterSave.data?.context?.label === 'Chung + Cá nhân', 'Managed context bootstrap label mismatch: ' + JSON.stringify(afterSave.data?.context ?? null));

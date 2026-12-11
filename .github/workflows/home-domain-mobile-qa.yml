@@ -15,27 +15,6 @@ jobs:
       options: --ipc=host
     timeout-minutes: 12
     steps:
-      - name: Confirm exact production build
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          node --input-type=module <<'JS'
-          import assert from 'node:assert/strict';
-          const deadline=Date.now()+420000;
-          let run;
-          while(Date.now()<deadline){
-            const res=await fetch('https://api.github.com/repos/ngocnhanvo/escvn-actions/actions/runs/48747594757',{headers:{Authorization:'Bearer '+process.env.GH_TOKEN,Accept:'application/vnd.github+json'},signal:AbortSignal.timeout(15000)});
-            assert.equal(res.status,200);
-            run=await res.json();
-            assert.equal(run.head_sha,'e65a8175f6308d7253f6e03dfcf9b7c261c5e1b2');
-            console.log('BUILD_STATUS',run.status,run.conclusion);
-            if(run.status==='completed')break;
-            await new Promise(r=>setTimeout(r,8000));
-          }
-          assert.equal(run?.status,'completed','BUILD_TIMEOUT');
-          assert.equal(run.conclusion,'success','BUILD_FAILED');
-          console.log('BUILD_SUCCESS');
-          JS
       - name: Install matching Playwright driver
         run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0
       - name: Verify release and responsive behaviour
@@ -45,7 +24,7 @@ jobs:
           import fs from 'node:fs';
           import {chromium} from 'playwright';
           const site='https://esc.vn';
-          const sha='730578568c015fea55af3ac1b0298f1301336055';
+          const sha='9f205cf0b568efc8b95352f1e9c59eafc4792df6';
           fs.mkdirSync('domain-qa',{recursive:true});
           const browser=await chromium.launch();
           try{

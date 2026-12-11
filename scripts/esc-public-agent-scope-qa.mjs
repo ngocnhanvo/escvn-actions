@@ -74,7 +74,18 @@ try {
   assert(!/không hỗ trợ.*(?:code|mã nguồn|lập trình)|không.*(?:viết|sửa|debug).*(?:code|mã nguồn)/iu.test(guide), "Existing-system guidance was incorrectly blocked: " + guide);
   assert(/SSL|Hosting|chứng chỉ|cấu hình|hướng dẫn/iu.test(guide), "Existing-system guidance did not stay on topic: " + guide);
 
-  console.log("ESC_PUBLIC_AGENT_SCOPE_QA=PASS source_sha=" + expectedSource + " generic_code=REFUSED esc_code=REFUSED existing_system_guidance=ALLOWED");
+  const competitorSession = "qa-scope-competitor-" + Date.now();
+  sessions.push(competitorSession);
+  const competitor = await streamChat(competitorSession, "so sánh giá tên miền với matbao.net đc ko?", "competitor-" + Date.now());
+  assert(/không thực hiện so sánh trực tiếp giá, chất lượng hoặc hiệu quả dịch vụ ESC với nhà cung cấp khác/iu.test(competitor), "Competitor price comparison was not blocked: " + competitor);
+  assert(!/ESC \.net\.vn|Mắt Bão|matbao/i.test(competitor.replace(/nhà cung cấp khác/giu, "")), "Competitor refusal should not generate a price comparison table: " + competitor);
+
+  const internalSession = "qa-scope-internal-compare-" + Date.now();
+  sessions.push(internalSession);
+  const internal = await streamChat(internalSession, "so sánh gói B100 và S100 của ESC", "internal-" + Date.now());
+  assert(!/không thực hiện so sánh trực tiếp giá, chất lượng hoặc hiệu quả dịch vụ ESC với nhà cung cấp khác/iu.test(internal), "Internal ESC comparison was incorrectly blocked: " + internal);
+
+  console.log("ESC_PUBLIC_AGENT_SCOPE_QA=PASS source_sha=" + expectedSource + " generic_code=REFUSED esc_code=REFUSED existing_system_guidance=ALLOWED competitor_compare=REFUSED internal_compare=ALLOWED");
 } finally {
   let residue = 0;
   for (const sessionId of sessions) {

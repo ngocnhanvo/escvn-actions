@@ -48,6 +48,7 @@ jobs:
           echo "PHP=$(git -C php rev-parse HEAD)"
           test -f astro/docs/esc-smart-promotion-builder.md
           test -f astro/src/lib/promotions/promotionBuilderBridge.test.ts
+          test -f astro/src/lib/wordpress/previewSnapshot.promotions.test.ts
           # The Home Preview wrapper belongs to home_00. Never reuse native
           # Builder S1 row markers on cross-Page promotion display mirrors.
           for component in SmartPromotionBanner HotPromotionGift; do
@@ -100,7 +101,8 @@ jobs:
             src/lib/promotions/hotPromotionGift.test.ts \
             src/lib/promotions/hotPromotionGift.behavior.test.ts \
             src/lib/promotions/promotionBuilderBridge.test.ts \
-            src/lib/wordpress/builderSiteConfig.test.ts
+            src/lib/wordpress/builderSiteConfig.test.ts \
+            src/lib/wordpress/previewSnapshot.promotions.test.ts
 
       - name: Check Astro TypeScript errors in Step 5 files
         working-directory: astro
@@ -119,6 +121,8 @@ jobs:
             'src/pages/esc-builder/preview/[pageId].astro',
             'src/lib/promotions/promotionBuilderBridge.test.ts',
             'src/lib/promotions/smartPromotionData.ts',
+            'src/lib/wordpress/previewSnapshot.ts',
+            'src/lib/wordpress/previewSnapshot.promotions.test.ts',
           )
           found=[]
           context=''

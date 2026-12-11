@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=ESC Smart Promotion V1.0 Step 7 Home Builder preview fix
+reason=Retry ESC Smart Promotion Home Builder signed activation after same-stage transient
 astro_sha=247d8165a0d8c58bbf738c5dcea525808717dddf
 force=1
-attempt=1
+attempt=2

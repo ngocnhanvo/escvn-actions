@@ -1,2 +1,2 @@
-source_sha=d09851df98547f871f97edbf09db6e6fc7794f95
-reason=Release Page and ESC Table actions for the logged-in WordPress user's capabilities
+source_sha=658b71366fdbe1056bf4d8c1bcbacf0b02723bb1
+reason=Recognize TablePress wording as ESC Table and verify the exact customer phrasing

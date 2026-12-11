@@ -6,20 +6,16 @@
 - Branch: main
 - Trạng thái lưu: SAVED
 
-Được ông, và tui **đã chốt nó thành phương án mặc định rồi**.
+Tui đọc được đúng cuộc trò chuyện **TGD ESC (A.Tuấn)** trên Zalo, phần **Hôm nay 11/12/2026**. Tui thấy đoạn trao đổi như sau:
 
-Từ giờ, khi ông nói kiểu **“vào máy tui qua selfhost”**, đường mặc định sẽ là:
+- **16:00 – ông:** “Bên mình đang thiếu mã hóa hậu lượng tử a nhỉ”
+- **16:06 – TGD ESC:** “Cảnh báo này không có nghĩa là SSL của ESC bị lỗi hoặc website đang mất an toàn, mà cho biết website chưa sử dụng cơ chế trao đổi khóa chống lại nguy cơ giải mã bằng máy tính lượng tử trong tương lai.”
+- **TGD ESC:** “để mình nâng cấp ssl”
+- **16:06 – ông:** “Dạ”
 
-**GitHub Actions → self-hosted Windows runner → Windows UI Automation → đúng app/tab cần thao tác.**
+Nói gọn lại, hôm nay hai bên đang nói về **SSL của ESC và khả năng chống giải mã hậu lượng tử**. TGD ESC xác nhận đây không phải lỗi SSL hiện tại, mà là cảnh báo về cơ chế trao đổi khóa trong tương lai, và ảnh nói sẽ **nâng cấp SSL**.
 
-Tui sẽ **không dò CDP/9222, relay 17761/17762 hay local runtime trước nữa**. Chỉ khi công việc thật sự cần chúng và một health-check nhanh cho thấy đang sống thì mới dùng thêm. Nếu UIA chưa thấy control, tui sẽ đào sâu cây UIA/bounds/pattern ngay trong cùng cơ chế, thay vì nhảy qua nhiều phương án.
-
-Tui đã ghi quy tắc này vào:
-- `knowledge/AGENTS.md` — commit `30614d1a5f7a1857a0c09328801668a77bd70c88`
-- `windows-ai-bridge/docs/SELFHOST_UI_AUTOMATION.md` — commit `dfdd2bc31d5ec2cd44238ccfb1e8f27483c612d1`
-- README của Windows AI Bridge cũng đã trỏ thẳng tới runbook — commit `7c713ebf2e2cd7c59e4f2b29e69ae1300e019a60`
-
-Đã đọc lại và xác nhận rule/runbook có mặt trên `main`. Nghĩa là lần sau không chỉ “tui nhớ”, mà agent đọc Knowledge cũng sẽ thấy ngay đường này.
+Tui không thấy thêm nội dung nào khác dưới mốc **Hôm nay** trong cuộc trò chuyện này. Việc thử selfhost lần này cũng chạy đúng đường đã chốt: **self-host runner → UI Automation**; workflow tạm đã được xóa sau khi đọc xong.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

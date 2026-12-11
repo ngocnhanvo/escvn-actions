@@ -325,6 +325,8 @@ async function verifyManagedContext(bootstrap) {
     await page.goto(settingsUrl, { waitUntil: 'domcontentloaded' });
     assert((await page.locator('#esc-ai-global-context').inputValue()) === originalGlobal, 'Global context cleanup/readback mismatch');
     assert((await page.locator('#esc-ai-user-context').inputValue()) === originalUser, 'Per-user context cleanup/readback mismatch');
+    await page.goto(`${base}/wp-admin/admin.php?page=esc-ai-admin-agent`, { waitUntil: 'domcontentloaded' });
+    await page.locator('#esc-ai-admin-file').waitFor({ state: 'attached' });
   }
 }
 

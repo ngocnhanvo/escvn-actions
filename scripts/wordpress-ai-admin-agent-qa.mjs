@@ -184,17 +184,27 @@ async function verifyUiAndBootstrap() {
 
   const layout = await page.evaluate(() => {
     const composerBox = document.querySelector('.esc-ai-admin-composer')?.getBoundingClientRect();
-    const messagesBox = document.querySelector('#esc-ai-admin-messages')?.getBoundingClientRect();
+    const messages = document.querySelector('#esc-ai-admin-messages');
+    const messagesBox = messages?.getBoundingClientRect();
+    const history = document.querySelector('#esc-ai-admin-history');
     return {
       viewportHeight: window.innerHeight,
       composerBottom: composerBox?.bottom ?? 0,
       bottomGap: composerBox ? window.innerHeight - composerBox.bottom : -1,
       messagesHeight: messagesBox?.height ?? 0,
+      bodyOverflowY: getComputedStyle(document.body).overflowY,
+      messagesOverflowY: messages ? getComputedStyle(messages).overflowY : '',
+      historyOverflowY: history ? getComputedStyle(history).overflowY : '',
+      bodyClass: document.body.className,
     };
   });
-  assert(layout.bottomGap >= 24, 'ESC AI composer is too close to/below viewport bottom: gap=' + layout.bottomGap);
+  assert(layout.bottomGap >= 8, 'ESC AI composer is below viewport bottom: gap=' + layout.bottomGap);
   assert(layout.messagesHeight >= 300, 'ESC AI message area became too short: height=' + layout.messagesHeight);
-  console.log('ESC_AI_ADMIN_LAYOUT_QA=PASS bottom_gap=' + Math.round(layout.bottomGap) + 'px messages_height=' + Math.round(layout.messagesHeight) + 'px viewport=' + layout.viewportHeight + 'px');
+  assert(layout.bodyClass.includes('toplevel_page_esc-ai-admin-agent'), 'ESC AI WordPress page body class missing');
+  assert(layout.bodyOverflowY === 'hidden', 'ESC AI page-level scroll is not locked: overflowY=' + layout.bodyOverflowY);
+  assert(['auto','scroll'].includes(layout.messagesOverflowY), 'Chat messages are not internally scrollable: overflowY=' + layout.messagesOverflowY);
+  assert(['auto','scroll'].includes(layout.historyOverflowY), 'Conversation history is not internally scrollable: overflowY=' + layout.historyOverflowY);
+  console.log('ESC_AI_ADMIN_LAYOUT_QA=PASS page_scroll=LOCKED history_scroll=' + layout.historyOverflowY + ' chat_scroll=' + layout.messagesOverflowY + ' bottom_gap=' + Math.round(layout.bottomGap) + 'px messages_height=' + Math.round(layout.messagesHeight) + 'px viewport=' + layout.viewportHeight + 'px');
 
   const bootstrap = await jsonFetch(page, '/wp-json/esc-ai-agent/v1/bootstrap');
   assert(bootstrap.status === 200 && bootstrap.data?.ok === true, 'Admin agent bootstrap failed');

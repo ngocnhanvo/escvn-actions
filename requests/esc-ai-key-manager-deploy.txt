@@ -1,2 +1,2 @@
 source_sha=880d20ca4cb6fbd4cf3938e5ac5c2aaa8bd6205c
-reason=Final reverify ESC AI managed context with authenticated REST nonce in QA
+reason=Final full-suite verification for ESC AI managed global and per-user context

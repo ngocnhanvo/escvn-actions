@@ -1,2 +1,2 @@
-source_sha=ec52773c8c5e89ed75e322edab41bcd62fb3dadc
-reason=Lock ESC AI page scroll and keep history/chat panels independently scrollable
+source_sha=e74515bfbd2a7ac0454af98ec4d2bf55fa34a7c0
+reason=Restore independent WordPress admin menu scrolling while keeping ESC AI page locked

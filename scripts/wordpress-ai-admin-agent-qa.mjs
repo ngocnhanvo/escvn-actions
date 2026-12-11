@@ -35,6 +35,86 @@ function makePdf(text) {
   pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return Buffer.from(pdf, 'ascii');
 }
+function crc32(buffer) {
+  let crc = 0xffffffff;
+  for (const byte of buffer) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+function makeZip(entries) {
+  const locals = [];
+  const centrals = [];
+  let offset = 0;
+  for (const [name, value] of Object.entries(entries)) {
+    const nameBuffer = Buffer.from(name, 'utf8');
+    const data = Buffer.isBuffer(value) ? value : Buffer.from(value, 'utf8');
+    const crc = crc32(data);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0, 6);
+    local.writeUInt16LE(0, 8);
+    local.writeUInt16LE(0, 10);
+    local.writeUInt16LE(0, 12);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(nameBuffer.length, 26);
+    local.writeUInt16LE(0, 28);
+    locals.push(local, nameBuffer, data);
+
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(0, 8);
+    central.writeUInt16LE(0, 10);
+    central.writeUInt16LE(0, 12);
+    central.writeUInt16LE(0, 14);
+    central.writeUInt32LE(crc, 16);
+    central.writeUInt32LE(data.length, 20);
+    central.writeUInt32LE(data.length, 24);
+    central.writeUInt16LE(nameBuffer.length, 28);
+    central.writeUInt16LE(0, 30);
+    central.writeUInt16LE(0, 32);
+    central.writeUInt16LE(0, 34);
+    central.writeUInt16LE(0, 36);
+    central.writeUInt32LE(0, 38);
+    central.writeUInt32LE(offset, 42);
+    centrals.push(central, nameBuffer);
+    offset += local.length + nameBuffer.length + data.length;
+  }
+  const centralBuffer = Buffer.concat(centrals);
+  const localBuffer = Buffer.concat(locals);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(0, 4);
+  end.writeUInt16LE(0, 6);
+  end.writeUInt16LE(Object.keys(entries).length, 8);
+  end.writeUInt16LE(Object.keys(entries).length, 10);
+  end.writeUInt32LE(centralBuffer.length, 12);
+  end.writeUInt32LE(localBuffer.length, 16);
+  end.writeUInt16LE(0, 20);
+  return Buffer.concat([localBuffer, centralBuffer, end]);
+}
+function makeDocx(text) {
+  return makeZip({
+    '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+    '_rels/.rels': '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+    'word/document.xml': '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>' + text + '</w:t></w:r></w:p></w:body></w:document>',
+  });
+}
+function makeXlsx(text) {
+  return makeZip({
+    '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+    '_rels/.rels': '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+    'xl/workbook.xml': '<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>',
+    'xl/_rels/workbook.xml.rels': '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+    'xl/worksheets/sheet1.xml': '<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>' + text + '</t></is></c></row></sheetData></worksheet>',
+  });
+}
 function rememberConversation(data) {
   const id = String(data?.conversation?.id || '');
   if (/^[a-f0-9]{32}$/.test(id)) conversationIds.add(id);
@@ -296,6 +376,57 @@ async function verifyDocumentHistory(bootstrap) {
 
   documentAttachmentToken = '';
   console.log('ESC_AI_ADMIN_DOCUMENT_HISTORY_QA=PASS pdf_read=PASS server_history=PASS reload=PASS new_chat=PASS');
+}
+
+async function verifyOfficeDocuments(bootstrap) {
+  if (bootstrap.configured_models < 1) throw new Error('No model configured for Office document QA');
+  await page.goto(`${base}/wp-admin/admin.php?page=esc-ai-admin-agent`, { waitUntil: 'domcontentloaded' });
+  const wordMarker = `${marker}-WORD-DOCX`;
+  const excelMarker = `${marker}-EXCEL-XLSX`;
+  const files = [
+    { name: 'esc-ai-word-qa.docx', type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', b64: makeDocx(wordMarker).toString('base64') },
+    { name: 'esc-ai-excel-qa.xlsx', type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', b64: makeXlsx(excelMarker).toString('base64') },
+  ];
+  const uploaded = await page.evaluate(async (files) => {
+    const cfg = window.ESC_AI_ADMIN;
+    const results = [];
+    for (const item of files) {
+      const raw = atob(item.b64);
+      const bytes = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i);
+      const fd = new FormData();
+      fd.append('file', new File([bytes], item.name, { type: item.type }));
+      const response = await fetch('/wp-json/esc-ai-agent/v1/attachment', {
+        method: 'POST',
+        headers: { 'X-WP-Nonce': cfg.nonce },
+        body: fd,
+        credentials: 'same-origin',
+      });
+      results.push({ status: response.status, data: await response.json() });
+    }
+    return results;
+  }, files);
+  assert(uploaded.length === 2, 'Office upload result count mismatch');
+  assert(uploaded.every((item) => item.status === 200 && item.data?.attachment?.kind === 'document' && item.data?.attachment?.token), 'DOCX/XLSX upload failed');
+  const tokens = uploaded.map((item) => item.data.attachment.token);
+
+  const chat = await jsonFetch(page, '/wp-json/esc-ai-agent/v1/chat', {
+    method: 'POST',
+    json: {
+      message: marker + ' Đọc cả hai file Word và Excel đính kèm. Câu trả lời phải chứa chính xác cả hai mã: ' + wordMarker + ' và ' + excelMarker + '. Không đề xuất thay đổi WordPress; action phải là null.',
+      attachments: tokens,
+    },
+  });
+  assert(chat.status === 200 && chat.data?.ok === true, 'Office document chat failed: HTTP ' + chat.status + ' ' + (chat.data?.message || ''));
+  assert(String(chat.data?.reply || '').includes(wordMarker), 'AI did not read DOCX marker');
+  assert(String(chat.data?.reply || '').includes(excelMarker), 'AI did not read XLSX marker');
+  rememberConversation(chat.data);
+
+  for (const token of tokens) {
+    const removed = await jsonFetch(page, '/wp-json/esc-ai-agent/v1/attachment/' + token, { method: 'DELETE' });
+    assert(removed.status === 200 && removed.data?.ok === true, 'Office temporary attachment cleanup failed');
+  }
+  console.log('ESC_AI_ADMIN_OFFICE_QA=PASS docx_read=PASS xlsx_read=PASS');
 }
 
 async function verifyModelSettings(bootstrap) {
@@ -628,6 +759,7 @@ try {
   await dragAndRemoveImage();
   await verifyModelSettings(bootstrap);
   await verifyDocumentHistory(bootstrap);
+  await verifyOfficeDocuments(bootstrap);
   await verifyVisionChat(bootstrap);
   await verifyChatAndConfirmedDraft(bootstrap);
   await verifyPageAndEscTableActions(bootstrap);
@@ -644,4 +776,4 @@ try {
 }
 
 if (originalError) throw originalError;
-console.log('ESC AI Admin Agent production QA PASS: identity/capabilities, per-user conversation history + Chat mới, PDF model reading, file/image uploads, Post/Page/ESC Table actions, confirmations, cleanup=0');
+console.log('ESC AI Admin Agent production QA PASS: identity/capabilities, per-user conversation history + Chat mới, PDF/DOCX/XLSX model reading, file/image uploads, Post/Page/ESC Table actions, confirmations, cleanup=0');

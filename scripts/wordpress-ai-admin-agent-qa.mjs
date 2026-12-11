@@ -182,6 +182,20 @@ async function verifyUiAndBootstrap() {
   assert(grownHeight > initialHeight, 'Admin textarea did not auto-grow');
   await composer.fill('');
 
+  const layout = await page.evaluate(() => {
+    const composerBox = document.querySelector('.esc-ai-admin-composer')?.getBoundingClientRect();
+    const messagesBox = document.querySelector('#esc-ai-admin-messages')?.getBoundingClientRect();
+    return {
+      viewportHeight: window.innerHeight,
+      composerBottom: composerBox?.bottom ?? 0,
+      bottomGap: composerBox ? window.innerHeight - composerBox.bottom : -1,
+      messagesHeight: messagesBox?.height ?? 0,
+    };
+  });
+  assert(layout.bottomGap >= 24, 'ESC AI composer is too close to/below viewport bottom: gap=' + layout.bottomGap);
+  assert(layout.messagesHeight >= 300, 'ESC AI message area became too short: height=' + layout.messagesHeight);
+  console.log('ESC_AI_ADMIN_LAYOUT_QA=PASS bottom_gap=' + Math.round(layout.bottomGap) + 'px messages_height=' + Math.round(layout.messagesHeight) + 'px viewport=' + layout.viewportHeight + 'px');
+
   const bootstrap = await jsonFetch(page, '/wp-json/esc-ai-agent/v1/bootstrap');
   assert(bootstrap.status === 200 && bootstrap.data?.ok === true, 'Admin agent bootstrap failed');
   assert(Number.isInteger(bootstrap.data?.configured_models), 'Configured model count missing');

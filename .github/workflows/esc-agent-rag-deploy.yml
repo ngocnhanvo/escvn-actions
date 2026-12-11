@@ -58,6 +58,7 @@ jobs:
           php -l wp-content/mu-plugins/esc-agent.php
           php -l wp-content/mu-plugins/esc-agent/src/Core/Context.php
           php -l wp-content/mu-plugins/esc-agent/src/Core/Agent.php
+          php -l wp-content/mu-plugins/esc-agent/src/Core/Planner.php
           php -l wp-content/mu-plugins/esc-agent/src/Core/SkillExecutor.php
           php -l wp-content/mu-plugins/esc-agent/src/Core/RagIndex.php
           php -l wp-content/mu-plugins/esc-agent/src/Core/ProductSpecExtractor.php
@@ -116,6 +117,7 @@ jobs:
               'esc-agent/src/Skills/PromotionSkill.php',
               'esc-agent/src/Skills/KnowledgeSearchSkill.php',
               'esc-agent/src/Core/Agent.php',
+              'esc-agent/src/Core/Planner.php',
               'esc-zz-agent-rag.php',
               'esc-zzz-agent-rag-tablepress.php',
           ]
@@ -173,7 +175,7 @@ jobs:
                   if entry['backup']:
                       chdir(entry['relative'])
                       ftp.delete(entry['backup'])
-              print('ESC_RAG_FTPS=PASS published=' + str(len(published)) + ' verified_all=13')
+              print('ESC_RAG_FTPS=PASS published=' + str(len(published)) + ' verified_all=14')
           except Exception:
               for entry in reversed(published):
                   try:

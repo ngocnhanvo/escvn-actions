@@ -293,8 +293,9 @@ async function verifyManagedContext(bootstrap) {
     assert((await page.locator('#esc-ai-user-context').inputValue()) === userRule, 'Per-user context UI readback mismatch');
 
     const afterSave = await jsonFetch(page, '/wp-json/esc-ai-agent/v1/bootstrap');
-    assert(afterSave.status === 200 && afterSave.data?.context?.global === true && afterSave.data?.context?.user === true, 'Managed context bootstrap flags missing');
-    assert(afterSave.data?.context?.label === 'Chung + Cá nhân', 'Managed context bootstrap label mismatch');
+    console.log('ESC_AI_ADMIN_CONTEXT_BOOTSTRAP=' + JSON.stringify(afterSave.data?.context ?? null) + ' user=' + String(afterSave.data?.user?.id || ''));
+    assert(afterSave.status === 200 && afterSave.data?.context?.global === true && afterSave.data?.context?.user === true, 'Managed context bootstrap flags missing: ' + JSON.stringify(afterSave.data?.context ?? null));
+    assert(afterSave.data?.context?.label === 'Chung + Cá nhân', 'Managed context bootstrap label mismatch: ' + JSON.stringify(afterSave.data?.context ?? null));
     const serializedBootstrap = JSON.stringify(afterSave.data);
     assert(!serializedBootstrap.includes(globalMarker) && !serializedBootstrap.includes(userMarker), 'Managed context text leaked through bootstrap API');
 

@@ -400,7 +400,7 @@ async function verifyPageAndEscTableActions(bootstrap) {
 
   const tableName = marker + '-TABLE';
   const tableCreated = await executeAgentAction(
-    'Tạo ESC Table tên chính xác "' + tableName + '" với dữ liệu 2 hàng 2 cột: hàng 1 ["Cột A","Cột B"], hàng 2 ["Giá trị A","Giá trị B"]. Hãy đề xuất action create_esc_table và chờ xác nhận.',
+    'Tạo tablepress tên chính xác "' + tableName + '" với dữ liệu 2 hàng 2 cột: hàng 1 ["Cột A","Cột B"], hàng 2 ["Giá trị A","Giá trị B"]. Hãy đề xuất action create_esc_table và chờ xác nhận.',
     'create_esc_table'
   );
   createdTableId = String(tableCreated.table_id || '');

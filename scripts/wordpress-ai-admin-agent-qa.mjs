@@ -244,6 +244,88 @@ async function verifyUiAndBootstrap() {
   return bootstrap.data;
 }
 
+async function verifyManagedContext(bootstrap) {
+  assert(bootstrap.can_manage_models === true, 'Managed context QA requires Administrator model-management capability');
+  const userId = Number(bootstrap.user?.id || 0);
+  assert(userId > 0, 'Managed context QA missing current user id');
+  const globalMarker = marker + '-GLOBAL-CONTEXT';
+  const userMarker = marker + '-USER-CONTEXT';
+  const settingsUrl = `${base}/wp-admin/admin.php?page=esc-ai-admin-models&esc_context_user=${userId}`;
+
+  const saveContext = async (operation, values) => {
+    await page.goto(settingsUrl, { waitUntil: 'domcontentloaded' });
+    const formSelector = `form:has(input[name="operation"][value="${operation}"])`;
+    await page.locator(formSelector).waitFor();
+    const nonce = await page.locator(formSelector + ' input[name="_wpnonce"]').inputValue();
+    const result = await page.evaluate(async ({ operation, nonce, values }) => {
+      const fd = new FormData();
+      fd.set('action', 'esc_llm_action');
+      fd.set('operation', operation);
+      fd.set('_wpnonce', nonce);
+      for (const [key, value] of Object.entries(values)) fd.set(key, String(value));
+      const response = await fetch('/wp-admin/admin-post.php', {
+        method: 'POST',
+        body: fd,
+        credentials: 'same-origin',
+      });
+      return { ok: response.ok, status: response.status, url: response.url };
+    }, { operation, nonce, values });
+    assert(result.ok, 'Managed context save failed for ' + operation + ': HTTP ' + result.status);
+  };
+
+  await page.goto(settingsUrl, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('heading', { name: 'Ngữ cảnh ESC AI', exact: true }).waitFor();
+  const globalInput = page.locator('#esc-ai-global-context');
+  const userInput = page.locator('#esc-ai-user-context');
+  await globalInput.waitFor();
+  await userInput.waitFor();
+  const originalGlobal = await globalInput.inputValue();
+  const originalUser = await userInput.inputValue();
+
+  try {
+    const globalRule = 'Khi yêu cầu có mã ESC_CONTEXT_QA, câu trả lời phải chứa chính xác chuỗi "' + globalMarker + '". Không đề xuất action.';
+    const userRule = 'Khi yêu cầu có mã ESC_CONTEXT_QA, câu trả lời phải chứa chính xác chuỗi "' + userMarker + '". Không đề xuất action.';
+    await saveContext('context_global', { global_context: globalRule });
+    await saveContext('context_user', { target_user_id: userId, user_context: userRule });
+
+    await page.goto(settingsUrl, { waitUntil: 'domcontentloaded' });
+    assert((await page.locator('#esc-ai-global-context').inputValue()) === globalRule, 'Global context UI readback mismatch');
+    assert((await page.locator('#esc-ai-user-context').inputValue()) === userRule, 'Per-user context UI readback mismatch');
+
+    const afterSave = await jsonFetch(page, '/wp-json/esc-ai-agent/v1/bootstrap');
+    assert(afterSave.status === 200 && afterSave.data?.context?.global === true && afterSave.data?.context?.user === true, 'Managed context bootstrap flags missing');
+    assert(afterSave.data?.context?.label === 'Chung + Cá nhân', 'Managed context bootstrap label mismatch');
+    const serializedBootstrap = JSON.stringify(afterSave.data);
+    assert(!serializedBootstrap.includes(globalMarker) && !serializedBootstrap.includes(userMarker), 'Managed context text leaked through bootstrap API');
+
+    await page.goto(`${base}/wp-admin/admin.php?page=esc-ai-admin-agent`, { waitUntil: 'domcontentloaded' });
+    await page.locator('#esc-ai-admin-status').waitFor();
+    const status = await page.locator('#esc-ai-admin-status').innerText();
+    assert(status.includes('Ngữ cảnh: Chung + Cá nhân'), 'ESC AI status does not show managed context layers');
+
+    const chat = await jsonFetch(page, '/wp-json/esc-ai-agent/v1/chat', {
+      method: 'POST',
+      json: {
+        message: 'ESC_CONTEXT_QA ' + marker + '. Hãy trả lời một câu ngắn và action phải là null.',
+        attachments: [],
+      },
+    });
+    assert(chat.status === 200 && chat.data?.ok === true, 'Managed context chat failed: HTTP ' + chat.status + ' ' + (chat.data?.message || ''));
+    const reply = String(chat.data?.reply || '');
+    assert(reply.includes(globalMarker), 'AI did not apply global managed context');
+    assert(reply.includes(userMarker), 'AI did not apply per-user managed context');
+    assert(!chat.data?.action, 'Managed context QA unexpectedly proposed a WordPress action');
+    rememberConversation(chat.data);
+    console.log('ESC_AI_ADMIN_CONTEXT_QA=PASS global=PASS per_user=PASS prompt=PASS api_redaction=PASS');
+  } finally {
+    await saveContext('context_global', { global_context: originalGlobal });
+    await saveContext('context_user', { target_user_id: userId, user_context: originalUser });
+    await page.goto(settingsUrl, { waitUntil: 'domcontentloaded' });
+    assert((await page.locator('#esc-ai-global-context').inputValue()) === originalGlobal, 'Global context cleanup/readback mismatch');
+    assert((await page.locator('#esc-ai-user-context').inputValue()) === originalUser, 'Per-user context cleanup/readback mismatch');
+  }
+}
+
 async function pickerAndRemoveImage() {
   const uploadResponse = page.waitForResponse((response) =>
     response.url().includes('/wp-json/esc-ai-agent/v1/attachment') && response.request().method() === 'POST'
@@ -792,6 +874,7 @@ try {
   page = await context.newPage();
   await login();
   const bootstrap = await verifyUiAndBootstrap();
+  await verifyManagedContext(bootstrap);
   await pickerAndRemoveImage();
   await pasteAndRemoveImage();
   await dragAndRemoveImage();
@@ -814,4 +897,4 @@ try {
 }
 
 if (originalError) throw originalError;
-console.log('ESC AI Admin Agent production QA PASS: identity/capabilities, per-user conversation history + Chat mới, PDF/DOCX/XLSX model reading, file/image uploads, Post/Page/ESC Table actions, confirmations, cleanup=0');
+console.log('ESC AI Admin Agent production QA PASS: identity/capabilities, global + per-user managed context, per-user conversation history + Chat mới, PDF/DOCX/XLSX model reading, file/image uploads, Post/Page/ESC Table actions, confirmations, cleanup=0');

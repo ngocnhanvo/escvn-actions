@@ -64,6 +64,7 @@ jobs:
           php -l wp-content/mu-plugins/esc-agent/src/Skills/CheckDomainSkill.php
           php -l wp-content/mu-plugins/esc-agent/src/Skills/ProductSkill.php
           php -l wp-content/mu-plugins/esc-agent/src/Skills/ProductDetailSkill.php
+          php -l wp-content/mu-plugins/esc-agent/src/Skills/PromotionSkill.php
           php -l wp-content/mu-plugins/esc-agent/src/Skills/KnowledgeSearchSkill.php
           php -l wp-content/mu-plugins/esc-zz-agent-rag.php
           php -l wp-content/mu-plugins/esc-zzz-agent-rag-tablepress.php
@@ -72,11 +73,13 @@ jobs:
           php -l wp-content/mu-plugins/tests/esc-agent-contextual-suggestions-regression.php
           php -l wp-content/mu-plugins/tests/esc-product-spec-extractor-regression.php
           php -l wp-content/mu-plugins/tests/esc-product-detail-lookup-regression.php
+          php -l wp-content/mu-plugins/tests/esc-promotion-skill-regression.php
           php wp-content/mu-plugins/tests/esc-domain-agent-regression.php
           php wp-content/mu-plugins/tests/esc-rag-regression.php
           php wp-content/mu-plugins/tests/esc-agent-contextual-suggestions-regression.php
           php wp-content/mu-plugins/tests/esc-product-spec-extractor-regression.php
           php wp-content/mu-plugins/tests/esc-product-detail-lookup-regression.php
+          php wp-content/mu-plugins/tests/esc-promotion-skill-regression.php
           php wp-content/mu-plugins/tests/esc-rag-tablepress-addon-regression.php
       - name: Publish RAG code by authenticated FTPS with checksum and rollback
         shell: bash
@@ -110,6 +113,7 @@ jobs:
               'esc-agent/src/Skills/CheckDomainSkill.php',
               'esc-agent/src/Skills/ProductSkill.php',
               'esc-agent/src/Skills/ProductDetailSkill.php',
+              'esc-agent/src/Skills/PromotionSkill.php',
               'esc-agent/src/Skills/KnowledgeSearchSkill.php',
               'esc-agent/src/Core/Agent.php',
               'esc-zz-agent-rag.php',
@@ -169,7 +173,7 @@ jobs:
                   if entry['backup']:
                       chdir(entry['relative'])
                       ftp.delete(entry['backup'])
-              print('ESC_RAG_FTPS=PASS published=' + str(len(published)) + ' verified_all=12')
+              print('ESC_RAG_FTPS=PASS published=' + str(len(published)) + ' verified_all=13')
           except Exception:
               for entry in reversed(published):
                   try:

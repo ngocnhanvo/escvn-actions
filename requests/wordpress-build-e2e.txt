@@ -1,4 +1,4 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Mobile homepage domain list
-astro_sha=730578568c015fea55af3ac1b0298f1301336055
+reason=Wrap homepage domain condition on desktop
+astro_sha=1d65cf422fcc07ee79355c43a56b435c0025ff46
 force=1

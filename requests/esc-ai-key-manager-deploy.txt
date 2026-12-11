@@ -1,2 +1,2 @@
-source_sha=ceff0e7c2e8c9f3efcdbeba8e7cc0b82d94cc280
-reason=Final ESC AI Admin Agent v1 regression lock and production acceptance run
+source_sha=8ea8786fb5ca8f704aba6de3bec374c1320eafad
+reason=Enforce ESC AI permissions from the active WordPress account and verify identity in production

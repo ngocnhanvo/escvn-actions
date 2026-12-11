@@ -1,2 +1,2 @@
 source_sha=880d20ca4cb6fbd4cf3938e5ac5c2aaa8bd6205c
-reason=Retry ESC AI managed context deployment after updating regression invariant
+reason=Reverify ESC AI managed context bootstrap with diagnostic logging

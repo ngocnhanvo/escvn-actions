@@ -1,2 +1,2 @@
 source_sha=55ad42f4befd84b9bd11fac1b8946467431f80bf
-reason=Reverify ESC AI history and document attachments with history render wait
+reason=Final verify ESC AI PDF DOCX XLSX reading and per-user conversation history

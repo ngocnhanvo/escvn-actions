@@ -1,4 +1,4 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Refine Christmas hat lights and pine decorations
-astro_sha=6da849df794f4c6ce4481cc4691b1c8ca22f569f
+reason=Use optimized photo Christmas decorations from approved references
+astro_sha=611fde6b799597c048379e70b47391e28f4116f9
 force=1

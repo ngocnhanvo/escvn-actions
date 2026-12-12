@@ -180,6 +180,11 @@ try{
   assert.equal(readonly.editable,false);
   ev.checks.builderRead='PASS';
   ev.checks.readonlyGuard='PASS';
+  assert.equal(await page.locator('#esc-vb-seasonal-save').isDisabled(),true,
+    'Opening the form must not mark untouched datetime fields as dirty');
+  assert.equal(await page.evaluate(()=>window.escVBSeasonalHasDraft?.()),false,
+    'Freshly loaded Seasonal form should have no draft');
+  ev.checks.initialCleanState='PASS';
 
   // The UI must perform one atomic TablePress write for two independent keys.
   await page.locator('[data-seasonal-key="'+KEY+'"]').fill(testValue);

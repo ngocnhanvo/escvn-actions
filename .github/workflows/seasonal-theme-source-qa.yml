@@ -1,0 +1,83 @@
+name: Seasonal theme source QA
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/seasonal-theme-source-qa.yml']
+permissions:
+  contents: read
+jobs:
+  qa:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      options: --ipc=host
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-astro
+          ref: 8a5cb5f5fb46bac7765a19f23ec53299936fa924
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          path: source
+          persist-credentials: false
+      - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0 vitest@3.1.4 @astrojs/compiler@2.12.2
+      - name: Run unit tests without a production build
+        shell: bash
+        run: |
+          printf 'export default {test:{environment:"node"}};\n' > vitest.seasonal.config.mjs
+          npx --no-install vitest run --config vitest.seasonal.config.mjs source/src/lib/seasonal/seasonalThemeEngine.test.mjs source/src/lib/seasonal/christmasEffects.test.mjs source/src/lib/seasonal/seasonalThemeTable.test.mjs
+      - name: Compile changed components and verify Chromium fixture
+        shell: bash
+        run: |
+          cat > seasonal-source-qa.mjs <<'SEASONAL_QA'
+          import assert from 'node:assert/strict';
+          import {readFileSync,mkdirSync,writeFileSync} from 'node:fs';
+          import {gzipSync} from 'node:zlib';
+          import {chromium} from 'playwright';
+          import {transform} from '@astrojs/compiler';
+          import {SEASONAL_KEYS,readSeasonalTable,seasonalStateFromPages,previewSeasonalTable} from './source/src/lib/seasonal/seasonalThemeTable.mjs';
+          import {renderChristmasEffect} from './source/src/lib/seasonal/christmasEffects.mjs';
+          const values=['1','false','christmas','manual','','','Asia/Ho_Chi_Minh','homepage','true','true','true','true','true','false','true','8','5'];
+          const table={id:'seasonal_theme_00',meta:{api:''},items:SEASONAL_KEYS.map((key,i)=>({key,value:values[i]}))};
+          const pages=[{id:1,lang:'vi',key:'home',contents:[{type:'shortcode',shortcode:table.id,data:table}]}];
+          assert.ok(readSeasonalTable(table));const keys=['logo_hat','christmas_lights','pine_decoration','snowfall','promotion_gift'];
+          const result={scope:'isolated renderer fixture, not actual site or authenticated Visual Builder',source:'8a5cb5f5fb46bac7765a19f23ec53299936fa924',checks:[]};
+          mkdirSync('seasonal-qa',{recursive:true});
+          for(const path of ['src/astro/components/Seasonal/ChristmasEffect.astro','src/astro/tablepress/Seasonal_theme_00.astro','src/astro/components/Layout/Header.astro','src/astro/tablepress/Home_00.astro','src/astro/components/Promotion/HotPromotionGift.astro']){
+           const source=readFileSync('source/'+path,'utf8');const out=await transform(source,{filename:path});
+           assert.equal(out.diagnostics.filter(d=>d.severity===1).length,0,'Astro compile diagnostics: '+path);result.checks.push('COMPILE '+path);
+          }
+          const desktop=previewSeasonalTable(table,true,false),mobile=previewSeasonalTable(table,true,true);
+          const inactive=seasonalStateFromPages(pages,{isHomepage:true});
+          const all=keys.map(k=>renderChristmasEffect(k,desktop)).join('');
+          assert.equal(keys.map(k=>renderChristmasEffect(k,inactive)).join(''),'');
+          result.rawBytes=Buffer.byteLength(all);result.gzipBytes=gzipSync(all).length;
+          const browser=await chromium.launch({headless:true});
+          try{
+           for(const [name,w,reduced,state] of [['desktop',1440,'no-preference',desktop],['mobile',390,'no-preference',mobile],['reduced',1440,'reduce',desktop]]){
+            const context=await browser.newContext({viewport:{width:w,height:800},reducedMotion:reduced});const p=await context.newPage();
+            const markup=s=>'<html><body style="margin:0"><header id="header" style="position:relative;height:80px;display:flex;align-items:center"><a id="logo" href="#home" style="position:relative;display:block;width:100px;height:53px">ESC'+renderChristmasEffect('logo_hat',s)+'</a>'+renderChristmasEffect('christmas_lights',s)+'</header><section id="hero" style="position:relative;height:340px;overflow:hidden;background:#eef4fa">'+renderChristmasEffect('pine_decoration',s)+renderChristmasEffect('snowfall',s)+'<button id="search" style="position:relative;margin:100px 30px">Tra cuu</button></section><button id="gift" style="position:fixed;bottom:10px;right:10px;width:56px;height:56px">Gift'+renderChristmasEffect('promotion_gift',s)+'</button></body></html>';
+            await p.setContent(markup(inactive));const bounds=await p.locator('#header,#hero,#search,#gift').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().toJSON()));
+            let requests=0;p.on('request',()=>requests++);await p.setContent(markup(state));
+            const after=await p.locator('#header,#hero,#search,#gift').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().toJSON()));assert.deepEqual(after,bounds);
+            assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+            assert.equal(await p.locator('button').count(),2);
+            assert.equal(await p.locator('.esc-xmas-hat').count(),1);
+            await p.locator('#search').click();await p.locator('#gift').click();await p.locator('#logo').click();
+            const snow=p.locator('.esc-xmas-snow');
+            if(name==='desktop'){assert.equal(await snow.isVisible(),true);assert.equal(await snow.locator('i').count(),8);assert.equal(await snow.locator('i').first().evaluate(e=>getComputedStyle(e).animationDuration),'5s');}
+            else assert.equal(await snow.isVisible(),false);
+            assert.equal(requests,0);await p.screenshot({path:'seasonal-qa/'+name+'.png'});result.checks.push(name+' fixture PASS');await context.close();
+           }
+          }finally{await browser.close();}
+          writeFileSync('seasonal-qa/result.json',JSON.stringify(result,null,2));console.log('SEASONAL_SOURCE_QA '+JSON.stringify(result));
+          SEASONAL_QA
+          node --check seasonal-source-qa.mjs
+          node seasonal-source-qa.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: seasonal-source-qa
+          path: seasonal-qa/
+          if-no-files-found: warn
+          retention-days: 7

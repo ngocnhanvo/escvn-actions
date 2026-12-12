@@ -135,6 +135,17 @@ try{
   assert.match(await launcher.innerText(),/Giao diện theo mùa/);
   const openButton=page.locator('#esc-vb-seasonal-open');
   await openButton.waitFor({state:'visible'});
+  // Reproduce the stuck-loading regression: the preview manifest may omit the
+  // Seasonal table, while the dedicated PHP launcher remains authorized.
+  // Also force the >55s ticket-renewal path without sleeping for a minute.
+  await page.evaluate(()=>{
+    window.dispatchEvent(new CustomEvent('esc-vb-editable-rules',{detail:{}}));
+  });
+  await page.evaluate(()=>{
+    const original=window.escVBGetTicket;
+    if(typeof original!=='function')throw new Error('Builder ticket function missing');
+    window.escVBGetTicket=()=>original(true);
+  });
   await openButton.click();
   const editor=page.locator('#esc-vb-text-editor');
   await editor.waitFor({state:'visible',timeout:20000});
@@ -148,6 +159,8 @@ try{
   await page.screenshot({path:'seasonal-builder-live-evidence/seasonal-launcher.png',fullPage:false});
   ev.checks.seasonalLauncher='PASS';
   ev.checks.seasonalDirectOpen='PASS';
+  ev.checks.previewManifestOmission='PASS';
+  ev.checks.forcedTicketRenewal='PASS';
 
   nonce=await getNonce();
   let state=await readRows(ticket);

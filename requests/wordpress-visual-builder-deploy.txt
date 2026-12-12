@@ -1,4 +1,4 @@
 source_repo=ngocnhanvo/escvn-php
 source_branch=master
-source_sha=8d97007e22d18d7a4a760ce762c3824d9cb951ec
+source_sha=99325a6827cc62ccea2c877ca953de554634009c
 reason=Expose seasonal settings

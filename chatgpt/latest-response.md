@@ -1,23 +1,25 @@
 # ChatGPT Latest Response
 
-- Thời điểm: 2026-12-12 (Asia/Ho_Chi_Minh)
-- Project: ESC.VN
-- Repository: ngocnhanvo/escvn-actions
-- Branch: main
-- Trạng thái lưu: SAVED
+- Project: ESC.VN — Seasonal Theme V1.0 / Visual Builder
+- Updated: 2026-12-12 (Asia/Ho_Chi_Minh)
+- Status: DONE
 
-Đúng, đây là lỗi thật chứ không phải WordPress chỉ đang xử lý lâu. Tôi đã tìm ra 2 nguyên nhân:
+## Seasonal Theme settings UX
 
-- Nút Seasonal có thể bị manifest Preview loại khỏi `eligible`, khiến `choose()` thoát im lặng sau khi dòng trạng thái đã đổi thành **“Đang tải...”**.
-- Phiên Builder trên 55 giây phải gia hạn ticket, nhưng request `admin-ajax.php` trước đây không có timeout nên có thể treo vô hạn.
+Đã thay dropdown sửa từng ô bằng một form cấu hình đầy đủ trong sidebar ESC Visual Builder, chia 3 nhóm: Kích hoạt & phạm vi, Hiệu ứng Giáng sinh, Giới hạn hiệu năng. Hiển thị 12 trường có thể điều chỉnh, các trường cấu hình cố định vẫn readonly. Có nút Lưu cấu hình một lần, Hủy thay đổi và Tắt khẩn cấp.
 
-Đã sửa và triển khai production:
+### Technical result
+- PHP repo: ngocnhanvo/escvn-php, branch master
+- Initial UI + atomic TablePress batch save: `40b3eb8adb78083a18d089bf017e90c1bda15d5d`
+- Final date normalization fix: `ee6640197f44cb6c797bea6200fd33cdf702ba51`
+- Deployment: `48950468154` — SUCCESS
+- Browser live QA: `48950667459` — SUCCESS
+- QA result: `BUILDER_SAVE_INTEGRITY_PASS`
+- Verified: allFieldsVisible, initialCleanState, readonlyGuard, saveReadback, atomicBatchIntegrity, reloadReadback, restoreReadback; `cleanup_remaining=0`.
+- Astro production build: not triggered (change only WordPress admin plugin).
+- Current configuration unchanged: enabled=true, activation_mode=scheduled, 2026-12-15 to 2026-12-27.
 
-- `escvn-php/master`: `870517ed3b9cf1bb91f05b5c309030a53871895b`
-- Deploy run **48949173751**: PASS.
-- Live Playwright QA **48949343740**: PASS cả `previewManifestOmission`, `forcedTicketRenewal`, save/readback/rollback; `cleanup_remaining=0`.
-
-**Bạn chỉ cần F5 tab Visual Builder hiện tại một lần** để nạp JS mới, rồi bấm **Mở cấu hình Seasonal Theme** lại.
+Browser: F5 the existing ESC Visual Builder tab and click **Mở cấu hình Seasonal Theme** to see all settings at once.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

@@ -1,4 +1,4 @@
 source_repo=ngocnhanvo/escvn-php
 source_branch=master
-source_sha=fb4cf4ed85aa6a4267e055ae994f53479e3432e4
-reason=Deploy seasonal scheduler
+source_sha=8d97007e22d18d7a4a760ce762c3824d9cb951ec
+reason=Expose seasonal settings

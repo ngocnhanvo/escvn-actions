@@ -41,7 +41,7 @@ try {
   await page.goto(HOST+'/wp-admin/edit.php?post_type=page&page=esc-visual-builder&esc_vb_page=248',
     {waitUntil:'domcontentloaded',timeout:60000});
   const frame=page.frameLocator('#esc-vb-frame');
-  await frame.locator('[data-tablepress-preview="home_00"]').waitFor({timeout:30000});
+  await frame.locator('section[data-tablepress-preview="home_00"]').waitFor({timeout:30000});
   const initialHat=await frame.locator('.esc-xmas-hat').count();
   assert.equal(await frame.locator('[data-esc-seasonal-preview-label]').count(),0,
     'Preview should be clean before opening settings');
@@ -67,9 +67,14 @@ try {
 
   const snow=page.locator('[data-seasonal-key="effects.snowfall"]');
   await snow.check();
-  await frame.locator('.esc-xmas-snow').waitFor({state:'attached',timeout:12000});
+  await frame.locator('section[data-tablepress-preview="home_00"] .esc-xmas-snow').waitFor({state:'attached',timeout:12000});
   assert.ok(await frame.locator('.esc-xmas-snow i').count()<=8);
   result.checks.snowCap='PASS';
+  const pine=page.locator('[data-seasonal-key="effects.pine_decoration"]');
+  if(!await pine.isChecked())await pine.check();
+  await frame.locator('section[data-tablepress-preview="home_00"] .esc-xmas-pine')
+    .waitFor({state:'attached',timeout:12000});
+  result.checks.correctHomepageSection='PASS';
 
   // Cancel all unsaved edits, then close the form. The preview returns to
   // precisely the originally deployed server-rendered Seasonal artwork.

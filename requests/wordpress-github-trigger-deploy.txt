@@ -1,3 +1,3 @@
 ESC WordPress GitHub Trigger production deploy
-reason=show ESCHUB per-phase build timings
-source_sha=a059c04dfcdc1aa1a0a45c5f10df905fce0c7b7a
+reason=Deploy seasonal Build Hub bridge
+source_sha=fb4cf4ed85aa6a4267e055ae994f53479e3432e4

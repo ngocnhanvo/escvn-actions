@@ -1,4 +1,4 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Publish Seasonal Visual Builder draft preview
-astro_sha=174957fda8db884af026abd55247861a48744ef6
+reason=Anchor Seasonal draft effects to actual homepage section
+astro_sha=0ab76ee697cff78a16271b3fa38101f1e12029cb
 force=1

@@ -92,6 +92,13 @@ async function builderReadOnly(browser) {
     const ticket = preview.searchParams.get('ticket');
     assert.match(ticket || '', /^[a-f0-9]{64}$/);
 
+    const iframeHandle = await iframe.elementHandle();
+    const previewFrame = await iframeHandle?.contentFrame();
+    assert.ok(previewFrame, 'Builder preview frame missing');
+    await previewFrame.waitForLoadState('domcontentloaded', { timeout: 60000 });
+    assert.equal(new URL(previewFrame.url()).pathname, '/esc-builder/preview/' + PAGE_ID);
+    ev.checks.QA02_builder_preview = 'PASS';
+
     const nonce = await getNonce(page);
     const result = await page.evaluate(async ({ admin, pageId, ticketValue, tableId, nonceValue }) => {
       const r = await fetch(admin + '/wp-json/esc-builder/v1/editable-text', {

@@ -1,25 +1,20 @@
 # ChatGPT Latest Response
 
-- Thời điểm: 2026-12-11 (Asia/Ho_Chi_Minh)
+- Thời điểm: 2026-12-12 12:52 (Asia/Ho_Chi_Minh)
 - Project: ESC.VN
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
 - Trạng thái lưu: SAVED
 
-Tui đã đọc phần **Hôm nay 11/12/2026** trong nhóm Zalo **“PSE - Nâng cấp Web pse.vn”**. Nội dung chính là:
+Không. **ESC Seasonal Theme V1.0 không bị khóa chỉ cho trang chủ**, nhưng hiện tại phạm vi hiệu ứng được thiết kế như sau:
 
-- Có trao đổi về **2 tài khoản quản trị/biên tập website** và đã xác nhận **đăng nhập được**. Tui không lặp lại thông tin đăng nhập.
-- Khoảng **14:30**, anh Hoàng Nam gửi 2 file chính:
-  - **Biên bản làm việc nâng cấp website PSE.VN**
-  - **Biên bản nghiệm thu và bàn giao website PSE.VN**
-- Minh Huệ xác nhận **lấy 2 bản này làm bản final**.
-- Sau đó anh Hoàng Nam yêu cầu chuẩn bị **hồ sơ thanh toán**, gồm: biên bản làm việc, biên bản nghiệm thu/bàn giao, file giao diện web in màu đóng dấu, hóa đơn và đề nghị thanh toán.
-- Có gửi thêm **Giao diện website PSE.VN.pdf**.
-- Minh Huệ gửi **hóa đơn nháp** để kiểm tra; anh Hoàng Nam phản hồi **“Thông tin hóa đơn đúng rồi nhé”**, Minh Huệ xác nhận lại.
+- `display_scope = homepage`: chỉ áp dụng ở **trang chủ**.
+- `display_scope = sitewide`: áp dụng toàn site, nhưng **ở các trang con chỉ giữ hiệu ứng Header** gồm **mũ Noel trên logo** và **dây đèn Giáng sinh**.
+- Các hiệu ứng **cành thông**, **tuyết rơi** và **trang trí hộp quà khuyến mãi** hiện được cố ý giới hạn ở **trang chủ** để tránh nặng giao diện và bảo vệ Lighthouse.
 
-Tóm lại, phần trao đổi hôm nay cho thấy dự án **đã chuyển sang giai đoạn chốt hồ sơ nghiệm thu – bàn giao – thanh toán**, chứ không còn tập trung vào sửa kỹ thuật website nữa. Hai biên bản đã được xem là bản final và thông tin hóa đơn nháp cũng đã được xác nhận đúng.
+Source hiện tại cũng đang làm đúng như vậy: `Header.astro` có thể chạy sitewide, còn `Home_00.astro` chứa cành thông + tuyết và hộp quà nằm trong luồng trang chủ.
 
-Workflow đọc Zalo tạm đã được xóa sau khi hoàn tất.
+Vì vậy, nếu bạn muốn **toàn bộ hiệu ứng Giáng sinh xuất hiện ở mọi trang** thì cần mở rộng V1.0; còn nếu chỉ muốn **Header có không khí Giáng sinh trên toàn website** thì chỉ cần đặt `display_scope = sitewide`.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

@@ -66,6 +66,7 @@ jobs:
           php -l source/wp-content/mu-plugins/esc-visual-builder-loader.php
           find source/wp-content/plugins/esc-visual-builder -name '*.php' -print0 | xargs -0 -n1 php -l
           php source/wp-content/plugins/esc-visual-builder/tests/key-value-content.php
+          php source/wp-content/plugins/esc-visual-builder/tests/seasonal-settings-batch.php
       - name: Install lftp
         run: |
           sudo apt-get update -y -qq

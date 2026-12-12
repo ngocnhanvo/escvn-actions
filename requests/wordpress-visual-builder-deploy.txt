@@ -1,4 +1,4 @@
 source_repo=ngocnhanvo/escvn-php
 source_branch=master
-source_sha=305a2479732161884ca3b8377ef4599f16b0cb11
-reason=Fix Promotion Center Builder relative links
+source_sha=75c0929fcfe6f7a927891e5cf18e1976fade8df5
+reason=Deploy seasonal Builder settings

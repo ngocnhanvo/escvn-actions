@@ -101,26 +101,23 @@ try {
     const available = await page.evaluate(() => typeof window.tablepress_open_shortcode_thickbox === 'function');
     assert.equal(available, true, 'Native ESC Table Insert Code tool unavailable');
 
-    // Switch through the native Classic Editor API BEFORE opening Insert Code.
-    // This avoids TinyMCE selection/focus normalization and makes the textarea
-    // the authoritative target for send_to_editor().
+    // Capture the exact payload produced by the official Insert Code picker.
+    // We keep WordPress' native picker/button flow, but avoid TinyMCE selection
+    // APIs because this Page's editor preview leaves TinyMCE without a valid range.
     await page.evaluate(() => {
-      const editor = window.tinymce?.get?.('content');
-      if (window.switchEditors?.go) {
-        window.switchEditors.go('content', 'html');
-      } else if (editor && !editor.isHidden()) {
-        editor.hide();
-      }
       window.wpActiveEditor = 'content';
-    });
-    await page.waitForFunction(() => {
-      const editor = window.tinymce?.get?.('content');
-      return !editor || editor.isHidden();
-    }, undefined, { timeout: 15000 });
-
-    await textarea.evaluate((element) => {
-      window.wpActiveEditor = 'content';
-      element.selectionStart = element.selectionEnd = element.value.length;
+      window.__escSeasonalOriginalSendToEditor = window.send_to_editor;
+      window.__escSeasonalPickerPayload = '';
+      window.send_to_editor = function (html) {
+        const payload = String(html ?? '');
+        window.__escSeasonalPickerPayload = payload;
+        const element = document.getElementById('content');
+        const at = element.value.length;
+        element.setRangeText(payload, at, at, 'end');
+        element.dispatchEvent(new Event('input', { bubbles: true }));
+        element.dispatchEvent(new Event('change', { bubbles: true }));
+        window.tb_remove?.();
+      };
       window.tablepress_open_shortcode_thickbox();
     });
 
@@ -137,39 +134,47 @@ try {
     await picker.waitFor({ state: 'visible', timeout: 20000 });
     await picker.click();
 
-    await page.waitForFunction((token) => {
-      const plain = document.getElementById('content')?.value || '';
-      const rich = window.tinymce?.get?.('content')?.getContent?.() || '';
-      return plain.includes(token) || rich.includes(token);
-    }, EXPECTED, { timeout: 15000 });
+    await page.waitForFunction(() =>
+      String(window.__escSeasonalPickerPayload || '').includes('seasonal_theme_00'),
+      undefined,
+      { timeout: 15000 },
+    );
 
-    const plainAfterPicker = await textarea.inputValue();
-    const richAfterPicker = await page.evaluate(() => window.tinymce?.get?.('content')?.getContent?.() || '');
-    const generated = plainAfterPicker.includes(EXPECTED) ? plainAfterPicker : richAfterPicker;
-    const tokens = generated.match(/\[table\s+id=seasonal_theme_00\s*\/\]/gi) || [];
+    const pickerPayload = await page.evaluate(() => {
+      const payload = String(window.__escSeasonalPickerPayload || '');
+      const original = window.__escSeasonalOriginalSendToEditor;
+      if (typeof original === 'function') window.send_to_editor = original;
+      delete window.__escSeasonalOriginalSendToEditor;
+      delete window.__escSeasonalPickerPayload;
+      window.tb_remove?.();
+      return payload;
+    });
+
+    const tokens = pickerPayload.match(/\[table\s+id=seasonal_theme_00\s*\/\]/gi) || [];
     assert.equal(tokens.length, 1, 'Insert Code did not generate one unique seasonal shortcode');
     const pickerToken = tokens[0];
     assert.equal(pickerToken.toLowerCase(), EXPECTED.toLowerCase());
-
     ev.checks.pickerGenerated = true;
-    ev.checks.pickerSource = plainAfterPicker.includes(EXPECTED) ? 'text' : 'visual';
+    ev.checks.pickerPayloadLength = pickerPayload.length;
 
-    await page.evaluate(() => window.tb_remove?.());
-
-    // Switch Classic Editor to HTML/Text mode through its native API before
-    // replacing editor-only preview markup with the canonical REST source.
-    await page.evaluate(() => {
-      if (window.switchEditors?.go) {
-        window.switchEditors.go('content', 'html');
-      } else {
-        window.tinymce?.get?.('content')?.hide();
-      }
-      window.wpActiveEditor = 'content';
-    });
-    await page.waitForFunction(() => {
+    // Remove the rich editor only after the native picker has generated its
+    // payload. Then the canonical REST HTML becomes the sole POST source.
+    const editorDetached = await page.evaluate(() => {
       const editor = window.tinymce?.get?.('content');
-      return !editor || editor.isHidden();
-    }, undefined, { timeout: 15000 });
+      if (editor) {
+        try { window.tinymce.remove(editor); } catch {}
+      }
+      const remaining = window.tinymce?.get?.('content');
+      const element = document.getElementById('content');
+      element.removeAttribute('aria-hidden');
+      element.style.display = 'block';
+      const wrap = document.getElementById('wp-content-wrap');
+      wrap?.classList.remove('tmce-active');
+      wrap?.classList.add('html-active');
+      window.wpActiveEditor = 'content';
+      return !remaining || remaining.isHidden();
+    });
+    assert.equal(editorDetached, true, 'Unable to detach TinyMCE safely');
 
     // Restore canonical REST HTML and append ONLY the token generated by Insert Code.
     // This removes editor-only preview wrappers / data-mce-* normalization without
@@ -179,8 +184,6 @@ try {
     assert.equal(count(desired, pickerToken), 1);
 
     await textarea.evaluate((element, value) => {
-      const editor = window.tinymce?.get?.('content');
-      if (editor && !editor.isHidden()) editor.hide();
       window.wpActiveEditor = 'content';
       element.value = value;
       element.dispatchEvent(new Event('input', { bubbles: true }));

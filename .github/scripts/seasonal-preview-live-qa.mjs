@@ -85,16 +85,17 @@ try {
 
   const lights=page.locator('[data-seasonal-key="effects.christmas_lights"]');
   if(!await lights.isChecked())await lights.check();
-  const draftLights=frame.locator('[data-esc-seasonal-draft-effect="christmas_lights"] .esc-xmas-lights');
-  await draftLights.waitFor({state:'attached',timeout:12000});
-  assert.equal(await draftLights.locator('.esc-xmas-wire').count(),1);
-  assert.equal(await draftLights.locator('.esc-xmas-bulb').count(),8);
-  assert.equal(await draftLights.locator('.esc-xmas-wire').getAttribute('d'),'M0 2Q600 31 1200 2');
+  const draftLights=frame.locator('[data-esc-seasonal-draft-effect="christmas_lights"] img.esc-xmas-lights');
+  await draftLights.waitFor({state:'visible',timeout:12000});
+  assert.ok((await draftLights.getAttribute('src'))?.endsWith('/seasonal/christmas-lights.webp'),
+    'Christmas lights must use the approved photo reference asset');
+  assert.equal(await draftLights.evaluate(el=>el.complete && el.naturalWidth===1200 && el.naturalHeight===200),true,
+    'Christmas lights photo asset failed to load at expected dimensions');
   const lightBox=await draftLights.boundingBox();
   const headerBox=await frame.locator('#main-header').boundingBox();
-  assert.ok(lightBox&&headerBox&&lightBox.y>=headerBox.y-1&&lightBox.y<headerBox.y+32,
+  assert.ok(lightBox&&headerBox&&lightBox.y>=headerBox.y-4&&lightBox.y<headerBox.y+45,
     'Christmas light strand must hang at the top of the white header');
-  result.checks.refinedHeaderLights='PASS';
+  result.checks.photoHeaderLights='PASS';
 
   const snow=page.locator('[data-seasonal-key="effects.snowfall"]');
   await snow.check();
@@ -105,18 +106,22 @@ try {
   if(!await pine.isChecked())await pine.check();
   const pineLayer=frame.locator('section[data-tablepress-preview="home_00"] [data-esc-seasonal-draft-effect="pine_decoration"] .esc-xmas-pine');
   await pineLayer.waitFor({state:'attached',timeout:12000});
-  const branches=pineLayer.locator('.esc-xmas-branch');
-  assert.equal(await branches.count(),2,'Expected two balanced fir corners');
-  assert.equal(await pineLayer.locator('.esc-xmas-baubles circle').count(),8,
-    'Expected four red baubles on each fir corner');
+  const branches=pineLayer.locator('img.esc-xmas-branch');
+  assert.equal(await branches.count(),2,'Expected two balanced fir photo corners');
+  for(let i=0;i<2;i++){
+    assert.ok((await branches.nth(i).getAttribute('src'))?.endsWith('/seasonal/christmas-pine-corner.webp'),
+      'Fir corner must use the approved photo reference asset');
+    assert.equal(await branches.nth(i).evaluate(el=>el.complete && el.naturalWidth===177 && el.naturalHeight===180),true,
+      'Fir photo asset failed to load at expected dimensions');
+  }
   const heroBox=await frame.locator('section[data-tablepress-preview="home_00"]').boundingBox();
   const leftBox=await branches.nth(0).boundingBox();
   const rightBox=await branches.nth(1).boundingBox();
   assert.ok(heroBox&&leftBox&&rightBox,'Missing pine/hero geometry');
-  assert.ok(leftBox.width>=110&&rightBox.width>=110,'Fir corners are still too small');
+  assert.ok(leftBox.width>=145&&rightBox.width>=145,'Fir photo corners are still too small');
   assert.ok(leftBox.x<=heroBox.x+8&&rightBox.x+rightBox.width>=heroBox.x+heroBox.width-8,
-    'Fir corners must anchor to both hero edges');
-  result.checks.lushPineCorners='PASS';
+    'Fir photo corners must anchor to both hero edges');
+  result.checks.photoPineCorners='PASS';
   result.checks.correctHomepageSection='PASS';
 
   // Cancel all unsaved edits, then close the form. The preview returns to

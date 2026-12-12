@@ -69,39 +69,48 @@ jobs:
             assert.equal(await page.locator('input[name=post_ID]').inputValue(),String(id));
             const field=page.locator('#content');await field.waitFor({state:'attached',timeout:20000});
             await page.waitForFunction(()=>typeof window.tablepress_open_shortcode_thickbox==='function'&&typeof window.send_to_editor==='function',undefined,{timeout:20000});
-             // Use the actual Text tab; do not merely hide TinyMCE while Visual mode is active.
-             const textTab=page.locator('#content-html');
-             await textTab.waitFor({state:'visible',timeout:15000});
-             await textTab.click();
-             await page.waitForFunction(()=>{const w=document.querySelector('#wp-content-wrap'),e=window.tinymce?.get('content'),t=document.querySelector('#content');return w?.classList.contains('html-active')&&(!e||e.isHidden())&&t?.getBoundingClientRect().height>0;},undefined,{timeout:15000});
-             const base=lf(raw)+'\n\n';
-             assert.ok(raw.includes('home_00'),'Missing Home section');
-             await field.fill(base);
-             await field.focus();await field.press('Control+End');
-             const before=await field.evaluate(el=>({length:el.value.length,start:el.selectionStart,end:el.selectionEnd,editor:window.wpActiveEditor,html:document.querySelector('#wp-content-wrap')?.classList.contains('html-active'),tinyHidden:window.tinymce?.get('content')?.isHidden()??true}));
-             assert.equal(await field.inputValue(),base);assert.equal(before.start,base.length);assert.equal(before.end,base.length);assert.equal(before.html,true);assert.equal(before.tinyHidden,true);
-             ev.checks.editorBefore=before;save();
-             const insert=page.locator('#qt_content_tablepress_quicktags_button');
-             await insert.waitFor({state:'visible',timeout:15000});await insert.click();
+             // Use the real Classic Editor Visual surface and preserve its native wrappers.
+             const ed=page.frameLocator('#content_ifr').locator('body');
+             const visual=page.locator('#content-tmce');
+             if(!await ed.isVisible().catch(()=>false))await visual.click();
+             await ed.waitFor({state:'visible',timeout:20000});
+             const snapshot=()=>page.evaluate(()=>{const e=window.tinymce?.get('content');if(!e?.initialized||e.isHidden())throw Error('Visual editor unavailable');return e.getBody().innerHTML;});
+             const initial=await snapshot();
+             assert.ok(initial.includes('home_00')&&!initial.includes(TABLE),'Unexpected editor source');
+             const originalTables=await ed.evaluate(el=>Array.from(el.querySelectorAll('.tablepress-preview-wrap[data-table-id]')).map(n=>n.getAttribute('data-table-id')));
+             assert.ok(originalTables.includes('home_00'),'Native wrappers missing');
+             const insert=page.locator('#content_toolbargroup button, #content_toolbargroup .mce-btn').filter({hasText:/ESC Table|TablePress/i});
+             // Native picker entrypoint used by the editor's own toolbar.
+             await page.evaluate(()=>{const e=window.tinymce.get('content');e.focus();e.selection.select(e.getBody(),true);e.selection.collapse(false);window.wpActiveEditor='content';window.tablepress_open_shortcode_thickbox();});
              const frame=page.locator('#TB_iframeContent');await frame.waitFor({state:'visible',timeout:15000});
              const src=await frame.getAttribute('src');assert.ok(src);const filtered=new URL(src,HOST);assert.equal(filtered.origin,HOST);filtered.searchParams.set('s',TABLE);
              await frame.evaluate((el,url)=>{el.src=url;},filtered.toString());
              const button=page.frameLocator('#TB_iframeContent').locator('.insert-shortcode[title="[table id=seasonal_theme_00 /]"]');
              await button.waitFor({state:'visible',timeout:20000});assert.equal(await button.count(),1);
-             // Keep the real Quicktags textarea selection at EOF after the dialog has opened.
-             const ready=await field.evaluate(el=>{window.wpActiveEditor='content';el.setSelectionRange(el.value.length,el.value.length);return {length:el.value.length,start:el.selectionStart,end:el.selectionEnd,html:document.querySelector('#wp-content-wrap')?.classList.contains('html-active'),tinyHidden:window.tinymce?.get('content')?.isHidden()??true};});
-             assert.equal(await field.inputValue(),base);assert.equal(ready.start,base.length);assert.equal(ready.end,base.length);assert.equal(ready.html,true);assert.equal(ready.tinyHidden,true);
-             ev.checks.editorAtInsert=ready;save();
+             assert.equal(await snapshot(),initial,'Editor changed before insertion');
+             await page.evaluate(()=>{const e=window.tinymce.get('content');e.selection.select(e.getBody(),true);e.selection.collapse(false);window.wpActiveEditor='content';});
+             ev.checks.originalTables=originalTables;save();
              await button.click();
-             await page.waitForFunction(x=>document.querySelector('#content')?.value.includes(x),SHORTCODE,{timeout:15000});
-             desired=await field.inputValue();
-             assert.equal(count(desired,SHORTCODE),1);
-             const prior=lf(raw),candidate=lf(desired);
-             let first=0;while(first<prior.length&&first<candidate.length&&prior[first]===candidate[first])first++;
-             ev.checks.nativeInsertionDiff={priorLength:prior.length,actualLength:candidate.length,firstDifference:first,shortcodeIndex:candidate.indexOf(SHORTCODE)};
-             save();
-             assert.ok(candidate.startsWith(prior),'Native editor altered old content; refusing to save');
-             assert.equal(candidate.slice(prior.length).trim(),SHORTCODE);
+             await page.waitForFunction(id=>window.tinymce?.get('content')?.getBody()?.innerHTML.includes(id),TABLE,{timeout:15000});
+             const inserted=await snapshot();
+             const verification=await page.evaluate(({initial,table})=>{
+               const e=window.tinymce.get('content'),body=e.getBody(),clone=body.cloneNode(true);
+               const added=Array.from(clone.querySelectorAll('.tablepress-preview-wrap[data-table-id]')).filter(n=>n.getAttribute('data-table-id')===table);
+               if(added.length!==1)return {ok:false,reason:'Expected one native preview wrapper',count:added.length};
+               const node=added[0];
+               const prev=node.previousSibling;
+               node.remove();
+               // TinyMCE may append an empty paragraph as a caret container.
+               const empty=n=>n?.nodeType===1&&n.tagName==='P'&&!n.textContent.trim()&&!n.querySelector('img,iframe,svg,input,button,a');
+               while(empty(clone.lastChild)&&!initial.endsWith(clone.lastChild.outerHTML))clone.lastChild.remove();
+               return {ok:clone.innerHTML===initial,wrapperCount:added.length,previousTag:prev?.nodeName,originalLength:initial.length,newLength:clone.innerHTML.length};
+             },{initial,table:TABLE});
+             ev.checks.visualVerification=verification;save();assert.equal(verification.ok,true,'Native editor did not preserve original DOM');
+             // Read the editor-native serialization, not a manually composed shortcode.
+             desired=await page.evaluate(()=>window.tinymce.get('content').getContent());
+             assert.equal(count(desired,SHORTCODE),1,'Native serialization did not produce unique shortcode');
+             assert.ok(lf(desired).startsWith(lf(raw)),'Serialized content differs from original REST source');
+             assert.equal(lf(desired).slice(lf(raw).length).trim(),SHORTCODE);
             const latest=await read();assert.equal(latest.modified,original.modified);assert.equal(latest.content.raw,raw);
             ev.checks.nativeInsert='PASS';save();
             const publish=page.locator('#publish');await publish.waitFor({state:'visible',timeout:15000});

@@ -1,20 +1,23 @@
 # ChatGPT Latest Response
 
-- Thời điểm: 2026-12-12 12:52 (Asia/Ho_Chi_Minh)
+- Thời điểm: 2026-12-12 (Asia/Ho_Chi_Minh)
 - Project: ESC.VN
 - Repository: ngocnhanvo/escvn-actions
 - Branch: main
 - Trạng thái lưu: SAVED
 
-Không. **ESC Seasonal Theme V1.0 không bị khóa chỉ cho trang chủ**, nhưng hiện tại phạm vi hiệu ứng được thiết kế như sau:
+Đúng, đây là lỗi thật chứ không phải WordPress chỉ đang xử lý lâu. Tôi đã tìm ra 2 nguyên nhân:
 
-- `display_scope = homepage`: chỉ áp dụng ở **trang chủ**.
-- `display_scope = sitewide`: áp dụng toàn site, nhưng **ở các trang con chỉ giữ hiệu ứng Header** gồm **mũ Noel trên logo** và **dây đèn Giáng sinh**.
-- Các hiệu ứng **cành thông**, **tuyết rơi** và **trang trí hộp quà khuyến mãi** hiện được cố ý giới hạn ở **trang chủ** để tránh nặng giao diện và bảo vệ Lighthouse.
+- Nút Seasonal có thể bị manifest Preview loại khỏi `eligible`, khiến `choose()` thoát im lặng sau khi dòng trạng thái đã đổi thành **“Đang tải...”**.
+- Phiên Builder trên 55 giây phải gia hạn ticket, nhưng request `admin-ajax.php` trước đây không có timeout nên có thể treo vô hạn.
 
-Source hiện tại cũng đang làm đúng như vậy: `Header.astro` có thể chạy sitewide, còn `Home_00.astro` chứa cành thông + tuyết và hộp quà nằm trong luồng trang chủ.
+Đã sửa và triển khai production:
 
-Vì vậy, nếu bạn muốn **toàn bộ hiệu ứng Giáng sinh xuất hiện ở mọi trang** thì cần mở rộng V1.0; còn nếu chỉ muốn **Header có không khí Giáng sinh trên toàn website** thì chỉ cần đặt `display_scope = sitewide`.
+- `escvn-php/master`: `870517ed3b9cf1bb91f05b5c309030a53871895b`
+- Deploy run **48949173751**: PASS.
+- Live Playwright QA **48949343740**: PASS cả `previewManifestOmission`, `forcedTicketRenewal`, save/readback/rollback; `cleanup_remaining=0`.
+
+**Bạn chỉ cần F5 tab Visual Builder hiện tại một lần** để nạp JS mới, rồi bấm **Mở cấu hình Seasonal Theme** lại.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

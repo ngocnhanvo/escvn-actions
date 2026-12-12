@@ -101,21 +101,26 @@ try {
     const available = await page.evaluate(() => typeof window.tablepress_open_shortcode_thickbox === 'function');
     assert.equal(available, true, 'Native ESC Table Insert Code tool unavailable');
 
-    // Keep the currently active Classic Editor surface authoritative while
-    // invoking the official Insert Code picker. In Visual mode the textarea is
-    // intentionally hidden, so do not require it to become visible.
+    // Switch through the native Classic Editor API BEFORE opening Insert Code.
+    // This avoids TinyMCE selection/focus normalization and makes the textarea
+    // the authoritative target for send_to_editor().
     await page.evaluate(() => {
-      window.wpActiveEditor = 'content';
       const editor = window.tinymce?.get?.('content');
-      if (editor && !editor.isHidden()) {
-        editor.focus();
-        editor.selection.select(editor.getBody(), true);
-        editor.selection.collapse(false);
-      } else {
-        const element = document.getElementById('content');
-        element.focus();
-        element.selectionStart = element.selectionEnd = element.value.length;
+      if (window.switchEditors?.go) {
+        window.switchEditors.go('content', 'html');
+      } else if (editor && !editor.isHidden()) {
+        editor.hide();
       }
+      window.wpActiveEditor = 'content';
+    });
+    await page.waitForFunction(() => {
+      const editor = window.tinymce?.get?.('content');
+      return !editor || editor.isHidden();
+    }, undefined, { timeout: 15000 });
+
+    await textarea.evaluate((element) => {
+      window.wpActiveEditor = 'content';
+      element.selectionStart = element.selectionEnd = element.value.length;
       window.tablepress_open_shortcode_thickbox();
     });
 

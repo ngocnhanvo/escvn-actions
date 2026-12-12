@@ -1,0 +1,108 @@
+name: Bind seasonal theme owner
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/seasonal-theme-owner.yml']
+permissions:
+  contents: read
+concurrency:
+  group: esc-seasonal-theme-config
+  cancel-in-progress: false
+jobs:
+  bind:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      options: --ipc=host
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0
+      - name: Link native ESC Table to canonical Home Page
+        env:
+          WP_ADMIN_URL: ${{ secrets.WP_ADMIN_URL }}
+          WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
+          WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+        shell: bash
+        run: |
+          cat > seasonal-theme-owner.mjs <<'SEASONAL_SCRIPT'
+          import assert from 'node:assert/strict';
+          import {chromium} from 'playwright';
+          import {mkdirSync,writeFileSync} from 'node:fs';
+          const HOST='https://admin.esc.vn',TABLE='seasonal_theme_00',SHORTCODE='[table id=seasonal_theme_00 /]';
+          const ev={scope:'Canonical VI Home Page native table insertion only; no build trigger',changed:0,temporary_created:0,cleanup_remaining:0,checks:{}};
+          mkdirSync('seasonal-owner-evidence',{recursive:true});
+          const save=()=>writeFileSync('seasonal-owner-evidence/result.json',JSON.stringify(ev,null,2));
+          const browser=await chromium.launch({headless:true});
+          try{
+           const {WP_ADMIN_URL,WP_ADMIN_USERNAME,WP_ADMIN_PASSWORD}=process.env;
+           assert.ok(WP_ADMIN_URL&&WP_ADMIN_USERNAME&&WP_ADMIN_PASSWORD);
+           assert.equal(new URL(WP_ADMIN_URL.includes('://')?WP_ADMIN_URL:'https://'+WP_ADMIN_URL).origin,HOST);
+           const context=await browser.newContext(),page=await context.newPage();
+           await page.goto(HOST+'/wp-admin/',{waitUntil:'domcontentloaded',timeout:60000});
+           if(await page.locator('#user_login').isVisible().catch(()=>false)){
+            await page.locator('#user_login').fill(WP_ADMIN_USERNAME);await page.locator('#user_pass').fill(WP_ADMIN_PASSWORD);
+            await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded',timeout:60000}),page.locator('#wp-submit').click()]);
+           }
+           assert.equal(new URL(page.url()).origin,HOST);assert.ok(new URL(page.url()).pathname.startsWith('/wp-admin/')&&!await page.locator('#user_login').isVisible().catch(()=>false),'Authentication incomplete');
+           const nr=await context.request.get(HOST+'/wp-admin/admin-ajax.php?action=rest-nonce');assert.equal(nr.status(),200);const nonce=(await nr.text()).trim();assert.match(nonce,/^[a-f0-9]{10}$/);
+           async function get(path){const r=await context.request.get(HOST+path,{headers:{'X-WP-Nonce':nonce,Accept:'application/json'},maxRedirects:0,timeout:30000});assert.equal(r.status(),200,'GET HTTP '+r.status());return {body:await r.json(),pages:Number(r.headers()['x-wp-totalpages']||1)};}
+           const table=(await get('/wp-json/tablepress/v1/table/'+TABLE)).body;
+           assert.equal(table.id,TABLE);assert.equal(table.items.find(x=>x.key==='enabled')?.value,'false','Do not bind an enabled configuration');
+           const all=[];let n=1;
+           do{const r=await get('/wp-json/wp/v2/pages?context=edit&status=publish&per_page=100&page='+n+'&_fields=id,slug,status,acf,content');all.push(...r.body);if(n>=r.pages)break;n++;assert.ok(n<=50,'Page inventory too large');}while(true);
+           const lang=p=>p.acf?.product_lang?.value||p.acf?.product_lang||'vi';
+           const homes=all.filter(p=>p.acf?.key==='home'&&lang(p)==='vi'&&!p.acf?.origin_page_id);
+           assert.equal(homes.length,1,'Canonical VI home must be unique');
+           const id=homes[0].id;ev.ownerPageId=id;ev.ownerSlug=homes[0].slug;
+           const references=all.filter(p=>String(p.content?.raw??'').includes(TABLE));
+           assert.ok(references.every(p=>p.id===id),'Another page already owns this table');
+           const read=async()=>(await get('/wp-json/wp/v2/pages/'+id+'?context=edit')).body;
+           const original=await read();const raw=original.content.raw;
+           assert.equal(original.status,'publish');assert.equal(original.acf.key,'home');assert.equal(lang(original),'vi');
+           const count=(s,x)=>s.split(x).length-1;
+           let desired=raw;
+           if(!raw.includes(TABLE)){
+            await page.goto(HOST+'/wp-admin/post.php?post='+id+'&action=edit',{waitUntil:'domcontentloaded',timeout:60000});
+            assert.equal(await page.locator('input[name=post_ID]').inputValue(),String(id));
+            const field=page.locator('#content');await field.waitFor({state:'attached',timeout:20000});
+            await page.waitForFunction(()=>typeof window.tablepress_open_shortcode_thickbox==='function'&&typeof window.send_to_editor==='function',undefined,{timeout:20000});
+            await page.evaluate(()=>{const ed=window.tinymce?.get('content');if(ed?.initialized&&!ed.isHidden())ed.hide();window.wpActiveEditor='content';});
+            assert.equal(await field.inputValue(),raw,'Editor source differs from REST; stop before write');
+            const base=raw+'\n\n';
+            await field.evaluate((el,base)=>{el.value=base;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));el.focus();el.setSelectionRange(base.length,base.length);window.wpActiveEditor='content';},base);
+            const insert=page.locator('#qt_content_tablepress_quicktags_button');
+            if(await insert.isVisible().catch(()=>false))await insert.click();else await page.evaluate(()=>window.tablepress_open_shortcode_thickbox());
+            const frame=page.locator('#TB_iframeContent');await frame.waitFor({state:'visible',timeout:15000});
+            const src=await frame.getAttribute('src');assert.ok(src);const filtered=new URL(src,HOST);assert.equal(filtered.origin,HOST);filtered.searchParams.set('s',TABLE);
+            await frame.evaluate((el,url)=>{el.src=url;},filtered.toString());
+            const button=page.frameLocator('#TB_iframeContent').locator('.insert-shortcode[title="[table id=seasonal_theme_00 /]"]');
+            await button.waitFor({state:'visible',timeout:20000});assert.equal(await button.count(),1);await button.click();
+            await page.waitForFunction(x=>document.querySelector('#content')?.value.includes(x),SHORTCODE,{timeout:15000});
+            desired=await field.inputValue();
+            assert.equal(count(desired,SHORTCODE),1);assert.ok(desired.startsWith(raw));assert.equal(desired.slice(raw.length).trim(),SHORTCODE);
+            const latest=await read();assert.equal(latest.modified,original.modified);assert.equal(latest.content.raw,raw);
+            ev.checks.nativeInsert='PASS';save();
+            const publish=page.locator('#publish');await publish.waitFor({state:'visible',timeout:15000});
+            await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded',timeout:60000}),publish.click()]);
+            ev.changed=1;save();
+           }else{assert.equal(count(raw,SHORTCODE),1,'Existing reference is not a unique native shortcode');ev.skipped_unchanged=1;}
+           const after=await read();assert.equal(after.content.raw.trim(),desired.trim());assert.equal(count(after.content.raw,SHORTCODE),1);assert.equal(after.content.raw.slice(0,raw.length),raw);
+           assert.deepEqual(after.acf,original.acf);assert.equal(after.title.raw,original.title.raw);assert.equal(after.slug,original.slug);assert.equal(after.status,original.status);
+           assert.ok(after.content.rendered.includes(TABLE),'Missing rendered source');
+           const reloaded=(await get('/wp-json/tablepress/v1/table/'+TABLE)).body;assert.deepEqual(reloaded.items,table.items);
+           ev.checks.readback='PASS';ev.checks.tableUnchanged=true;ev.checks.existingHomeContentUnchanged=true;ev.status='OWNER_READBACK_PASS';save();
+           console.log('SEASONAL_OWNER_RESULT '+JSON.stringify(ev));
+          }catch(e){ev.status='PARTIAL';ev.error=String(e.message).slice(0,350);save();console.log('SEASONAL_OWNER_RESULT '+JSON.stringify(ev));process.exitCode=1;}
+          finally{await browser.close();}
+          SEASONAL_SCRIPT
+          node --check seasonal-theme-owner.mjs
+          node seasonal-theme-owner.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: seasonal-owner-evidence
+          path: seasonal-owner-evidence/
+          retention-days: 7

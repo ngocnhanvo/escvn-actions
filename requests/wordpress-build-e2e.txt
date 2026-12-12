@@ -1,4 +1,4 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Anchor Seasonal draft effects to actual homepage section
-astro_sha=0ab76ee697cff78a16271b3fa38101f1e12029cb
+reason=Refine Christmas hat lights and pine decorations
+astro_sha=6da849df794f4c6ce4481cc4691b1c8ca22f569f
 force=1

@@ -1,0 +1,179 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { mkdirSync, writeFileSync } from 'node:fs';
+
+const HOST='https://admin.esc.vn';
+const PAGE_ID=248;
+const TABLE='seasonal_theme_00';
+const KEY='performance.max_particles';
+const ev={scope:'Live ESC Visual Builder seasonal save/readback/rollback only; no Astro build',changed:0,cleanup_remaining:0,checks:{}};
+mkdirSync('seasonal-builder-live-evidence',{recursive:true});
+const saveEvidence=()=>writeFileSync('seasonal-builder-live-evidence/result.json',JSON.stringify(ev,null,2));
+const browser=await chromium.launch({headless:true});
+let context,page,nonce,originalValue=null,needsRestore=false;
+
+async function getNonce(){
+  const r=await context.request.get(HOST+'/wp-admin/admin-ajax.php?action=rest-nonce');
+  assert.equal(r.status(),200);
+  const value=(await r.text()).trim();
+  assert.match(value,/^[a-f0-9]{10}$/);
+  return value;
+}
+async function login(){
+  context=await browser.newContext();
+  page=await context.newPage();
+  await page.goto(HOST+'/wp-admin/',{waitUntil:'domcontentloaded',timeout:60000});
+  if(await page.locator('#user_login').isVisible().catch(()=>false)){
+    await page.locator('#user_login').fill(process.env.WP_ADMIN_USERNAME);
+    await page.locator('#user_pass').fill(process.env.WP_ADMIN_PASSWORD);
+    await Promise.all([
+      page.waitForNavigation({waitUntil:'domcontentloaded',timeout:60000}),
+      page.locator('#wp-submit').click(),
+    ]);
+  }
+  assert.ok(new URL(page.url()).pathname.startsWith('/wp-admin/'));
+  nonce=await getNonce();
+}
+async function builderTicket(){
+  await page.goto(HOST+'/wp-admin/edit.php?post_type=page&page=esc-visual-builder&esc_vb_page='+PAGE_ID,{waitUntil:'domcontentloaded',timeout:60000});
+  const frame=page.locator('#esc-vb-frame');
+  await frame.waitFor({state:'attached',timeout:20000});
+  const src=await frame.getAttribute('src');
+  assert.ok(src,'Builder preview iframe missing');
+  const u=new URL(src,'https://esc.vn');
+  const ticket=u.searchParams.get('ticket');
+  assert.match(ticket||'',/^[a-f0-9]{64}$/);
+  return ticket;
+}
+async function post(path,data){
+  const r=await context.request.post(HOST+'/wp-json/esc-builder/v1/'+path,{
+    headers:{'X-WP-Nonce':nonce,'Content-Type':'application/json','Accept':'application/json'},
+    data,
+    maxRedirects:0,
+    timeout:30000,
+  });
+  let body={}; try{body=await r.json();}catch{}
+  if(r.status()!==200) throw Error(path+' HTTP '+r.status()+': '+String(body?.message||'unknown error'));
+  return body;
+}
+async function readRows(ticket){
+  const body=await post('editable-text',{page_id:PAGE_ID,ticket,table_id:TABLE});
+  assert.equal(body.table_id,TABLE);
+  assert.match(body.version,/^[a-f0-9]{64}$/);
+  assert.ok(Array.isArray(body.rows));
+  return body;
+}
+async function saveRow(ticket,state,row,value){
+  return post('save-text',{
+    page_id:PAGE_ID,ticket,table_id:TABLE,
+    row:String(row.row),field:row.field,
+    expected_version:state.version,
+    original_hash:row.hash,
+    title:value,
+  });
+}
+async function tableRead(){
+  const r=await context.request.get(HOST+'/wp-json/tablepress/v1/table/'+TABLE,{
+    headers:{'X-WP-Nonce':nonce,Accept:'application/json'},timeout:30000,
+  });
+  assert.equal(r.status(),200);
+  return r.json();
+}
+function itemValue(table,key){return table.items.find(x=>x.key===key)?.value;}
+async function freshState(){
+  nonce=await getNonce();
+  const ticket=await builderTicket();
+  nonce=await getNonce();
+  return {ticket,state:await readRows(ticket)};
+}
+async function restore(){
+  if(!needsRestore||originalValue===null)return;
+  try{
+    const {ticket,state}=await freshState();
+    const row=state.rows.find(x=>x.key===KEY);
+    if(row&&row.title!==originalValue){
+      const result=await saveRow(ticket,state,row,originalValue);
+      assert.equal(result.saved,true);
+    }
+    const table=await tableRead();
+    assert.equal(itemValue(table,KEY),originalValue);
+    needsRestore=false;
+    ev.cleanup_remaining=0;
+    ev.checks.rollback='PASS';
+  }catch(e){
+    ev.cleanup_remaining=1;
+    ev.checks.rollback='FAIL: '+String(e.message).slice(0,220);
+  }
+}
+
+try{
+  assert.ok(process.env.WP_ADMIN_USERNAME&&process.env.WP_ADMIN_PASSWORD);
+  await login();
+
+  const beforeTable=await tableRead();
+  assert.equal(itemValue(beforeTable,'enabled'),'false');
+  originalValue=itemValue(beforeTable,KEY);
+  assert.match(originalValue||'',/^[0-8]$/);
+  const testValue=originalValue==='8'?'7':'8';
+
+  let ticket=await builderTicket();
+  nonce=await getNonce();
+  let state=await readRows(ticket);
+  const row=state.rows.find(x=>x.key===KEY);
+  assert.ok(row,'Seasonal performance row missing');
+  assert.equal(row.field,'value');
+  assert.equal(row.title,originalValue);
+  assert.equal(row.editable,true);
+  const readonly=state.rows.find(x=>x.key==='schema_version');
+  assert.ok(readonly);
+  assert.equal(readonly.editable,false);
+  ev.checks.builderRead='PASS';
+  ev.checks.readonlyGuard='PASS';
+
+  const first=await saveRow(ticket,state,row,testValue);
+  assert.equal(first.saved,true);
+  assert.equal(first.title,testValue);
+  needsRestore=true;
+  ev.changed=1;
+
+  const midTable=await tableRead();
+  assert.equal(itemValue(midTable,KEY),testValue);
+  assert.equal(itemValue(midTable,'enabled'),'false');
+  const beforeItems=beforeTable.items.map(x=>x.key===KEY?{...x,value:testValue}:x);
+  assert.deepEqual(midTable.items,beforeItems);
+  ev.checks.saveReadback='PASS';
+  ev.checks.singleCellIntegrity='PASS';
+
+  ({ticket,state}=await freshState());
+  const reloaded=state.rows.find(x=>x.key===KEY);
+  assert.ok(reloaded);
+  assert.equal(reloaded.title,testValue);
+  ev.checks.reloadReadback='PASS';
+
+  const restored=await saveRow(ticket,state,reloaded,originalValue);
+  assert.equal(restored.saved,true);
+  needsRestore=false;
+  const finalTable=await tableRead();
+  assert.deepEqual(finalTable.items,beforeTable.items);
+  assert.equal(itemValue(finalTable,'enabled'),'false');
+
+  ({ticket,state}=await freshState());
+  assert.equal(state.rows.find(x=>x.key===KEY)?.title,originalValue);
+  ev.checks.restoreReadback='PASS';
+  ev.checks.enabledStillFalse=true;
+  ev.cleanup_remaining=0;
+  ev.status='BUILDER_SAVE_INTEGRITY_PASS';
+  saveEvidence();
+  console.log('SEASONAL_BUILDER_LIVE_RESULT '+JSON.stringify(ev));
+}catch(e){
+  ev.status='PARTIAL';
+  ev.error=String(e?.message||e).slice(0,500);
+  await restore();
+  saveEvidence();
+  console.log('SEASONAL_BUILDER_LIVE_RESULT '+JSON.stringify(ev));
+  process.exitCode=1;
+}finally{
+  if(needsRestore)await restore();
+  saveEvidence();
+  await browser.close();
+}

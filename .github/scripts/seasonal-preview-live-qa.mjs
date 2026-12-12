@@ -97,6 +97,24 @@ try {
     'Christmas light strand must hang at the top of the white header');
   result.checks.photoHeaderLights='PASS';
 
+  const menuBackground=page.locator('[data-seasonal-key="effects.menu_background"]');
+  assert.equal(await menuBackground.count(),1,'Festive menu background control missing');
+  assert.equal(await menuBackground.isChecked(),false,
+    'Legacy 17-row Seasonal source must default the new menu background off');
+  const baseBackground=await frame.locator('#main-header').evaluate(el=>getComputedStyle(el).backgroundImage);
+  await menuBackground.check();
+  const draftMenuBg=frame.locator('[data-esc-seasonal-draft-effect="menu_background"] .esc-xmas-menu-bg');
+  await draftMenuBg.waitFor({state:'attached',timeout:12000});
+  const festiveBackground=await frame.locator('#main-header').evaluate(el=>getComputedStyle(el).backgroundImage);
+  assert.notEqual(festiveBackground,baseBackground,'Menu background did not change in Preview');
+  assert.ok(festiveBackground.includes('linear-gradient'),'Expected lightweight CSS festive gradient');
+  await menuBackground.uncheck();
+  await draftMenuBg.waitFor({state:'detached',timeout:12000});
+  const restoredBackground=await frame.locator('#main-header').evaluate(el=>getComputedStyle(el).backgroundImage);
+  assert.equal(restoredBackground,baseBackground,'Turning off menu background must restore Preview');
+  result.checks.festiveMenuBackground='PASS';
+  result.checks.legacySchemaDefault='PASS';
+
   const snow=page.locator('[data-seasonal-key="effects.snowfall"]');
   await snow.check();
   await frame.locator('section[data-tablepress-preview="home_00"] .esc-xmas-snow').waitFor({state:'attached',timeout:12000});

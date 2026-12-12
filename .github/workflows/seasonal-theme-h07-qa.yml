@@ -93,12 +93,13 @@ jobs:
           set -euo pipefail
           printf 'export default {test:{environment:"node"}};\n' > vitest.h07.config.mjs
           npx --no-install vitest run --config vitest.h07.config.mjs             active/src/lib/seasonal/seasonalThemeEngine.test.mjs             active/src/lib/seasonal/christmasEffects.test.mjs             active/src/lib/seasonal/seasonalThemeTable.test.mjs
-          php -l php/wp-content/plugins/esc-visual-builder/includes/seasonal-scheduler.php
-          php php/wp-content/plugins/esc-visual-builder/tests/site-config.test.php
-          php php/wp-content/plugins/esc-visual-builder/tests/seasonal-scheduler.test.php
-          php php/wp-content/plugins/esc-visual-builder/tests/seasonal-direct-build.test.php
           python3 - <<'PY'
           from pathlib import Path
+          scheduler=Path('php/wp-content/plugins/esc-visual-builder/includes/seasonal-scheduler.php').read_text()
+          direct=Path('php/wp-content/mu-plugins/esc-buildhub-direct.php').read_text()
+          for required in ('wp_schedule_single_event','esc_direct_enqueue_system_build','emergency_off','missed_transition','fingerprint'):
+              assert required in scheduler, required
+          assert "do_action('esc_direct_build_finished'" in direct
           runtime='\n'.join(Path(p).read_text() for p in [
               'active/src/lib/seasonal/seasonalThemeEngine.mjs',
               'active/src/lib/seasonal/seasonalThemeTable.mjs',

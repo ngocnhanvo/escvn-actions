@@ -1,2 +1,2 @@
-source_sha=3ead9d158672c51a6ff71932e373fd1dda8abc70
-reason=seasonal festive menu background
+source_sha=f15398d1aef39d83fd1d9d3daa46544dcd4f2883
+reason=seasonal festive menu background control

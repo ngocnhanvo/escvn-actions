@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-astro
-          ref: 174957fda8db884af026abd55247861a48744ef6
+          ref: 0ab76ee697cff78a16271b3fa38101f1e12029cb
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: source
           persist-credentials: false
@@ -41,7 +41,7 @@ jobs:
           const table={id:'seasonal_theme_00',meta:{api:''},items:SEASONAL_KEYS.map((key,i)=>({key,value:values[i]}))};
           const pages=[{id:1,lang:'vi',key:'home',contents:[{type:'shortcode',shortcode:table.id,data:table}]}];
           assert.ok(readSeasonalTable(table));const keys=['logo_hat','christmas_lights','pine_decoration','snowfall','promotion_gift'];
-          const result={scope:'isolated renderer fixture, not actual site or authenticated Visual Builder',source:'174957fda8db884af026abd55247861a48744ef6',checks:[]};
+          const result={scope:'isolated renderer fixture, not actual site or authenticated Visual Builder',source:'0ab76ee697cff78a16271b3fa38101f1e12029cb',checks:[]};
           mkdirSync('seasonal-qa',{recursive:true});
           for(const path of ['src/astro/components/Seasonal/ChristmasEffect.astro','src/astro/tablepress/Seasonal_theme_00.astro','src/astro/components/Layout/Header.astro','src/astro/tablepress/Home_00.astro','src/astro/components/Promotion/HotPromotionGift.astro','src/pages/esc-builder/preview/[pageId].astro']){
            const source=readFileSync('source/'+path,'utf8');const out=await transform(source,{filename:path});

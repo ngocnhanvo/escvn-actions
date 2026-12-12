@@ -1,4 +1,4 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Use optimized photo Christmas decorations from approved references
-astro_sha=611fde6b799597c048379e70b47391e28f4116f9
+reason=Publish festive menu background Seasonal Theme option
+astro_sha=463dde628e46a84a290f99e616c29c6a390fda30
 force=1

@@ -3,30 +3,28 @@
 - Ngày: 2026-12-12 (Asia/Ho_Chi_Minh)
 - Project: ESC.VN — ESC Seasonal Theme V1.0
 - Trạng thái: DONE
-- Source Astro: ngocnhanvo/escvn-astro master `6da849df794f4c6ce4481cc4691b1c8ca22f569f`
-- Source PHP: ngocnhanvo/escvn-php master `df43a8433c19848f76c6a5f7d9c322be1c15a098`
+- Source Astro: ngocnhanvo/escvn-astro master `611fde6b799597c048379e70b47391e28f4116f9`
 
-## 3 chỉnh sửa Christmas artwork
-1. Mũ Noel đã chuyển từ góc phải khối logo sang vùng trái, đặt trên chữ **e** của logo ESC; kích thước nhỏ hơn và nghiêng nhẹ.
-2. Dây đèn header cũ dạng đường thẳng + chấm màu đã thay bằng một dây cong mềm, 8 bóng có chuôi, màu xanh/vàng/xanh lá/đỏ và quầng sáng nhẹ, hoàn toàn SVG/CSS.
-3. Cành thông hero đã đổi từ vài nét mảnh sang hai cụm fir dày hơn ở hai góc, nhiều lớp lá, thân tối và quả châu đỏ; vẫn vector-only, không request ảnh.
+## Sửa lại theo đúng ảnh gợi ý ban đầu
+Nguyên nhân bản trước không giống: renderer đã mô phỏng ảnh tham chiếu bằng SVG/CSS cách điệu để tối ưu Lighthouse, làm mất chất liệu ảnh thật.
 
-## Hiệu năng
-- Không thêm image/network request.
-- Không thêm JS public.
-- Không đổi giới hạn snowfall.
-- Source QA giữ chốt raw Seasonal markup <10KB và các guard mobile/reduced-motion.
+Đã đổi sang photo-based assets từ chính hai ảnh tham chiếu người dùng cung cấp:
+- `public/seasonal/christmas-lights.webp`: dây đèn ảnh thật, WebP tối ưu ~4.4 KB.
+- `public/seasonal/christmas-pine-corner.webp`: cành thông/quả châu ảnh thật nền trong suốt, WebP tối ưu ~9.9 KB.
+- Dây đèn dùng một strand ảnh thật, blend trên header trắng.
+- Cành thông dùng cùng một asset cho góc trái và mirror cho góc phải.
+- Mũ Noel vẫn SVG để giữ vị trí chính xác trên chữ `e` của logo ESC.
+- Không thêm JS public; tổng asset mới khoảng 14 KB.
 
 ## Bằng chứng
-- Astro source QA `48955033400`: SUCCESS.
-- WordPress Build Website/VPS production `48955174889`: SUCCESS.
-- Signed VPS worker xác nhận source SHA đúng `6da849df794f4c6ce4481cc4691b1c8ca22f569f`; activation + production smoke PASS.
-- Seasonal Preview Live QA `48955453986`: SUCCESS.
-- QA checks: `hatOnLetterE`, `refinedHeaderLights`, `lushPineCorners`, `instantToggle`, `correctHomepageSection`, `cancelRestoresDeployedPreview`, `noCmsWrite` — all PASS.
+- Source QA `48956713829`: SUCCESS.
+- Production WordPress Build/VPS `48956825795`: SUCCESS, SHA đúng `611fde6...`, activation + production smoke PASS.
+- Live Preview QA `48957043173`: SUCCESS, `SEASONAL_PREVIEW_LIVE_PASS`.
+- Checks PASS: `hatOnLetterE`, `photoHeaderLights`, `photoPineCorners`, `instantToggle`, `correctHomepageSection`, `cancelRestoresDeployedPreview`, `noCmsWrite`.
 - `mutationRequests=0`, `cleanup_remaining=0`.
 
 ## Hướng dẫn
-Trong ESC Visual Builder, nhấn Ctrl+F5 rồi mở Seasonal Theme. Preview bên trái sẽ dùng artwork mới ngay.
+Ctrl+F5 Visual Builder rồi mở Seasonal Theme. Preview bên trái sẽ dùng dây đèn/cành thông photo-based mới.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

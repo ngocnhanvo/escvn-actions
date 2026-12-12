@@ -10,7 +10,7 @@ const ev={scope:'Live ESC Visual Builder seasonal save/readback/rollback only; n
 mkdirSync('seasonal-builder-live-evidence',{recursive:true});
 const saveEvidence=()=>writeFileSync('seasonal-builder-live-evidence/result.json',JSON.stringify(ev,null,2));
 const browser=await chromium.launch({headless:true});
-let context,page,nonce,originalValue=null,needsRestore=false;
+let context,page,nonce,originalValue=null,originalEnabled=null,needsRestore=false;
 
 async function getNonce(){
   const result=await page.evaluate(async(host)=>{
@@ -122,12 +122,33 @@ try{
   await login();
 
   const beforeTable=await tableRead();
-  assert.equal(itemValue(beforeTable,'enabled'),'false');
+  originalEnabled=itemValue(beforeTable,'enabled');
+  assert.match(originalEnabled||'',/^(true|false)$/);
   originalValue=itemValue(beforeTable,KEY);
   assert.match(originalValue||'',/^[0-8]$/);
   const testValue=originalValue==='8'?'7':'8';
 
   let ticket=await builderTicket();
+  await page.waitForFunction(()=>typeof window.escVBGetTicket==='function',null,{timeout:20000});
+  const launcher=page.locator('#esc-vb-seasonal-launcher');
+  await launcher.waitFor({state:'visible',timeout:20000});
+  assert.match(await launcher.innerText(),/Giao diện theo mùa/);
+  const openButton=page.locator('#esc-vb-seasonal-open');
+  await openButton.waitFor({state:'visible'});
+  await openButton.click();
+  const editor=page.locator('#esc-vb-text-editor');
+  await editor.waitFor({state:'visible',timeout:20000});
+  assert.equal((await page.locator('#esc-vb-edit-heading').innerText()).trim(),'Cấu hình Seasonal Theme');
+  assert.equal((await page.locator('#esc-vb-edit-row-label').innerText()).trim(),'Thiết lập');
+  const optionText=await page.locator('#esc-vb-edit-row option').allTextContents();
+  assert.ok(optionText.some(text=>text.includes('Bật Seasonal Theme')),'Seasonal enabled option missing');
+  assert.ok(optionText.some(text=>text.includes('Chế độ kích hoạt')),'Seasonal activation mode option missing');
+  assert.ok(optionText.some(text=>text.includes('Thời gian bắt đầu')),'Seasonal start option missing');
+  assert.ok(optionText.some(text=>text.includes('Thời gian kết thúc')),'Seasonal end option missing');
+  await page.screenshot({path:'seasonal-builder-live-evidence/seasonal-launcher.png',fullPage:false});
+  ev.checks.seasonalLauncher='PASS';
+  ev.checks.seasonalDirectOpen='PASS';
+
   nonce=await getNonce();
   let state=await readRows(ticket);
   const row=state.rows.find(x=>x.key===KEY);
@@ -149,7 +170,7 @@ try{
 
   const midTable=await tableRead();
   assert.equal(itemValue(midTable,KEY),testValue);
-  assert.equal(itemValue(midTable,'enabled'),'false');
+  assert.equal(itemValue(midTable,'enabled'),originalEnabled);
   const beforeItems=beforeTable.items.map(x=>x.key===KEY?{...x,value:testValue}:x);
   assert.deepEqual(midTable.items,beforeItems);
   ev.checks.saveReadback='PASS';
@@ -166,12 +187,12 @@ try{
   needsRestore=false;
   const finalTable=await tableRead();
   assert.deepEqual(finalTable.items,beforeTable.items);
-  assert.equal(itemValue(finalTable,'enabled'),'false');
+  assert.equal(itemValue(finalTable,'enabled'),originalEnabled);
 
   ({ticket,state}=await freshState());
   assert.equal(state.rows.find(x=>x.key===KEY)?.title,originalValue);
   ev.checks.restoreReadback='PASS';
-  ev.checks.enabledStillFalse=true;
+  ev.checks.enabledPreserved=originalEnabled;
   ev.cleanup_remaining=0;
   ev.status='BUILDER_SAVE_INTEGRITY_PASS';
   saveEvidence();

@@ -82,7 +82,7 @@ jobs:
           test "$(git -C php rev-parse HEAD)" = "$PHP_SHA"
           git -C baseline cat-file -e "$PRE_SEASONAL_SHA^{commit}"
           git -C baseline checkout "$PRE_SEASONAL_SHA" --             src/astro/components/Layout/Header.astro             src/astro/tablepress/Home_00.astro             src/astro/components/Promotion/HotPromotionGift.astro
-          changed="$(git -C baseline diff --name-only)"
+          changed="$(git -C baseline diff HEAD --name-only)"
           expected="$(printf '%s\n'             src/astro/components/Layout/Header.astro             src/astro/components/Promotion/HotPromotionGift.astro             src/astro/tablepress/Home_00.astro | sort)"
           test "$(printf '%s\n' "$changed" | sort)" = "$expected"
           echo "Baseline removes only the three public seasonal integration points."

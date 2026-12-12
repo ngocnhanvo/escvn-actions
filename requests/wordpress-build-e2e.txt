@@ -1,4 +1,4 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Wrap homepage domain condition on desktop
-astro_sha=1d65cf422fcc07ee79355c43a56b435c0025ff46
+reason=Publish Seasonal Visual Builder draft preview
+astro_sha=174957fda8db884af026abd55247861a48744ef6
 force=1

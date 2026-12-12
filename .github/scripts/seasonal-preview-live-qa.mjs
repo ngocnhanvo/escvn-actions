@@ -53,16 +53,26 @@ try {
   if(!await enabled.isChecked()) await enabled.check();
   if(!await hat.isChecked()) await hat.check();
   await frame.locator('[data-esc-seasonal-preview-label]').waitFor({state:'visible',timeout:20000});
-  await frame.locator('.esc-xmas-hat').waitFor({state:'attached',timeout:15000});
-  assert.equal(await frame.locator('.esc-xmas-hat').count(),1);
+  const draftHat=frame.locator('[data-esc-seasonal-draft-effect="logo_hat"] .esc-xmas-hat');
+  await draftHat.waitFor({state:'attached',timeout:15000});
+  assert.equal(await draftHat.count(),1);
+  const hatParents=await frame.locator('.esc-xmas-hat').evaluateAll(nodes=>nodes.map(el=>({
+    header:el.closest('header')?.id||'', previewLayer:!!el.closest('[data-esc-seasonal-draft-effect]'),
+    visible:el.getClientRects().length>0,
+  })));
+  console.log('SEASONAL_HAT_TARGETS '+JSON.stringify(hatParents));
+  assert.equal(await draftHat.evaluate(el=>Boolean(el.closest('#main-header'))),true,
+    'Draft hat must decorate the actual main header');
   result.checks.unsavedPreviewVisible='PASS';
   result.checks.artMatchesProduction='PASS';
   await page.screenshot({path:'seasonal-preview-live-evidence/seasonal-draft.png',fullPage:false});
   await hat.uncheck();
-  await frame.locator('.esc-xmas-hat').waitFor({state:'detached',timeout:12000});
-  assert.equal(await frame.locator('.esc-xmas-hat').count(),0);
+  await draftHat.waitFor({state:'detached',timeout:12000});
+  assert.equal(await draftHat.count(),0);
+  assert.equal(await frame.locator('#main-header .esc-xmas-hat').count(),0,
+    'Unsaved toggle must remove all hats from the visible header');
   await hat.check();
-  await frame.locator('.esc-xmas-hat').waitFor({state:'attached',timeout:12000});
+  await draftHat.waitFor({state:'attached',timeout:12000});
   result.checks.instantToggle='PASS';
 
   const snow=page.locator('[data-seasonal-key="effects.snowfall"]');

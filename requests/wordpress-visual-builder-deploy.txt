@@ -1,2 +1,2 @@
-source_sha=870517ed3b9cf1bb91f05b5c309030a53871895b
-reason=bound seasonal builder ticket renewal
+source_sha=40b3eb8adb78083a18d089bf017e90c1bda15d5d
+reason=seasonal settings single-form design

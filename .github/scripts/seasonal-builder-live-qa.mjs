@@ -13,11 +13,15 @@ const browser=await chromium.launch({headless:true});
 let context,page,nonce,originalValue=null,needsRestore=false;
 
 async function getNonce(){
-  const r=await context.request.get(HOST+'/wp-admin/admin-ajax.php?action=rest-nonce');
-  assert.equal(r.status(),200);
-  const value=(await r.text()).trim();
-  assert.match(value,/^[a-f0-9]{10}$/);
-  return value;
+  const result=await page.evaluate(async(host)=>{
+    const r=await fetch(host+'/wp-admin/admin-ajax.php?action=rest-nonce',{
+      credentials:'same-origin',cache:'no-store',headers:{Accept:'text/plain'}
+    });
+    return {status:r.status,text:(await r.text()).trim()};
+  },HOST);
+  assert.equal(result.status,200);
+  assert.match(result.text,/^[a-f0-9]{10}$/);
+  return result.text;
 }
 async function login(){
   context=await browser.newContext();
@@ -46,15 +50,17 @@ async function builderTicket(){
   return ticket;
 }
 async function post(path,data){
-  const r=await context.request.post(HOST+'/wp-json/esc-builder/v1/'+path,{
-    headers:{'X-WP-Nonce':nonce,'Content-Type':'application/json','Accept':'application/json'},
-    data,
-    maxRedirects:0,
-    timeout:30000,
-  });
-  let body={}; try{body=await r.json();}catch{}
-  if(r.status()!==200) throw Error(path+' HTTP '+r.status()+': '+String(body?.message||'unknown error'));
-  return body;
+  const result=await page.evaluate(async({host,path,data,nonce})=>{
+    const r=await fetch(host+'/wp-json/esc-builder/v1/'+path,{
+      method:'POST',credentials:'same-origin',cache:'no-store',
+      headers:{'X-WP-Nonce':nonce,'Content-Type':'application/json','Accept':'application/json'},
+      body:JSON.stringify(data)
+    });
+    let body={}; try{body=await r.json();}catch{}
+    return {status:r.status,body};
+  },{host:HOST,path,data,nonce});
+  if(result.status!==200) throw Error(path+' HTTP '+result.status+': '+String(result.body?.message||'unknown error'));
+  return result.body;
 }
 async function readRows(ticket){
   const body=await post('editable-text',{page_id:PAGE_ID,ticket,table_id:TABLE});
@@ -73,11 +79,16 @@ async function saveRow(ticket,state,row,value){
   });
 }
 async function tableRead(){
-  const r=await context.request.get(HOST+'/wp-json/tablepress/v1/table/'+TABLE,{
-    headers:{'X-WP-Nonce':nonce,Accept:'application/json'},timeout:30000,
-  });
-  assert.equal(r.status(),200);
-  return r.json();
+  const result=await page.evaluate(async({host,table,nonce})=>{
+    const r=await fetch(host+'/wp-json/tablepress/v1/table/'+table,{
+      credentials:'same-origin',cache:'no-store',
+      headers:{'X-WP-Nonce':nonce,Accept:'application/json'}
+    });
+    let body={}; try{body=await r.json();}catch{}
+    return {status:r.status,body};
+  },{host:HOST,table:TABLE,nonce});
+  assert.equal(result.status,200);
+  return result.body;
 }
 function itemValue(table,key){return table.items.find(x=>x.key===key)?.value;}
 async function freshState(){

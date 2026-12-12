@@ -14,9 +14,9 @@ mkdirSync(outDir, { recursive: true });
 
 const planned = new Map([
   ['active_theme', 'christmas'],
-  ['activation_mode', 'scheduled'],
   ['start_at', START_AT],
   ['end_at', END_AT],
+  ['activation_mode', 'scheduled'],
   ['display_scope', 'homepage'],
   ['effects.logo_hat', 'true'],
   ['effects.christmas_lights', 'true'],
@@ -317,7 +317,7 @@ try {
 } catch (error) {
   ev.status = 'H08_RELEASE_FAIL';
   ev.error = String(error?.stack || error).slice(0, 2500);
-  ev.cleanup_remaining = 1;
+  ev.cleanup_remaining = ev.changed.length > 0 ? 1 : 0;
   saveEvidence();
   process.exitCode = 1;
 } finally {

@@ -6,11 +6,12 @@ const HOST='https://admin.esc.vn';
 const PAGE_ID=248;
 const TABLE='seasonal_theme_00';
 const KEY='performance.max_particles';
+const DURATION='performance.animation_duration';
 const ev={scope:'Live ESC Visual Builder seasonal save/readback/rollback only; no Astro build',changed:0,cleanup_remaining:0,checks:{}};
 mkdirSync('seasonal-builder-live-evidence',{recursive:true});
 const saveEvidence=()=>writeFileSync('seasonal-builder-live-evidence/result.json',JSON.stringify(ev,null,2));
 const browser=await chromium.launch({headless:true});
-let context,page,nonce,originalValue=null,originalEnabled=null,needsRestore=false;
+let context,page,nonce,originalValue=null,originalDuration=null,originalEnabled=null,needsRestore=false;
 
 async function getNonce(){
   const result=await page.evaluate(async(host)=>{
@@ -69,13 +70,10 @@ async function readRows(ticket){
   assert.ok(Array.isArray(body.rows));
   return body;
 }
-async function saveRow(ticket,state,row,value){
-  return post('save-text',{
+async function saveBatch(ticket,state,changes){
+  return post('save-seasonal-settings',{
     page_id:PAGE_ID,ticket,table_id:TABLE,
-    row:String(row.row),field:row.field,
-    expected_version:state.version,
-    original_hash:row.hash,
-    title:value,
+    expected_version:state.version,changes,
   });
 }
 async function tableRead(){
@@ -98,16 +96,19 @@ async function freshState(){
   return {ticket,state:await readRows(ticket)};
 }
 async function restore(){
-  if(!needsRestore||originalValue===null)return;
+  if(!needsRestore||originalValue===null||originalDuration===null)return;
   try{
     const {ticket,state}=await freshState();
-    const row=state.rows.find(x=>x.key===KEY);
-    if(row&&row.title!==originalValue){
-      const result=await saveRow(ticket,state,row,originalValue);
+    const updates={};
+    if(state.rows.find(x=>x.key===KEY)?.title!==originalValue)updates[KEY]=originalValue;
+    if(state.rows.find(x=>x.key===DURATION)?.title!==originalDuration)updates[DURATION]=originalDuration;
+    if(Object.keys(updates).length){
+      const result=await saveBatch(ticket,state,updates);
       assert.equal(result.saved,true);
     }
     const table=await tableRead();
     assert.equal(itemValue(table,KEY),originalValue);
+    assert.equal(itemValue(table,DURATION),originalDuration);
     needsRestore=false;
     ev.cleanup_remaining=0;
     ev.checks.rollback='PASS';
@@ -125,8 +126,11 @@ try{
   originalEnabled=itemValue(beforeTable,'enabled');
   assert.match(originalEnabled||'',/^(true|false)$/);
   originalValue=itemValue(beforeTable,KEY);
+  originalDuration=itemValue(beforeTable,DURATION);
   assert.match(originalValue||'',/^[0-8]$/);
+  assert.match(originalDuration||'',/^[0-5]$/);
   const testValue=originalValue==='8'?'7':'8';
+  const testDuration=originalDuration==='5'?'4':'5';
 
   let ticket=await builderTicket();
   await page.waitForFunction(()=>typeof window.escVBGetTicket==='function',null,{timeout:20000});
@@ -147,18 +151,20 @@ try{
     window.escVBGetTicket=()=>original(true);
   });
   await openButton.click();
-  const editor=page.locator('#esc-vb-text-editor');
+  const editor=page.locator('#esc-vb-seasonal-config');
   await editor.waitFor({state:'visible',timeout:20000});
-  assert.equal((await page.locator('#esc-vb-edit-heading').innerText()).trim(),'Cấu hình Seasonal Theme');
-  assert.equal((await page.locator('#esc-vb-edit-row-label').innerText()).trim(),'Thiết lập');
-  const optionText=await page.locator('#esc-vb-edit-row option').allTextContents();
-  assert.ok(optionText.some(text=>text.includes('Bật Seasonal Theme')),'Seasonal enabled option missing');
-  assert.ok(optionText.some(text=>text.includes('Chế độ kích hoạt')),'Seasonal activation mode option missing');
-  assert.ok(optionText.some(text=>text.includes('Thời gian bắt đầu')),'Seasonal start option missing');
-  assert.ok(optionText.some(text=>text.includes('Thời gian kết thúc')),'Seasonal end option missing');
+  assert.equal(await page.locator('#esc-vb-seasonal-form fieldset').count(),3);
+  assert.equal(await page.locator('#esc-vb-seasonal-form [data-seasonal-key]').count(),12);
+  assert.equal(await page.locator('#esc-vb-text-editor').isVisible(),false);
+  for(const key of ['enabled','activation_mode','start_at','end_at','display_scope',
+     'effects.logo_hat','effects.christmas_lights','effects.pine_decoration',
+     'effects.snowfall','effects.promotion_gift',KEY,DURATION]){
+    assert.equal(await page.locator('[data-seasonal-key="'+key+'"]').count(),1,'Missing control: '+key);
+  }
   await page.screenshot({path:'seasonal-builder-live-evidence/seasonal-launcher.png',fullPage:false});
   ev.checks.seasonalLauncher='PASS';
   ev.checks.seasonalDirectOpen='PASS';
+  ev.checks.allFieldsVisible='PASS';
   ev.checks.previewManifestOmission='PASS';
   ev.checks.forcedTicketRenewal='PASS';
 
@@ -175,27 +181,31 @@ try{
   ev.checks.builderRead='PASS';
   ev.checks.readonlyGuard='PASS';
 
-  const first=await saveRow(ticket,state,row,testValue);
-  assert.equal(first.saved,true);
-  assert.equal(first.title,testValue);
-  needsRestore=true;
-  ev.changed=1;
+  // The UI must perform one atomic TablePress write for two independent keys.
+  await page.locator('[data-seasonal-key="'+KEY+'"]').fill(testValue);
+  await page.locator('[data-seasonal-key="'+DURATION+'"]').fill(testDuration);
+  assert.equal(await page.locator('#esc-vb-seasonal-save').isEnabled(),true);
+  needsRestore=true; // Cleanup even if browser/network assertions fail after save.
+  await page.locator('#esc-vb-seasonal-save').click();
+  await page.waitForFunction(() => document.getElementById('esc-vb-seasonal-feedback')?.textContent?.includes('Đã lưu 2 thiết lập'),null,{timeout:30000});
+  ev.changed=2;
 
   const midTable=await tableRead();
   assert.equal(itemValue(midTable,KEY),testValue);
+  assert.equal(itemValue(midTable,DURATION),testDuration);
   assert.equal(itemValue(midTable,'enabled'),originalEnabled);
-  const beforeItems=beforeTable.items.map(x=>x.key===KEY?{...x,value:testValue}:x);
+  const beforeItems=beforeTable.items.map(x=>x.key===KEY?{...x,value:testValue}:
+    x.key===DURATION?{...x,value:testDuration}:x);
   assert.deepEqual(midTable.items,beforeItems);
   ev.checks.saveReadback='PASS';
-  ev.checks.singleCellIntegrity='PASS';
+  ev.checks.atomicBatchIntegrity='PASS';
 
   ({ticket,state}=await freshState());
-  const reloaded=state.rows.find(x=>x.key===KEY);
-  assert.ok(reloaded);
-  assert.equal(reloaded.title,testValue);
+  assert.equal(state.rows.find(x=>x.key===KEY)?.title,testValue);
+  assert.equal(state.rows.find(x=>x.key===DURATION)?.title,testDuration);
   ev.checks.reloadReadback='PASS';
 
-  const restored=await saveRow(ticket,state,reloaded,originalValue);
+  const restored=await saveBatch(ticket,state,{[KEY]:originalValue,[DURATION]:originalDuration});
   assert.equal(restored.saved,true);
   needsRestore=false;
   const finalTable=await tableRead();
@@ -204,6 +214,7 @@ try{
 
   ({ticket,state}=await freshState());
   assert.equal(state.rows.find(x=>x.key===KEY)?.title,originalValue);
+  assert.equal(state.rows.find(x=>x.key===DURATION)?.title,originalDuration);
   ev.checks.restoreReadback='PASS';
   ev.checks.enabledPreserved=originalEnabled;
   ev.cleanup_remaining=0;

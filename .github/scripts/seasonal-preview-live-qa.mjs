@@ -63,6 +63,14 @@ try {
   console.log('SEASONAL_HAT_TARGETS '+JSON.stringify(hatParents));
   assert.equal(await draftHat.evaluate(el=>Boolean(el.closest('#main-header'))),true,
     'Draft hat must decorate the actual main header');
+  const logoBox=await frame.locator('#main-header [data-header-logo]').boundingBox();
+  const hatBox=await draftHat.boundingBox();
+  assert.ok(logoBox&&hatBox,'Missing logo/hat geometry');
+  const hatCenterFromLogoLeft=(hatBox.x-logoBox.x)+(hatBox.width/2);
+  assert.ok(hatCenterFromLogoLeft>10 && hatCenterFromLogoLeft<40,
+    'Santa hat must sit over the left ESC e glyph, not the right side of the logo');
+  assert.ok(hatBox.y-logoBox.y<14,'Santa hat must stay on the top of the e glyph');
+  result.checks.hatOnLetterE='PASS';
   result.checks.unsavedPreviewVisible='PASS';
   result.checks.artMatchesProduction='PASS';
   await page.screenshot({path:'seasonal-preview-live-evidence/seasonal-draft.png',fullPage:false});
@@ -75,6 +83,19 @@ try {
   await draftHat.waitFor({state:'attached',timeout:12000});
   result.checks.instantToggle='PASS';
 
+  const lights=page.locator('[data-seasonal-key="effects.christmas_lights"]');
+  if(!await lights.isChecked())await lights.check();
+  const draftLights=frame.locator('[data-esc-seasonal-draft-effect="christmas_lights"] .esc-xmas-lights');
+  await draftLights.waitFor({state:'attached',timeout:12000});
+  assert.equal(await draftLights.locator('.esc-xmas-wire').count(),1);
+  assert.equal(await draftLights.locator('.esc-xmas-bulb').count(),8);
+  assert.equal(await draftLights.locator('.esc-xmas-wire').getAttribute('d'),'M0 2Q600 31 1200 2');
+  const lightBox=await draftLights.boundingBox();
+  const headerBox=await frame.locator('#main-header').boundingBox();
+  assert.ok(lightBox&&headerBox&&lightBox.y>=headerBox.y-1&&lightBox.y<headerBox.y+32,
+    'Christmas light strand must hang at the top of the white header');
+  result.checks.refinedHeaderLights='PASS';
+
   const snow=page.locator('[data-seasonal-key="effects.snowfall"]');
   await snow.check();
   await frame.locator('section[data-tablepress-preview="home_00"] .esc-xmas-snow').waitFor({state:'attached',timeout:12000});
@@ -82,8 +103,20 @@ try {
   result.checks.snowCap='PASS';
   const pine=page.locator('[data-seasonal-key="effects.pine_decoration"]');
   if(!await pine.isChecked())await pine.check();
-  await frame.locator('section[data-tablepress-preview="home_00"] .esc-xmas-pine')
-    .waitFor({state:'attached',timeout:12000});
+  const pineLayer=frame.locator('section[data-tablepress-preview="home_00"] [data-esc-seasonal-draft-effect="pine_decoration"] .esc-xmas-pine');
+  await pineLayer.waitFor({state:'attached',timeout:12000});
+  const branches=pineLayer.locator('.esc-xmas-branch');
+  assert.equal(await branches.count(),2,'Expected two balanced fir corners');
+  assert.equal(await pineLayer.locator('.esc-xmas-baubles circle').count(),8,
+    'Expected four red baubles on each fir corner');
+  const heroBox=await frame.locator('section[data-tablepress-preview="home_00"]').boundingBox();
+  const leftBox=await branches.nth(0).boundingBox();
+  const rightBox=await branches.nth(1).boundingBox();
+  assert.ok(heroBox&&leftBox&&rightBox,'Missing pine/hero geometry');
+  assert.ok(leftBox.width>=110&&rightBox.width>=110,'Fir corners are still too small');
+  assert.ok(leftBox.x<=heroBox.x+8&&rightBox.x+rightBox.width>=heroBox.x+heroBox.width-8,
+    'Fir corners must anchor to both hero edges');
+  result.checks.lushPineCorners='PASS';
   result.checks.correctHomepageSection='PASS';
 
   // Cancel all unsaved edits, then close the form. The preview returns to

@@ -186,8 +186,20 @@ try{
   await page.locator('[data-seasonal-key="'+DURATION+'"]').fill(testDuration);
   assert.equal(await page.locator('#esc-vb-seasonal-save').isEnabled(),true);
   needsRestore=true; // Cleanup even if browser/network assertions fail after save.
+  const saveResponses=[];
+  page.on('response',response=>{
+    if(response.url().includes('/save-seasonal-settings'))saveResponses.push(response.status());
+  });
   await page.locator('#esc-vb-seasonal-save').click();
-  await page.waitForFunction(() => document.getElementById('esc-vb-seasonal-feedback')?.textContent?.includes('Đã lưu 2 thiết lập'),null,{timeout:30000});
+  try {
+    await page.waitForFunction(() => /Đã lưu|Chưa xác minh|không hợp lệ|quá thời gian/.test(
+      document.getElementById('esc-vb-seasonal-feedback')?.textContent||''),null,{timeout:20000});
+  } catch(e) {
+    const shown=await page.locator('#esc-vb-seasonal-feedback').innerText().catch(()=>'?');
+    throw Error('Seasonal save UI timed out. Feedback: '+shown+'. REST statuses: '+JSON.stringify(saveResponses));
+  }
+  const shown=await page.locator('#esc-vb-seasonal-feedback').innerText();
+  assert.match(shown,/Đã lưu 2 thiết lập/,'Seasonal save UI: '+shown+'; REST statuses: '+JSON.stringify(saveResponses));
   ev.changed=2;
 
   const midTable=await tableRead();

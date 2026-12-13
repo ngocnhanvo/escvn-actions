@@ -1,2 +1,2 @@
-source_sha=ce9a89fd4827db0011ce100030cc45a213578574
-reason=Reverify ESC AI managed context after forcing fresh bootstrap reads
+source_sha=82bd8f8bbda2892500efc5beabfc786ae14519a1
+reason=Enforce configured ESC Agent reception and response providers without legacy fallback

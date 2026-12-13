@@ -1,3 +1,2 @@
-diagnose_gpt62_latency_after_comparison_fastpath 2026-12-09T23:22+07:00
-browser_run=48347553471
-php_source_sha=f3537ca7b4907b0b5b906e8fa295f5959104c792
+Inspect production LLM provider/model attempts after configured-only ESC Agent deployment
+source_sha=82bd8f8bbda2892500efc5beabfc786ae14519a1

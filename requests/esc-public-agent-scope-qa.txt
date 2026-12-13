@@ -1,2 +1,2 @@
-source_sha=b3e28a49b0d9bc845d42eaffe9401e474c194e10
-retry=competitor-comparison-policy
+source_sha=c74686f352f43215fe26bfeb61cab1d46be4333a
+retry=domain-check-intent-fix-production-regression

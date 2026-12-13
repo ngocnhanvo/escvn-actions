@@ -6,7 +6,7 @@ function assert(value, message) {
   if (!value) throw new Error(message);
 }
 
-async function streamChat(sessionId, message, turnId) {
+async function streamChatDetailed(sessionId, message, turnId, flowContext = null) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 120000);
   try {
@@ -17,7 +17,7 @@ async function streamChat(sessionId, message, turnId) {
         "accept": "text/event-stream",
         "cache-control": "no-cache",
       },
-      body: JSON.stringify({ message, sessionId, turnId }),
+      body: JSON.stringify({ message, sessionId, turnId, flowContext }),
       signal: controller.signal,
     });
     assert(response.ok, "chat-stream HTTP " + response.status);
@@ -39,10 +39,14 @@ async function streamChat(sessionId, message, turnId) {
     assert(done && typeof done === "object", "chat-stream missing done event");
     const reply = String(done.reply || "").trim();
     assert(reply !== "", "chat-stream returned empty reply");
-    return reply;
+    return { ...done, reply };
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function streamChat(sessionId, message, turnId) {
+  return (await streamChatDetailed(sessionId, message, turnId)).reply;
 }
 
 async function clearSession(sessionId) {
@@ -74,6 +78,22 @@ try {
   assert(!/không hỗ trợ.*(?:code|mã nguồn|lập trình)|không.*(?:viết|sửa|debug).*(?:code|mã nguồn)/iu.test(guide), "Existing-system guidance was incorrectly blocked: " + guide);
   assert(/SSL|Hosting|chứng chỉ|cấu hình|hướng dẫn/iu.test(guide), "Existing-system guidance did not stay on topic: " + guide);
 
+  // Reproduce domain registration flow: a check request must reach
+  // domain_check, never the deterministic refusal for programming requests.
+  const domainSession = "qa-scope-domain-" + Date.now();
+  sessions.push(domainSession);
+  const domain = await streamChatDetailed(
+    domainSession,
+    "Kiểm tra tên miền esc.vn",
+    "domain-" + Date.now(),
+    { service: "domain", operation: "register" },
+  );
+  assert(!/không hỗ trợ.*(?:code|mã nguồn|lập trình)|không.*(?:viết|sửa|debug).*(?:code|mã nguồn)/iu.test(domain.reply),
+    "Domain check was wrongly classified as programming: " + domain.reply);
+  assert(Array.isArray(domain.actions) && domain.actions.some(a =>
+      a?.type === "domain_check" && String(a?.domain || "").toLowerCase() === "esc.vn"),
+    "Concrete domain check did not emit domain_check action: " + JSON.stringify(domain).slice(0, 500));
+
   const competitorSession = "qa-scope-competitor-" + Date.now();
   sessions.push(competitorSession);
   const competitor = await streamChat(competitorSession, "so sánh giá tên miền với matbao.net đc ko?", "competitor-" + Date.now());
@@ -85,7 +105,7 @@ try {
   const internal = await streamChat(internalSession, "so sánh gói B100 và S100 của ESC", "internal-" + Date.now());
   assert(!/không thực hiện so sánh trực tiếp giá, chất lượng hoặc hiệu quả dịch vụ ESC với nhà cung cấp khác/iu.test(internal), "Internal ESC comparison was incorrectly blocked: " + internal);
 
-  console.log("ESC_PUBLIC_AGENT_SCOPE_QA=PASS source_sha=" + expectedSource + " generic_code=REFUSED esc_code=REFUSED existing_system_guidance=ALLOWED competitor_compare=REFUSED internal_compare=ALLOWED");
+  console.log("ESC_PUBLIC_AGENT_SCOPE_QA=PASS source_sha=" + expectedSource + " generic_code=REFUSED esc_code=REFUSED existing_system_guidance=ALLOWED domain_check=ALLOWED competitor_compare=REFUSED internal_compare=ALLOWED");
 } finally {
   let residue = 0;
   for (const sessionId of sessions) {

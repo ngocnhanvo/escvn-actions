@@ -1,2 +1,2 @@
-Deploy public ESC Agent domain-check intent fix
-source_sha=c74686f352f43215fe26bfeb61cab1d46be4333a
+Deploy ESC Agent configured LLM routing (strict provider selection)
+source_sha=82bd8f8bbda2892500efc5beabfc786ae14519a1

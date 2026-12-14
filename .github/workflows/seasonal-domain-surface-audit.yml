@@ -61,7 +61,7 @@ jobs:
                 assert.ok(sections>=1,'domain section missing');
                 assert.equal(await p.locator('#esc-domain-register-search-form').count(),1);
                 const input=p.locator('#esc-domain-register-search-form input');
-                await input.fill('esc-test.vn');assert.equal(await input.inputValue(),'esc-test.vn');await input.fill('');
+                const initialValue=await input.inputValue();await input.fill('esc-test.vn');assert.equal(await input.inputValue(),'esc-test.vn');await input.fill(initialValue);await input.blur();await p.waitForTimeout(350);
               }
               await style.evaluate(e=>e.remove());
               const restored=await snapshot();

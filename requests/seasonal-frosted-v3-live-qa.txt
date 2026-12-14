@@ -2,3 +2,4 @@ source=d1b4382d39ef7d22e3d5e14bce357405330d10eb
 build_run=49241622138
 baseline_run=49241382521
 mode=read-only
+retry=public-banner-check

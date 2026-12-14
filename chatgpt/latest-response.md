@@ -1,77 +1,36 @@
-# ChatGPT Latest Response — 2026-12-14
-
-## ESC Seasonal Theme — enlarge Santa hat
-- Source Astro master: `15975cbd1d351850189546a88d5e4c0a1a254759` — Enlarge Santa hat.
-- Only hat CSS and its regression test changed: width clamp 30px/3vw/36px (previously 23px/2.4vw/29px), top -10px, left 20px, rotation unchanged.
-- No change to WordPress settings, uploaded artwork, or other seasonal effects.
-- Production build run `49226759122`: SUCCESS; exact source SHA confirmed, activation and smoke PASS.
-- Public Playwright run `49227079220`: SUCCESS; desktop hat width 36px, center 36.78px relative to logo, top offset -13.08px; mobile width 30px, center 33.99px, top offset -12.57px.
-- Existing menu background rendered, custom image HTTP 200. Source fixture verifies shared renderer; authenticated Visual Builder not retested in this change.
-
-Chế độ code: auto-build
-Cổng ghi source: bypass
-Trạng thái: DONE — hoàn tất
-
----
-
-## Previous checkpoint
-
 # ChatGPT Latest Response
+- Date: 2026-12-14 (Asia/Ho_Chi_Minh)
+- Project: ESC.VN — ESC Seasonal Theme
+- Source: ngocnhanvo/escvn-astro master
+- Status: DONE
 
-- Ngày: 2026-12-14 (Asia/Ho_Chi_Minh)
-- Project: ESC.VN — ESC Seasonal Theme V1.0
-- Trạng thái: DONE
-- Astro source: ngocnhanvo/escvn-astro master `f511e2adcf23500084b171db35d433255ffe8d0f`
-- PHP Visual Builder: ngocnhanvo/escvn-php master `6da818c7ce54dde90e0544e43817dda11983c223`
+## 1. Đã chỉnh sửa CSS Seasonal Theme
 
-## Seasonal custom Media Library images
-Đã bổ sung chức năng tự chọn/upload ảnh riêng cho đúng 3 trường:
-1. ✨ Đèn Noel trên header
-2. 🎀 Nền lễ hội cho thanh menu
-3. 🌲 Trang trí cây thông
+Các thay đổi đã được commit vào escvn-astro, branch master.
 
-Mỗi trường có:
-- `Chọn / upload ảnh` → mở WordPress Media Library (có Upload files + Media Library).
-- thumbnail + trạng thái `Đang dùng ảnh riêng`.
-- `Dùng ảnh mặc định` → xóa bản nháp ảnh riêng và quay về artwork mặc định.
-- thay đổi phản ánh ngay trong Visual Builder Preview; chỉ ghi WordPress khi bấm Lưu cấu hình.
+| Hạng mục | Kết quả |
+|---|---|
+| Viền đỏ phía trên | Đã bỏ |
+| Viền xanh phía dưới | Đổi thành viền xám nhạt 1px |
+| Bóng đổ khi cuộn trang | Giảm độ mờ xuống 8% |
+| Ảnh nền Giáng sinh | Giữ nguyên |
+| Mũ Noel, dây đèn, cây thông | Giữ nguyên |
+| CSS gốc của ESC.VN | Không thay đổi |
+| WordPress và database | Không thay đổi cấu hình, dữ liệu |
 
-## Dữ liệu
-3 key mới, optional và backward-compatible:
-- `assets.christmas_lights_url`
-- `assets.menu_background_url`
-- `assets.pine_decoration_url`
+## 2. Kết quả kiểm thử trước triển khai
 
-Bảng `seasonal_theme_00` schema cũ vẫn đọc bình thường. Key thiếu mặc định chuỗi rỗng. Lần lưu đầu tiên có ảnh riêng, writer có thể append key cần thiết an toàn.
-Media URL được chuẩn hóa thành URL tuyệt đối của ESC uploads trước Preview/lưu:
-`https://admin.esc.vn/wp-content/uploads/...`
-Frontend chỉ chấp nhận ảnh raster thuộc uploads của `admin.esc.vn` / `esc.vn`.
+PASS: Desktop, Mobile, scroll, ảnh nền WebP riêng, tắt Seasonal Theme, GitHub CI và kiểm thử source. Kết quả trên được kiểm chứng bằng Chromium với giao diện thử nghiệm và bộ unit test, chưa phải kết quả kiểm thử website production.
+- Commit: https://github.com/ngocnhanvo/escvn-astro/commit/3dc4164d39a7aa23f87a647f58828502499b702a
+- Source QA: https://github.com/ngocnhanvo/escvn-actions/actions/runs/49229113370
 
-## Runtime
-- Đèn Noel: URL riêng override `/seasonal/christmas-lights.webp`.
-- Nền menu: URL riêng dùng background cover/center; URL trống dùng nền lễ hội CSS mặc định.
-- Cây thông: một ảnh riêng được render ở 2 góc; góc phải mirror; URL trống dùng `/seasonal/christmas-pine-corner.webp`.
+## 3. Đã triển khai và kiểm tra production
 
-## Bằng chứng
-- Seasonal source QA `49197589313`: SUCCESS.
-- PHP deploy `49197596412`: SUCCESS.
-- WordPress Build Website/VPS production `49197920767`: SUCCESS.
-  - `WORDPRESS_DIRECT_SOURCE_SHA=f511e2adcf23500084b171db35d433255ffe8d0f`
-  - activation + production smoke PASS.
-- PHP URL-normalization deploy `49199242926`: SUCCESS.
-- Focused Media Library QA `49199748286`: SUCCESS.
-- QA checks PASS:
-  - `threeControls`
-  - `mediaUploadRoute`
-  - `customLightsPreview` / `lightsFallback`
-  - `customMenuPreview` / `menuFallback`
-  - `customPinePreview` / `pineFallback`
-  - `cancelNoCmsWrite`
-- `mutationRequests=0`, `cleanup_remaining=0`.
-- QA tạm đã được xóa sau nghiệm thu.
+BUILD_SUCCESS, DEPLOY_READY, QA_PASS. Playwright public PASS: trang chủ desktop/mobile viền 1px, không bóng tại đầu trang, bóng 0 1px 3px rgba(15,23,42,.08) khi cuộn; ảnh nền riêng HTTP 200, mũ Noel 36px desktop và 30px mobile; /hosting không có Seasonal Theme và giữ nguyên shadow-lg.
+- Build: https://github.com/ngocnhanvo/escvn-actions/actions/runs/49229289943
+- Public QA: https://github.com/ngocnhanvo/escvn-actions/actions/runs/49229563330
 
-## Sử dụng
-Ctrl+F5 Visual Builder → Mở Seasonal Theme. Dưới 3 mục nêu trên chọn `Chọn / upload ảnh`; có thể upload file mới hoặc chọn Media Library. Preview đổi ngay. Nếu không thích, bấm `Dùng ảnh mặc định`. Khi chốt, bấm `Lưu cấu hình`.
+Có thể mở https://esc.vn/ và Ctrl+F5 để xem kết quả. Không cần build lại. Không sửa Header.astro, JavaScript hay CSS gốc. Chưa đo lại Lighthouse và chưa kiểm tra Visual Builder có đăng nhập; CSS không thêm request, hình ảnh hay JavaScript.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

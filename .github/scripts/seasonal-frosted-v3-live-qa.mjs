@@ -91,20 +91,37 @@ try {
   const marker=inner.locator('[data-esc-seasonal-draft-effect="frosted_background"] .esc-xmas-frosted-bg');
   const innerInitial=await snap(inner);
   const draft={schema_version:'1',enabled:'true',active_theme:'christmas',activation_mode:'manual',start_at:'',end_at:'',timezone:'Asia/Ho_Chi_Minh',display_scope:'homepage','effects.logo_hat':'false','effects.christmas_lights':'false','effects.menu_background':'false','effects.frosted_background':'true','effects.pine_decoration':'false','effects.snowfall':'false','effects.promotion_gift':'false','performance.mobile_animation':'false','performance.reduced_motion':'true','performance.max_particles':'8','performance.animation_duration':'5'};
-  const send=async (type,values)=>page.locator('#esc-vb-frame').evaluate((el,args)=>el.contentWindow.postMessage({type:args.type,values:args.values},new URL(el.src).origin),{type,values});
-  await send('esc-vb-seasonal-draft',draft);
+  const iframeHandle=await page.locator('#esc-vb-frame').elementHandle();
+  const liveFrame=await iframeHandle.contentFrame();
+  assert.ok(liveFrame,'No authorized preview frame');
+  await liveFrame.waitForLoadState('domcontentloaded');
+  const targetOrigin=new URL(liveFrame.url()).origin;
+  const expectedParent=await liveFrame.locator('#esc-vb-nav-context').getAttribute('data-parent-origin');
+  assert.equal(expectedParent,new URL(page.url()).origin,'Preview parent origin mismatch');
+  const send=async (type,values)=>page.locator('#esc-vb-frame').evaluate((el,args)=>el.contentWindow.postMessage({type:args.type,values:args.values},args.origin),{type,values,origin:targetOrigin});
+  await page.evaluate(()=>{window.__frostedQaAck=null;window.addEventListener('message',e=>{if(e.source===document.querySelector('#esc-vb-frame')?.contentWindow&&e.data?.type==='esc-vb-seasonal-preview-applied')window.__frostedQaAck=e.data;});});
+  // The iframe may render the main before its deferred Astro module registers.
+  // Wait for an acknowledgment using only the authorized preview message.
+  const sendDraft=async values=>{
+    for(let i=0;i<3;i++){
+      await page.evaluate(()=>window.__frostedQaAck=null);
+      await send('esc-vb-seasonal-draft',values);
+      try{await page.waitForFunction(()=>window.__frostedQaAck!==null,null,{timeout:5000});return;}catch(e){if(i===2)throw Error('No seasonal preview acknowledgment on interior route: parent='+expectedParent+' target='+targetOrigin);}
+    }
+  };
+  await sendDraft(draft);
   await inner.locator('[data-esc-seasonal-preview-label]').waitFor({state:'visible',timeout:20000});
   assert.equal(await marker.count(),0);
   const innerOff=await snap(inner);
   assert.ok(!innerOff.main.image.includes('data:image/svg+xml'),'Homepage scope leaked');
-  await send('esc-vb-seasonal-draft',{...draft,display_scope:'sitewide'});
+  await sendDraft({...draft,display_scope:'sitewide'});
   await marker.waitFor({state:'attached',timeout:15000});
   const innerOn=await snap(inner);
   assert.ok(innerOn.main.image.includes('data:image/svg+xml'),'Sitewide did not paint neutral main');
   assert.equal(innerOn.main.w,innerOff.main.w);assert.equal(innerOn.main.h,innerOff.main.h);
   assert.deepEqual(innerOn.header,innerOff.header);assert.deepEqual(innerOn.footer,innerOff.footer);
   await page.screenshot({path:out+'/sitewide-on.png'});
-  await send('esc-vb-seasonal-draft',{...draft,display_scope:'sitewide','effects.frosted_background':'false'});
+  await sendDraft({...draft,display_scope:'sitewide','effects.frosted_background':'false'});
   await marker.waitFor({state:'detached',timeout:15000});
   assert.deepEqual(await snap(inner),innerOff,'Interior off did not restore');
   await send('esc-vb-seasonal-clear');

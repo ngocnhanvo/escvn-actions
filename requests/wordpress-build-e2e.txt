@@ -1,4 +1,4 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Publish unified Frosted Christmas V3.2 with original style restoration
-astro_sha=fdaeeaf1aeed7f42f08bb88d9940d4b6b9f984e5
+reason=Publish seasonal desktop menu alignment with original layout restoration
+astro_sha=946ad4bc3eb2745e9bd22ef1a4bd51b2bbee5aa5
 force=1

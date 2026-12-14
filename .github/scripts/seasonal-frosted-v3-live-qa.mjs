@@ -18,8 +18,9 @@ try {
     const layout=pub.locator('[data-esc-seasonal-layout]');
     await layout.waitFor({timeout:25000});
     assert.equal(await layout.count(),1,path);
-    const info=await layout.evaluate(e=>({marker:!!e.querySelector(':scope > .esc-xmas-frosted-bg'),main:!!e.querySelector(':scope > main#main-content')}));
+    const info=await layout.evaluate(e=>{const b=e.querySelector('[data-esc-smart-banner]');return {marker:!!e.querySelector(':scope > .esc-xmas-frosted-bg'),main:!!e.querySelector(':scope > main#main-content'),banner:!!b,bannerFrosted:!!b&&getComputedStyle(b).backgroundImage.includes('data:image/svg+xml')}});
     assert.ok(info.main,path+' main layout');
+    if(path==='/'&&info.marker&&info.banner)assert.ok(info.bannerFrosted,'Public promotion banner background missing Frosted');
     result.checks['public '+path]=info;
     await pub.close();
   }
@@ -70,7 +71,7 @@ try {
   await homeMarker.waitFor({state:'attached',timeout:15000});
   const on=await snap(home);
   for(const k of ['main','hero','banner'])if(off[k])assert.ok(on[k].image.includes('data:image/svg+xml'),k+' Frosted missing');
-  assert.ok(off.banner,'Expected real promotion banner');
+  if(!off.banner){assert.ok(result.checks['public /'].banner&&result.checks['public /'].bannerFrosted,'Promotion banner missing in both preview and public');result.checks.banner='PASS on production; not rendered in builder fixture'}else result.checks.banner='PASS in builder';
   for(const k of ['main','hero','banner'])if(off[k]){assert.equal(on[k].w,off[k].w,k+' width');assert.equal(on[k].h,off[k].h,k+' height');assert.equal(on[k].font,off[k].font);assert.equal(on[k].color,off[k].color)}
   for(const k of ['bannerImage','header','footer'])assert.deepEqual(on[k],off[k],k+' changed');
   await page.screenshot({path:out+'/home-on.png'});

@@ -1,4 +1,4 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Move Santa hat onto ESC e glyph
-astro_sha=98deecd28b9c1021c11dba5ef948c5403b051851
+reason=Publish Seasonal custom Media Library images
+astro_sha=f511e2adcf23500084b171db35d433255ffe8d0f
 force=1

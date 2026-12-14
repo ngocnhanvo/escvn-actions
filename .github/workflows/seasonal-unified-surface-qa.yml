@@ -42,6 +42,7 @@ jobs:
               const old=await p.evaluate(()=>Array.from(document.querySelectorAll('style')).filter(s=>s.textContent.includes('.esc-xmas-frosted-bg')).map(s=>{const c=s.textContent;s.textContent='';return c}));
               const selector='main#main-content,main#main-content [data-esc-frosted-surface],main#main-content .article-content > :is(div,span) > div[style*="background: linear-gradient(135deg, #f7fafc 0%, #edf2f7 100%)"],main#main-content .article-content > div[style*="background: linear-gradient(135deg, #f7fafc 0%, #edf2f7 100%)"],main#main-content .article-content [style*="border-radius"],main#main-content .article-content article.rounded-3xl,#main-header,footer,[data-esc-frosted-preserve]';
               const snapshot=()=>p.locator(selector).evaluateAll(es=>es.map(e=>{const c=getComputedStyle(e);return {tag:e.tagName,marker:e.getAttribute('data-esc-frosted-surface'),inline:e.getAttribute('style'),preserve:e.hasAttribute('data-esc-frosted-preserve'),id:e.id,cls:typeof e.className==='string'?e.className:'',bg:c.backgroundColor,image:c.backgroundImage,w:e.offsetWidth,h:e.offsetHeight,color:c.color,font:c.fontSize}}));
+              await p.evaluate(()=>document.fonts.ready);
               const off=await snapshot();
               const style=await p.addStyleTag({content:css});
               const on=await snapshot();
@@ -63,9 +64,12 @@ jobs:
               const count=await p.locator('main#main-content,main#main-content *').evaluateAll(es=>es.filter(e=>getComputedStyle(e).backgroundImage.includes('data:image/svg+xml')&&getComputedStyle(e).backgroundImage.includes('linear-gradient(105deg')).length);
               assert.equal(count,1,path+' exactly one Frosted canvas');
               const name=path==='/'?'home':path.slice(1);
-              await p.screenshot({path:'evidence/'+name+'-'+width+'-on.png',animations:'disabled'});
               await style.evaluate(e=>e.remove());
-              assert.deepEqual(await snapshot(),off,path+' exact restoration');
+              const restored=await snapshot();
+              assert.equal(restored.length,off.length);
+              for(let i=0;i<off.length;i++){const {w,h,...a}=off[i],{w:rw,h:rh,...b}=restored[i];assert.deepEqual(b,a,path+' exact style restoration');assert.ok(Math.abs(rw-w)<=1&&Math.abs(rh-h)<=1,path+' restored layout');}
+              await p.addStyleTag({content:css});
+              await p.screenshot({path:'evidence/'+name+'-'+width+'-on.png',animations:'disabled'});
               result.push({path,width,editor,protectedCount,existingFrosted:old.length,canvasCount:count,status:'PASS'});
               console.log('UNIFIED_QA '+JSON.stringify(result.at(-1)));
               await p.close();

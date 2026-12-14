@@ -1,4 +1,4 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Publish unified Frosted Christmas V3.1
-astro_sha=34999d7ae30777e43a66f2376710b0bff6987629
+reason=Publish unified Frosted Christmas V3.2 with original style restoration
+astro_sha=fdaeeaf1aeed7f42f08bb88d9940d4b6b9f984e5
 force=1

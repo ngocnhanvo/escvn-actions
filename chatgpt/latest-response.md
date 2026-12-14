@@ -1,22 +1,22 @@
 # ChatGPT Latest Response
 - Date: 2026-12-14 (Asia/Ho_Chi_Minh)
 - Project: ESC.VN — ESC Seasonal Theme
-- Branch: master (Astro)
-- Status: DONE — design feedback only
+- Status: DONE
+- Astro master: b816766a225d90fec1f57d68f8c2c25f98610e37
+- PHP master: 165ea0c72ec66a209b82173d4ea21475c91541c1
 
-Tôi thấy ý tưởng **Pine Garlands & Baubles – Dây thông và trái châu đung đưa nhẹ** rất phù hợp với khoảng trống bạn đánh dấu. Phần nền Giáng sinh phía trên kết hợp với dây thông treo bên dưới sẽ tạo cảm giác thanh menu được trang trí hoàn chỉnh hơn.
+## Frosted Christmas Background
+Đã bổ sung công tắc riêng trong Seasonal Theme, mặc định tắt. Mở ESC Visual Builder trang chủ → Seasonal Theme → bật Frosted Christmas Background để xem ngay trong Preview. Bỏ tích để trở về nền cũ. Chỉ lưu cấu hình và build khi hài lòng; không cần build cho mỗi lần xem thử.
 
-Tuy nhiên, nên tiết chế mật độ trang trí để không làm header trở nên rườm rà, đặc biệt khi thanh menu bám theo màn hình lúc cuộn trang.
+CSS tĩnh màu xanh băng và trắng, chấm tuyết và ánh sáng nhẹ. Khi bật, ẩn các blob chuyển động hiện hữu tại hero; khi tắt, khôi phục nền và blob cũ. Không thêm ảnh, request, animation hoặc JS chạy trên public. Không sửa Home_00.astro, CSS gốc ESC.VN, dữ liệu TablePress home_00 hoặc dữ liệu WordPress hiện tại. Header.astro chỉ thêm điểm tích hợp renderer Seasonal Theme; PHP thêm field tùy chọn effects.frosted_background vào cấu hình seasonal_theme_00, default false, chỉ ghi khi người dùng lưu.
 
-## Phương án tôi đề xuất
+## Kiểm thử và triển khai
+- Astro source QA: https://github.com/ngocnhanvo/escvn-actions/actions/runs/49236829722 — PASS.
+- PHP deploy và unit test lưu cấu hình: https://github.com/ngocnhanvo/escvn-actions/actions/runs/49236829674 — PASS.
+- Astro build, activation và production smoke: https://github.com/ngocnhanvo/escvn-actions/actions/runs/49237077011 — PASS, source SHA xác nhận.
+- Visual Builder live QA: https://github.com/ngocnhanvo/escvn-actions/actions/runs/49237355581 — PASS: defaultOff, instantPreview, noLayoutChange, offRestores, cancelRestores, noCmsWrite, publicDefaultOff. mutationRequests=0, cleanup_remaining=0.
 
-Dây thông cố định, chỉ trái châu đung đưa nhẹ. Dây cao khoảng 8–12px, tổng chiều cao cả trái châu 20–25px, màu xanh thông, đỏ Noel và vàng champagne. Desktop 5–7 cụm trái châu, mobile 2–3 cụm tĩnh. Biên độ ±3°, chu kỳ 4 giây, lệch nhịp giữa các cụm. Không che logo, menu, dropdown hoặc hotline.
-
-## Bảo vệ Lighthouse
-
-Ưu tiên transform rotate, không animate chiều cao hoặc vị trí layout, không dùng video/GIF, pointer-events:none, tắt chuyển động với prefers-reduced-motion. Dùng trạng thái cuộn hiện có của header để chạy hiệu ứng khi header thu gọn, không thêm scroll listener. Hiệu ứng infinite chạy cả khi đã ngừng cuộn nhưng vẫn ở trạng thái sticky, nên ưu tiên giới hạn 2–3 chu kỳ nếu muốn tiết kiệm tài nguyên hơn. Đo Lighthouse trước/sau mới xác nhận được ảnh hưởng thực tế.
-
-Bổ sung mục riêng trong ESC Seasonal Theme để bật/tắt và xem Preview, không chỉnh CSS gốc hoặc đổi chiều cao header. Chỉ là đề xuất, chưa sửa code hay build production.
+Chưa đo lại Lighthouse; chưa bật/lưu hiệu ứng lên public theo yêu cầu xem thử. Save schema đã qua kiểm thử offline, không ghi thử dữ liệu production.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

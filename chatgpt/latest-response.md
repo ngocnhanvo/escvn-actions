@@ -1,3 +1,21 @@
+# ChatGPT Latest Response — 2026-12-14
+
+## ESC Seasonal Theme — enlarge Santa hat
+- Source Astro master: `15975cbd1d351850189546a88d5e4c0a1a254759` — Enlarge Santa hat.
+- Only hat CSS and its regression test changed: width clamp 30px/3vw/36px (previously 23px/2.4vw/29px), top -10px, left 20px, rotation unchanged.
+- No change to WordPress settings, uploaded artwork, or other seasonal effects.
+- Production build run `49226759122`: SUCCESS; exact source SHA confirmed, activation and smoke PASS.
+- Public Playwright run `49227079220`: SUCCESS; desktop hat width 36px, center 36.78px relative to logo, top offset -13.08px; mobile width 30px, center 33.99px, top offset -12.57px.
+- Existing menu background rendered, custom image HTTP 200. Source fixture verifies shared renderer; authenticated Visual Builder not retested in this change.
+
+Chế độ code: auto-build
+Cổng ghi source: bypass
+Trạng thái: DONE — hoàn tất
+
+---
+
+## Previous checkpoint
+
 # ChatGPT Latest Response
 
 - Ngày: 2026-12-14 (Asia/Ho_Chi_Minh)

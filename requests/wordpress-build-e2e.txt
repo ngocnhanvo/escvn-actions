@@ -1,4 +1,4 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Publish enabled Seasonal Theme with custom menu background
-astro_sha=f511e2adcf23500084b171db35d433255ffe8d0f
+reason=Enlarge Santa hat on ESC logo
+astro_sha=15975cbd1d351850189546a88d5e4c0a1a254759
 force=1

@@ -47,6 +47,15 @@ try{
     promotion_gift:values['effects.promotion_gift'],
     menu_background_url:values['assets.menu_background_url']
   };
+  await page.goto(HOST+'/wp-admin/admin.php?page=vcs-build-trigger',{waitUntil:'domcontentloaded',timeout:60000});
+  await page.waitForFunction(()=>Boolean(globalThis.vcsBuild?.ajax_url&&globalThis.vcsBuild?.nonce),null,{timeout:30000});
+  out.build=await page.evaluate(async()=>{
+    const body=new URLSearchParams({action:'vcs_check_build_status',nonce:globalThis.vcsBuild.nonce});
+    const r=await fetch(globalThis.vcsBuild.ajax_url,{method:'POST',credentials:'same-origin',
+      headers:{'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8'},body:body.toString()});
+    const raw=await r.text();let data;try{data=JSON.parse(raw)}catch{data={raw}};
+    return {http:r.status,data};
+  });
   console.log('SEASONAL_CONFIG_READ '+JSON.stringify(out));
 }catch(e){
   out.error=String(e?.message||e);

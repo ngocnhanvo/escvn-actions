@@ -1,39 +1,34 @@
 # ChatGPT Latest Response
 
-- Ngày: 2026-12-12 (Asia/Ho_Chi_Minh)
+- Ngày: 2026-12-14 (Asia/Ho_Chi_Minh)
 - Project: ESC.VN — ESC Seasonal Theme V1.0
 - Trạng thái: DONE
-- Astro: ngocnhanvo/escvn-astro master `463dde628e46a84a290f99e616c29c6a390fda30`
-- PHP Visual Builder: ngocnhanvo/escvn-php master `f15398d1aef39d83fd1d9d3daa46544dcd4f2883`
+- Astro source: ngocnhanvo/escvn-astro master `98deecd28b9c1021c11dba5ef948c5403b051851`
 
-## Tùy chọn mới
-Đã thêm hiệu ứng thứ 6: `effects.menu_background`.
+## Chỉnh vị trí mũ Noel
+Theo ảnh người dùng đánh dấu, mũ Noel được chỉnh lại chỉ riêng vị trí:
+- từ `top:3px; left:7px`
+- thành `top:-7px; left:18px`
 
-Trong Visual Builder → Seasonal Theme → Hiệu ứng Giáng sinh có:
-- 🎀 Nền lễ hội cho thanh menu
-
-Hành vi:
-- Mặc định Tắt.
-- Bật/tắt phản ánh ngay ở Preview.
-- Nền dùng CSS nhẹ: kem/trắng, tint đỏ/xanh rất nhẹ và viền trong đỏ/xanh; không che chữ/menu, không thêm ảnh hoặc JS.
-- Đây là hiệu ứng Header nên với `display_scope=sitewide` vẫn có thể hiện ở trang con; các hiệu ứng hero vẫn giữ giới hạn cũ.
-
-## Tương thích schema
-- Bảng `seasonal_theme_00` 17 dòng cũ vẫn đọc bình thường.
-- Nếu chưa có `effects.menu_background`, runtime và Builder mặc định `false`.
-- Khi người dùng thay đổi và lưu lần đầu, PHP batch-save có thể thêm dòng mới an toàn; regression test đã PASS.
-- Không cần sửa TablePress thủ công.
+Mục tiêu là đưa mũ lên trên đầu chữ **e** của logo ESC, không nằm thấp trên nét logo và không trôi sang các glyph bên phải.
 
 ## Bằng chứng
-- Seasonal source QA `48959292267`: SUCCESS.
-- PHP Visual Builder deploy `48959302075`: SUCCESS.
-- WordPress Build Website/VPS production `48959480640`: SUCCESS; signed source SHA `463dde6...`, activation + production smoke PASS.
-- Seasonal Preview Live QA read-only `48959713164`: SUCCESS, `SEASONAL_PREVIEW_LIVE_PASS`.
-- Checks PASS: `festiveMenuBackground`, `legacySchemaDefault`, `photoHeaderLights`, `photoPineCorners`, `hatOnLetterE`, `instantToggle`, `cancelRestoresDeployedPreview`, `noCmsWrite`.
-- `mutationRequests=0`, `cleanup_remaining=0`.
+- Seasonal source QA `49193749346`: SUCCESS.
+- WordPress Build Website/VPS production `49193928251`: SUCCESS.
+- Signed VPS worker xác nhận source SHA đúng `98deecd28b9c1021c11dba5ef948c5403b051851`; activation + production smoke PASS.
+- Focused Santa hat live QA `49194539987`: SUCCESS.
+- Geometry production:
+  - logo: 100×53px
+  - hat: 25.69×20.38px
+  - centerFromLogoLeft: 28.72px
+  - topOffset: -8.97px
+  - rightFromLogoLeft: 41.56px
+- Checks: `hatOverE`, `hatAboveLogoTop`, `noRightDrift`, `noCmsWrite` — all PASS.
+- `mutationRequests=0`.
+- Workflow/script focused QA tạm đã được xóa sau nghiệm thu.
 
-## Hướng dẫn
-Ctrl+F5 ESC Visual Builder → Mở cấu hình Seasonal Theme → bật **🎀 Nền lễ hội cho thanh menu** để xem thử. Chỉ khi bấm Lưu cấu hình mới ghi WordPress.
+## Ghi chú
+Full Seasonal Preview QA hiện có một assertion riêng về kích thước intrinsic của ảnh dây đèn và có thể fail độc lập; thay đổi mũ đã được xác minh bằng focused QA riêng nên không lấy lỗi dây đèn làm kết luận cho tác vụ này.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

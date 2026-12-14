@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-astro
-          ref: fdaeeaf1aeed7f42f08bb88d9940d4b6b9f984e5
+          ref: 946ad4bc3eb2745e9bd22ef1a4bd51b2bbee5aa5
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: source
           persist-credentials: false
@@ -42,7 +42,7 @@ jobs:
           const table={id:'seasonal_theme_00',meta:{api:''},items:SEASONAL_KEYS.map((key,i)=>({key,value:values[i]}))};
           const pages=[{id:1,lang:'vi',key:'home',contents:[{type:'shortcode',shortcode:table.id,data:table}]}];
           assert.ok(readSeasonalTable(table));const keys=['logo_hat','christmas_lights','menu_background','pine_decoration','snowfall','promotion_gift'];
-          const result={scope:'isolated renderer fixture, not actual site or authenticated Visual Builder',source:'fdaeeaf1aeed7f42f08bb88d9940d4b6b9f984e5',checks:[]};
+          const result={scope:'isolated renderer fixture, not actual site or authenticated Visual Builder',source:'946ad4bc3eb2745e9bd22ef1a4bd51b2bbee5aa5',checks:[]};
           mkdirSync('seasonal-qa',{recursive:true});
           for(const path of ['src/astro/components/Seasonal/ChristmasEffect.astro','src/astro/tablepress/Seasonal_theme_00.astro','src/astro/components/Layout/Header.astro','src/astro/components/Layout/Layout.astro','src/astro/tablepress/Home_06.astro','src/astro/components/Promotion/SmartPromotionBanner.astro','src/astro/components/FooterSection.astro','src/astro/tablepress/Home_00.astro','src/astro/pages/HomePage.astro','src/astro/components/Promotion/HotPromotionGift.astro','src/pages/esc-builder/preview/[pageId].astro']){
            const source=readFileSync('source/'+path,'utf8');const out=await transform(source,{filename:path});
@@ -93,6 +93,22 @@ jobs:
             await p.setContent(fixture(off));assert.deepEqual(await read(),normal);
             await p.locator('#main-header').evaluate(e=>e.classList.add('shadow-lg'));assert.deepEqual(await read(),normalScrolled);
             result.checks.push('menu shadow on/off/custom and scroll '+width+' PASS');await p.close();
+           }
+           for(const width of [1440,390]){
+            const p=await browser.newPage({viewport:{width,height:800}});
+            const on={...desktop,effects:{...desktop.effects,menu_background:true}};
+            const fixture='<style>body{margin:0}#main-header{position:sticky;top:0}#header-container{height:96px;display:flex;align-items:center;justify-content:space-between;position:relative}#main-header.shadow-lg #header-container{height:80px}#desktop-menu,#desktop-menu>div{display:flex;align-items:center;height:100%}.mega-trigger{display:flex;align-items:center;padding:16px 0;line-height:24px}.mega-panel{position:absolute;top:80%;left:0;width:100%;height:120px;visibility:hidden}.mega-panel.open{visibility:visible}@media(max-width:700px){#desktop-menu{display:none} }@media(min-width:701px){#mobile{display:none}}</style><header id="main-header"><div id="header-container"><a id="logo">Logo</a><nav id="desktop-menu"><div><a class="mega-trigger" id="trigger"><span id="label">Hosting</span></a><div class="mega-panel" id="panel"><button id="close">Close</button></div></div></nav><button id="mobile">Mobile</button><button id="cart">Cart</button></div></header><main style="height:1800px">Content</main>';
+            await p.setContent(fixture);
+            const read=()=>p.locator('#header-container,#logo,#trigger,#label,#panel,#mobile,#cart').evaluateAll(es=>Object.fromEntries(es.map(e=>{const r=e.getBoundingClientRect(),c=getComputedStyle(e);return [e.id,{x:r.x,y:r.y,w:r.width,h:r.height,padTop:c.paddingTop,padBottom:c.paddingBottom}]})));
+            const apply=async()=>p.addStyleTag({content:renderChristmasEffect('menu_background',on).match(/<style>([\s\S]+)<\/style>/)[1]});
+            for(const scrolled of [false,true]){
+              await p.evaluate(s=>{document.querySelector('#main-header').classList.toggle('shadow-lg',s);window.scrollTo(0,s?300:0)},scrolled);
+              const before=await read();const style=await apply();const after=await read();
+              for(const id of ['header-container','logo','panel','mobile','cart'])assert.deepEqual(after[id],before[id],id);
+              if(width>700){assert.equal(after.label.y-before.label.y,scrolled?8:12);assert.equal(after.trigger.y,before.trigger.y);assert.equal(after.trigger.h,before.trigger.h);assert.equal(parseFloat(after.trigger.padTop)+parseFloat(after.trigger.padBottom),32);}
+              await style.evaluate(e=>e.remove());assert.deepEqual(await read(),before,'original menu restored');
+            }
+            result.checks.push('seasonal desktop label offset and exact restoration '+width+' PASS');await p.close();
            }
            const raw=readSeasonalTable(table).raw;
            const seasonal=(scope,isHomepage,enabled=true)=>evaluateSeasonalTheme({...raw,enabled:true,activation_mode:'manual',display_scope:scope,effects:{...raw.effects,frosted_background:enabled}},{isHomepage,isMobile:false,prefersReducedMotion:false});

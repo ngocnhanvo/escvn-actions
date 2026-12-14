@@ -4,6 +4,7 @@ import {mkdirSync,writeFileSync} from 'node:fs';
 
 const HOST='https://admin.esc.vn',TABLE='seasonal_theme_00';
 const result={scope:'ESC Visual Builder Seasonal draft-only browser QA; no CMS writes or Astro build',
+  targetAstroSha:'98deecd28b9c1021c11dba5ef948c5403b051851',
   checks:{},mutationRequests:0,cleanup_remaining:0};
 mkdirSync('seasonal-preview-live-evidence',{recursive:true});
 const write=()=>writeFileSync('seasonal-preview-live-evidence/result.json',JSON.stringify(result,null,2));

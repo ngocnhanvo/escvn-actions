@@ -1,4 +1,4 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Publish Seasonal custom Media Library images
+reason=Publish enabled Seasonal Theme with custom menu background
 astro_sha=f511e2adcf23500084b171db35d433255ffe8d0f
 force=1

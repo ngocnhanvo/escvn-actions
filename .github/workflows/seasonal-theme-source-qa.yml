@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-astro
-          ref: 3dc4164d39a7aa23f87a647f58828502499b702a
+          ref: b816766a225d90fec1f57d68f8c2c25f98610e37
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: source
           persist-credentials: false
@@ -37,11 +37,11 @@ jobs:
           import {transform} from '@astrojs/compiler';
           import {SEASONAL_KEYS,readSeasonalTable,seasonalStateFromPages,previewSeasonalTable} from './source/src/lib/seasonal/seasonalThemeTable.mjs';
           import {renderChristmasEffect} from './source/src/lib/seasonal/christmasEffects.mjs';
-          const values=['1','false','christmas','manual','','','Asia/Ho_Chi_Minh','homepage','true','true','false','true','true','true','','','','false','true','8','5'];
+          const values=['1','false','christmas','manual','','','Asia/Ho_Chi_Minh','homepage','true','true','false','true','true','true','','','','false','true','8','5','false'];
           const table={id:'seasonal_theme_00',meta:{api:''},items:SEASONAL_KEYS.map((key,i)=>({key,value:values[i]}))};
           const pages=[{id:1,lang:'vi',key:'home',contents:[{type:'shortcode',shortcode:table.id,data:table}]}];
           assert.ok(readSeasonalTable(table));const keys=['logo_hat','christmas_lights','menu_background','pine_decoration','snowfall','promotion_gift'];
-          const result={scope:'isolated renderer fixture, not actual site or authenticated Visual Builder',source:'3dc4164d39a7aa23f87a647f58828502499b702a',checks:[]};
+          const result={scope:'isolated renderer fixture, not actual site or authenticated Visual Builder',source:'b816766a225d90fec1f57d68f8c2c25f98610e37',checks:[]};
           mkdirSync('seasonal-qa',{recursive:true});
           for(const path of ['src/astro/components/Seasonal/ChristmasEffect.astro','src/astro/tablepress/Seasonal_theme_00.astro','src/astro/components/Layout/Header.astro','src/astro/tablepress/Home_00.astro','src/astro/components/Promotion/HotPromotionGift.astro','src/pages/esc-builder/preview/[pageId].astro']){
            const source=readFileSync('source/'+path,'utf8');const out=await transform(source,{filename:path});
@@ -92,6 +92,20 @@ jobs:
             await p.setContent(fixture(off));assert.deepEqual(await read(),normal);
             await p.locator('#main-header').evaluate(e=>e.classList.add('shadow-lg'));assert.deepEqual(await read(),normalScrolled);
             result.checks.push('menu shadow on/off/custom and scroll '+width+' PASS');await p.close();
+           }
+           for(const width of [1440,390]){
+            const p=await browser.newPage({viewport:{width,height:800}});
+            const s={...desktop,effects:{...desktop.effects,frosted_background:true}};
+            const original='<style>section{position:relative;height:300px}.blob{position:absolute;width:30px;height:30px}</style><header id="main-header"></header><section data-tablepress-preview="home_00" style="background-color:#f7f9fb;background-image:linear-gradient(#fff,#ccc)"><div class="blob md:animate-blob"></div><div style="position:relative;z-index:10"><button>Tra cuu</button></div></section><section id="other" style="background-color:#fff">Other</section>';
+            await p.setContent(original);
+            const read=()=>p.locator('section[data-tablepress-preview="home_00"]').evaluate(e=>({color:getComputedStyle(e).backgroundColor,image:getComputedStyle(e).backgroundImage,blob:getComputedStyle(e.querySelector('.blob')).display,height:e.getBoundingClientRect().height}));
+            const normal=await read();const other=await p.locator('#other').evaluate(e=>getComputedStyle(e).backgroundColor);
+            await p.locator('#main-header').evaluate((e,markup)=>e.innerHTML=markup,renderChristmasEffect('frosted_background',s));
+            const on=await read();assert.equal(on.color,'rgb(229, 241, 250)');assert.equal(on.blob,'none');assert.equal(on.height,normal.height);assert.ok(on.image.includes('radial-gradient'));assert.equal(await p.locator('#other').evaluate(e=>getComputedStyle(e).backgroundColor),other);
+            await p.locator('button').click();
+            await p.locator('#main-header').evaluate(e=>e.replaceChildren());assert.deepEqual(await read(),normal);
+            assert.equal(renderChristmasEffect('frosted_background',{...s,effects:{...s.effects,frosted_background:false}}),'');
+            result.checks.push('frosted static on/off and layout '+width+' PASS');await p.close();
            }
           }finally{await browser.close();}
           writeFileSync('seasonal-qa/result.json',JSON.stringify(result,null,2));console.log('SEASONAL_SOURCE_QA '+JSON.stringify(result));

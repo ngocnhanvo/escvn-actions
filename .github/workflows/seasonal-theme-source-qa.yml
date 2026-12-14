@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-astro
-          ref: 961bdf65716fc19062634aaacaf6810c74faec3d
+          ref: d1b4382d39ef7d22e3d5e14bce357405330d10eb
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: source
           persist-credentials: false
@@ -37,13 +37,14 @@ jobs:
           import {transform} from '@astrojs/compiler';
           import {SEASONAL_KEYS,readSeasonalTable,seasonalStateFromPages,previewSeasonalTable} from './source/src/lib/seasonal/seasonalThemeTable.mjs';
           import {renderChristmasEffect} from './source/src/lib/seasonal/christmasEffects.mjs';
+          import {evaluateSeasonalTheme} from './source/src/lib/seasonal/seasonalThemeEngine.mjs';
           const values=['1','false','christmas','manual','','','Asia/Ho_Chi_Minh','homepage','true','true','false','true','true','true','','','','false','true','8','5','false'];
           const table={id:'seasonal_theme_00',meta:{api:''},items:SEASONAL_KEYS.map((key,i)=>({key,value:values[i]}))};
           const pages=[{id:1,lang:'vi',key:'home',contents:[{type:'shortcode',shortcode:table.id,data:table}]}];
           assert.ok(readSeasonalTable(table));const keys=['logo_hat','christmas_lights','menu_background','pine_decoration','snowfall','promotion_gift'];
-          const result={scope:'isolated renderer fixture, not actual site or authenticated Visual Builder',source:'961bdf65716fc19062634aaacaf6810c74faec3d',checks:[]};
+          const result={scope:'isolated renderer fixture, not actual site or authenticated Visual Builder',source:'d1b4382d39ef7d22e3d5e14bce357405330d10eb',checks:[]};
           mkdirSync('seasonal-qa',{recursive:true});
-          for(const path of ['src/astro/components/Seasonal/ChristmasEffect.astro','src/astro/tablepress/Seasonal_theme_00.astro','src/astro/components/Layout/Header.astro','src/astro/tablepress/Home_00.astro','src/astro/pages/HomePage.astro','src/astro/components/Promotion/HotPromotionGift.astro','src/pages/esc-builder/preview/[pageId].astro']){
+          for(const path of ['src/astro/components/Seasonal/ChristmasEffect.astro','src/astro/tablepress/Seasonal_theme_00.astro','src/astro/components/Layout/Header.astro','src/astro/components/Layout/Layout.astro','src/astro/tablepress/Home_06.astro','src/astro/components/Promotion/SmartPromotionBanner.astro','src/astro/components/FooterSection.astro','src/astro/tablepress/Home_00.astro','src/astro/pages/HomePage.astro','src/astro/components/Promotion/HotPromotionGift.astro','src/pages/esc-builder/preview/[pageId].astro']){
            const source=readFileSync('source/'+path,'utf8');const out=await transform(source,{filename:path});
            assert.equal(out.diagnostics.filter(d=>d.severity===1).length,0,'Astro compile diagnostics: '+path);result.checks.push('COMPILE '+path);
           }
@@ -93,19 +94,31 @@ jobs:
             await p.locator('#main-header').evaluate(e=>e.classList.add('shadow-lg'));assert.deepEqual(await read(),normalScrolled);
             result.checks.push('menu shadow on/off/custom and scroll '+width+' PASS');await p.close();
            }
-           for(const width of [1440,390]){
+           const raw=readSeasonalTable(table).raw;
+           const seasonal=(scope,isHomepage,enabled=true)=>evaluateSeasonalTheme({...raw,enabled:true,activation_mode:'manual',display_scope:scope,effects:{...raw.effects,frosted_background:enabled}},{isHomepage,isMobile:false,prefersReducedMotion:false});
+           for(const width of [1440,390]) for(const isHomepage of [true,false]){
             const p=await browser.newPage({viewport:{width,height:800}});
-            const s={...desktop,effects:{...desktop.effects,frosted_background:true}};
-            const original='<style>section{position:relative;height:300px}.blob{position:absolute;width:30px;height:30px}</style><header id="main-header"></header><main id="main-content" data-esc-home-background><section data-tablepress-preview="home_00" style="background-color:#f7f9fb;background-image:linear-gradient(#fff,#ccc)"><div class="blob md:animate-blob"></div><div style="position:relative;z-index:10"><button>Tra cuu</button></div></section><section data-tablepress-preview="home_01">Transparent</section><div data-tablepress-preview="home_02"><section class="bg-surface-container-low">Service</section></div><section data-tablepress-preview="home_03" style="background:#ddd"><div id="card" style="background:#fff">Card</div></section><section data-tablepress-preview="home_05" style="background:#ddd">Partners</section><section data-tablepress-preview="home_06" style="background:#ddd">WebNext</section><section id="other" style="background-color:#fff">Other</section></main>';
+            const original='<style>section{min-height:100px}.bg-white{background-color:#fff}.bg-surface-container-low{background-color:#eee}.bg-gray-50{background-color:#fafafa}.bg-primary{background:#064481}.bg-gradient-to-r{background-image:linear-gradient(red,blue)}.blob{position:absolute;width:30px;height:30px}</style><div data-esc-seasonal-layout><header id="main-header" class="bg-white">Header</header><main id="main-content" '+(isHomepage?'data-esc-home-background':'class="bg-gray-50"')+'><section id="neutral" class="bg-white"><button id="search">Search</button><div id="card" class="bg-white rounded-xl">Card</div></section><section id="new" class="bg-surface-container-low">New section</section><div data-tablepress-preview="demo"><section id="wrapped" class="bg-white">Wrapped</section></div><section id="banner" data-esc-frosted-surface="neutral" class="bg-white">Banner<div id="banner-image" style="background-image:linear-gradient(red,blue)">Image</div></section><section id="brand" class="bg-primary">Brand</section><section id="special" class="bg-white bg-gradient-to-r">Gradient</section><section id="inline" class="bg-white" style="background-image:linear-gradient(red,blue)">Custom</section><section id="sticky" class="bg-white sticky">Sticky</section><section id="contact" data-esc-frosted-preserve class="bg-white">Contact</section>'+(isHomepage?'<section id="hero" data-esc-frosted-surface="hero" style="background-color:#f7f9fb;background-image:linear-gradient(#fff,#ccc)"><div class="blob md:animate-blob"></div>Hero</section>':'')+'</main><footer id="footer" class="bg-white">Footer</footer></div>';
             await p.setContent(original);
-            const read=()=>p.locator('section[data-tablepress-preview="home_00"]').evaluate(e=>({color:getComputedStyle(e).backgroundColor,image:getComputedStyle(e).backgroundImage,blob:getComputedStyle(e.querySelector('.blob')).display,height:e.getBoundingClientRect().height}));
-            const normal=await read();const other=await p.locator('#other').evaluate(e=>getComputedStyle(e).backgroundColor);
-            await p.locator('#main-header').evaluate((e,markup)=>e.innerHTML=markup,renderChristmasEffect('frosted_background',s));
-            const on=await read();assert.equal(on.color,'rgb(229, 241, 250)');assert.equal(on.blob,'none');assert.equal(on.height,normal.height);assert.ok(on.image.includes('data:image/svg+xml'));assert.ok(on.image.includes('linear-gradient'));for(const selector of ['#main-content','[data-tablepress-preview="home_02"] > section','section[data-tablepress-preview="home_03"]','section[data-tablepress-preview="home_05"]','section[data-tablepress-preview="home_06"]'])assert.ok((await p.locator(selector).evaluate(e=>getComputedStyle(e).backgroundImage)).includes('data:image/svg+xml'),selector);assert.equal(await p.locator('#card').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 255, 255)');assert.equal(await p.locator('section[data-tablepress-preview="home_01"]').evaluate(e=>getComputedStyle(e).backgroundImage),'none');await p.screenshot({path:'seasonal-qa/frosted-'+width+'.png',fullPage:true});assert.equal(await p.locator('#other').evaluate(e=>getComputedStyle(e).backgroundColor),other);
-            await p.locator('button').click();
-            await p.locator('#main-header').evaluate(e=>e.replaceChildren());assert.deepEqual(await read(),normal);assert.equal(await p.locator('#main-content').evaluate(e=>getComputedStyle(e).backgroundImage),'none');assert.equal(await p.locator('section[data-tablepress-preview="home_03"]').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(221, 221, 221)');
-            assert.equal(renderChristmasEffect('frosted_background',{...s,effects:{...s.effects,frosted_background:false}}),'');
-            result.checks.push('frosted static on/off and layout '+width+' PASS');await p.close();
+            const targets='#main-content,#neutral,#new,#wrapped,#banner,#card,#brand,#special,#inline,#sticky,#contact,#footer,#main-header,#banner-image'+(isHomepage?',#hero':'');
+            const read=()=>p.locator(targets).evaluateAll(es=>Object.fromEntries(es.map(e=>{const c=getComputedStyle(e);return [e.id,{color:c.backgroundColor,image:c.backgroundImage,bounds:e.getBoundingClientRect().toJSON(),font:c.fontSize,text:c.color}]})));
+            const normal=await read();
+            let requests=0;p.on('request',()=>requests++);
+            const set=async state=>{await p.locator('[data-esc-seasonal-layout]').evaluate((e,markup)=>{e.querySelector('#frost-test')?.remove();const host=document.createElement('span');host.id='frost-test';host.style.display='contents';host.innerHTML=markup;e.appendChild(host)},renderChristmasEffect('frosted_background',state))};
+            await set(seasonal('homepage',isHomepage));
+            if(!isHomepage)assert.deepEqual(await read(),normal,'homepage scope leaks');
+            await set(seasonal('sitewide',isHomepage));
+            const on=await read();
+            for(const id of ['main-content','neutral','new','wrapped','banner',...(isHomepage?['hero']:[])])assert.ok(on[id].image.includes('data:image/svg+xml'),id);
+            for(const id of ['card','brand','special','inline','sticky','contact','footer','main-header','banner-image'])assert.deepEqual(on[id],normal[id],id+' must stay unchanged');
+            for(const id of Object.keys(normal)){assert.deepEqual(on[id].bounds,normal[id].bounds,id);assert.equal(on[id].font,normal[id].font);assert.equal(on[id].text,normal[id].text)}
+            await p.locator('#search').click();
+            assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+            assert.equal(requests,0);
+            await p.screenshot({path:'seasonal-qa/frosted-'+(isHomepage?'home':'interior')+'-'+width+'.png',fullPage:true});
+            await set(seasonal('sitewide',isHomepage,false));assert.deepEqual(await read(),normal,'off restores original');
+            await set(evaluateSeasonalTheme({...raw,enabled:false},{isHomepage}));assert.deepEqual(await read(),normal,'emergency off');
+            result.checks.push('global frost scope, special surface protection, exact restoration '+width+' home='+isHomepage+' PASS');await p.close();
            }
           }finally{await browser.close();}
           writeFileSync('seasonal-qa/result.json',JSON.stringify(result,null,2));console.log('SEASONAL_SOURCE_QA '+JSON.stringify(result));

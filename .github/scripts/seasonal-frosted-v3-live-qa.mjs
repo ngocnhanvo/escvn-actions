@@ -77,6 +77,8 @@ try {
   await page.screenshot({path:out+'/home-on.png'});
   await toggle.uncheck();await homeMarker.waitFor({state:'detached',timeout:15000});
   assert.deepEqual(await snap(home),off,'Off did not restore background');
+  const reset=page.locator('#esc-vb-seasonal-reset');
+  if(await reset.isEnabled())await reset.click();
   await open.click();
   await home.locator('[data-esc-seasonal-preview-label]').waitFor({state:'detached',timeout:15000});
   assert.deepEqual(await snap(home),initial,'Cancel did not restore public state');

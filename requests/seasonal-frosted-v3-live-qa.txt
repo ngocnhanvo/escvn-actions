@@ -3,3 +3,4 @@ build_run=49241622138
 baseline_run=49241382521
 mode=read-only
 retry=public-banner-check
+retry=reset-and-metrics

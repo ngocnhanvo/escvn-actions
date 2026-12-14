@@ -1,0 +1,42 @@
+name: Domain page Frosted audit
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/seasonal-domain-surface-audit.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      options: --ipc=host
+    steps:
+      - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0
+      - name: Inspect actual domain page surfaces
+        run: |
+          mkdir -p evidence
+          node --input-type=module <<'NODE'
+          import {chromium} from 'playwright';
+          const b=await chromium.launch();
+          try{
+            for(const width of [1366,390]){
+              const p=await b.newPage({viewport:{width,height:900},reducedMotion:'reduce'});
+              const response=await p.goto('https://esc.vn/dang-ky-ten-mien',{waitUntil:'domcontentloaded',timeout:45000});
+              await p.evaluate(()=>document.fonts.ready);
+              const rows=await p.locator('main#main-content').evaluate(e=>[e,...e.querySelectorAll('section,article,div,span,form')].map(n=>{
+                const c=getComputedStyle(n),r=n.getBoundingClientRect();
+                const ancestors=[];let a=n;while(a&&a!==e&&ancestors.length<12){ancestors.push(a.tagName+(a.id?'#'+a.id:'')+(typeof a.className==='string'&&a.className?' '+a.className.slice(0,130):''));a=a.parentElement;}
+                return {tag:n.tagName,id:n.id,cls:typeof n.className==='string'?n.className.slice(0,250):'',style:n.getAttribute('style')?.slice(0,350),mark:n.getAttribute('data-esc-frosted-surface'),table:n.getAttribute('data-tablepress-preview'),bg:c.backgroundColor,img:c.backgroundImage.startsWith('url("data:image/svg+xml')?'FROST':c.backgroundImage.slice(0,160),w:Math.round(r.width),h:Math.round(r.height),y:Math.round(r.top+scrollY),depth:ancestors.length,ancestors};}).filter(x=>x.w>innerWidth*.65&&x.h>30&&(x.bg!=='rgba(0, 0, 0, 0)'||x.img!=='none'||x.mark||x.depth<=2)).slice(0,48));
+              console.log('DOMAIN_SURFACES '+JSON.stringify({width,status:response.status(),frosted:await p.locator('.esc-xmas-frosted-bg').count(),rows}));
+              await p.screenshot({path:'evidence/domain-'+width+'.png',animations:'disabled',fullPage:true});await p.close();
+            }
+          }finally{await b.close()}
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: domain-frosted-audit
+          path: evidence/
+          retention-days: 7

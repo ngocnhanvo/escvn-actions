@@ -45,7 +45,7 @@ jobs:
               const off=await snapshot();
               const style=await p.addStyleTag({content:css});
               const on=await snapshot();
-              assert.ok(on[0].image.includes('data:image/svg+xml'),path+' canvas');
+              assert.ok(on.find(x=>x.id==='main-content')?.image.includes('data:image/svg+xml'),path+' canvas');
               assert.equal(on.length,off.length);
               let editor=0,protectedCount=0;
               for(let i=0;i<off.length;i++){

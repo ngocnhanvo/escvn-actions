@@ -59,7 +59,7 @@ try{
 
   async function chooseImage(key){
     await page.locator('[data-seasonal-media-pick="'+key+'"]').click();
-    const modal=page.locator('.media-modal');
+    const modal=page.locator('.media-modal:visible').last();
     await modal.waitFor({state:'visible',timeout:20000});
     assert.ok(await modal.locator('.media-router .media-menu-item').count()>=2,
       'WordPress Media Library must expose upload and library routes');

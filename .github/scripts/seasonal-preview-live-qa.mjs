@@ -67,9 +67,10 @@ try {
   const hatBox=await draftHat.boundingBox();
   assert.ok(logoBox&&hatBox,'Missing logo/hat geometry');
   const hatCenterFromLogoLeft=(hatBox.x-logoBox.x)+(hatBox.width/2);
-  assert.ok(hatCenterFromLogoLeft>10 && hatCenterFromLogoLeft<40,
-    'Santa hat must sit over the left ESC e glyph, not the right side of the logo');
-  assert.ok(hatBox.y-logoBox.y<14,'Santa hat must stay on the top of the e glyph');
+  assert.ok(hatCenterFromLogoLeft>=28 && hatCenterFromLogoLeft<=38,
+    'Santa hat center must sit over the top of the ESC e glyph');
+  assert.ok(hatBox.y<=logoBox.y,
+    'Santa hat must rise above the logo top edge, matching the approved arrow position');
   result.checks.hatOnLetterE='PASS';
   result.checks.unsavedPreviewVisible='PASS';
   result.checks.artMatchesProduction='PASS';

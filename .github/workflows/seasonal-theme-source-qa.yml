@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-astro
-          ref: d1b4382d39ef7d22e3d5e14bce357405330d10eb
+          ref: 34999d7ae30777e43a66f2376710b0bff6987629
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: source
           persist-credentials: false
@@ -42,7 +42,7 @@ jobs:
           const table={id:'seasonal_theme_00',meta:{api:''},items:SEASONAL_KEYS.map((key,i)=>({key,value:values[i]}))};
           const pages=[{id:1,lang:'vi',key:'home',contents:[{type:'shortcode',shortcode:table.id,data:table}]}];
           assert.ok(readSeasonalTable(table));const keys=['logo_hat','christmas_lights','menu_background','pine_decoration','snowfall','promotion_gift'];
-          const result={scope:'isolated renderer fixture, not actual site or authenticated Visual Builder',source:'d1b4382d39ef7d22e3d5e14bce357405330d10eb',checks:[]};
+          const result={scope:'isolated renderer fixture, not actual site or authenticated Visual Builder',source:'34999d7ae30777e43a66f2376710b0bff6987629',checks:[]};
           mkdirSync('seasonal-qa',{recursive:true});
           for(const path of ['src/astro/components/Seasonal/ChristmasEffect.astro','src/astro/tablepress/Seasonal_theme_00.astro','src/astro/components/Layout/Header.astro','src/astro/components/Layout/Layout.astro','src/astro/tablepress/Home_06.astro','src/astro/components/Promotion/SmartPromotionBanner.astro','src/astro/components/FooterSection.astro','src/astro/tablepress/Home_00.astro','src/astro/pages/HomePage.astro','src/astro/components/Promotion/HotPromotionGift.astro','src/pages/esc-builder/preview/[pageId].astro']){
            const source=readFileSync('source/'+path,'utf8');const out=await transform(source,{filename:path});
@@ -98,9 +98,9 @@ jobs:
            const seasonal=(scope,isHomepage,enabled=true)=>evaluateSeasonalTheme({...raw,enabled:true,activation_mode:'manual',display_scope:scope,effects:{...raw.effects,frosted_background:enabled}},{isHomepage,isMobile:false,prefersReducedMotion:false});
            for(const width of [1440,390]) for(const isHomepage of [true,false]){
             const p=await browser.newPage({viewport:{width,height:800}});
-            const original='<style>section{min-height:100px}.bg-white{background-color:#fff}.bg-surface-container-low{background-color:#eee}.bg-gray-50{background-color:#fafafa}.bg-primary{background:#064481}.bg-gradient-to-r{background-image:linear-gradient(red,blue)}.blob{position:absolute;width:30px;height:30px}</style><div data-esc-seasonal-layout><header id="main-header" class="bg-white">Header</header><main id="main-content" '+(isHomepage?'data-esc-home-background':'class="bg-gray-50"')+'><section id="neutral" class="bg-white"><button id="search">Search</button><div id="card" class="bg-white rounded-xl">Card</div></section><section id="new" class="bg-surface-container-low">New section</section><div data-tablepress-preview="demo"><section id="wrapped" class="bg-white">Wrapped</section></div><section id="banner" data-esc-frosted-surface="neutral" class="bg-white">Banner<div id="banner-image" style="background-image:linear-gradient(red,blue)">Image</div></section><section id="brand" class="bg-primary">Brand</section><section id="special" class="bg-white bg-gradient-to-r">Gradient</section><section id="inline" class="bg-white" style="background-image:linear-gradient(red,blue)">Custom</section><section id="sticky" class="bg-white sticky">Sticky</section><section id="contact" data-esc-frosted-preserve class="bg-white">Contact</section>'+(isHomepage?'<section id="hero" data-esc-frosted-surface="hero" style="background-color:#f7f9fb;background-image:linear-gradient(#fff,#ccc)"><div class="blob md:animate-blob"></div>Hero</section>':'')+'</main><footer id="footer" class="bg-white">Footer</footer></div>';
+            const original='<style>section{min-height:100px}.bg-white{background-color:#fff}.bg-surface-container-low{background-color:#eee}.bg-gray-50{background-color:#fafafa}.bg-primary{background:#064481}.bg-gradient-to-r{background-image:linear-gradient(red,blue)}.blob{position:absolute;width:30px;height:30px}</style><div data-esc-seasonal-layout><header id="main-header" class="bg-white">Header</header><main id="main-content" '+(isHomepage?'data-esc-home-background':'class="bg-gray-50"')+'><section id="neutral" class="bg-white"><button id="search">Search</button><div id="card" class="bg-white rounded-xl">Card</div></section><section id="new" class="bg-surface-container-low">New section</section><div data-tablepress-preview="demo"><section id="wrapped" class="bg-white">Wrapped</section></div><section id="banner" data-esc-frosted-surface="neutral" class="bg-white">Banner<div id="banner-image" style="background-image:linear-gradient(red,blue)">Image</div></section><section><div class="article-content"><div><div id="editor" style="color: #1a202c; background: linear-gradient(135deg, #f7fafc 0%, #edf2f7 100%); padding: 60px 0;"><div id="editor-card" style="background: #ffffff; border-radius: 16px; padding: 20px;">Card</div></div><div id="editor-custom" style="background: linear-gradient(135deg, #123456 0%, #abcabc 100%);">Custom</div></div></div></section><section id="brand" class="bg-primary">Brand</section><section id="special" class="bg-white bg-gradient-to-r">Gradient</section><section id="inline" class="bg-white" style="background-image:linear-gradient(red,blue)">Custom</section><section id="sticky" class="bg-white sticky">Sticky</section><section id="contact" data-esc-frosted-preserve class="bg-white">Contact</section>'+(isHomepage?'<section id="hero" data-esc-frosted-surface="hero" style="background-color:#f7f9fb;background-image:linear-gradient(#fff,#ccc)"><div class="blob md:animate-blob"></div>Hero</section>':'')+'</main><footer id="footer" class="bg-white">Footer</footer></div>';
             await p.setContent(original);
-            const targets='#main-content,#neutral,#new,#wrapped,#banner,#card,#brand,#special,#inline,#sticky,#contact,#footer,#main-header,#banner-image'+(isHomepage?',#hero':'');
+            const targets='#main-content,#neutral,#new,#wrapped,#banner,#card,#brand,#special,#inline,#sticky,#contact,#footer,#main-header,#banner-image,#editor,#editor-card,#editor-custom'+(isHomepage?',#hero':'');
             const read=()=>p.locator(targets).evaluateAll(es=>Object.fromEntries(es.map(e=>{const c=getComputedStyle(e);return [e.id,{color:c.backgroundColor,image:c.backgroundImage,bounds:e.getBoundingClientRect().toJSON(),font:c.fontSize,text:c.color}]})));
             const normal=await read();
             let requests=0;p.on('request',()=>requests++);
@@ -109,8 +109,8 @@ jobs:
             if(!isHomepage)assert.deepEqual(await read(),normal,'homepage scope leaks');
             await set(seasonal('sitewide',isHomepage));
             const on=await read();
-            for(const id of ['main-content','neutral','new','wrapped','banner',...(isHomepage?['hero']:[])])assert.ok(on[id].image.includes('data:image/svg+xml'),id);
-            for(const id of ['card','brand','special','inline','sticky','contact','footer','main-header','banner-image'])assert.deepEqual(on[id],normal[id],id+' must stay unchanged');
+            assert.ok(on['main-content'].image.includes('data:image/svg+xml'),'one canvas');for(const id of ['neutral','new','wrapped','banner','editor',...(isHomepage?['hero']:[])]){assert.equal(on[id].image,'none',id+' no repeated tile');assert.equal(on[id].color,'rgba(0, 0, 0, 0)',id+' reveals canvas')}
+            for(const id of ['card','brand','special','inline','sticky','contact','footer','main-header','banner-image','editor-card','editor-custom'])assert.deepEqual(on[id],normal[id],id+' must stay unchanged');
             for(const id of Object.keys(normal)){assert.deepEqual(on[id].bounds,normal[id].bounds,id);assert.equal(on[id].font,normal[id].font);assert.equal(on[id].text,normal[id].text)}
             await p.locator('#search').click();
             assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);

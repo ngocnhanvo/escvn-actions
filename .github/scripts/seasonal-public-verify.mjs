@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
-const result={url:'https://esc.vn/',checks:{}};
+const result={url:'https://esc.vn/',targetAstroSha:'fa5d8994ce3951a287e77a74ddfe2d290ca8f5fb',checks:{}};
 const browser=await chromium.launch({headless:true});
 try{
   const context=await browser.newContext({viewport:{width:1365,height:768}});

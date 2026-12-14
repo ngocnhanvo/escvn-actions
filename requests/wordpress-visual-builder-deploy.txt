@@ -1,2 +1,2 @@
-source_sha=6da818c7ce54dde90e0544e43817dda11983c223
-reason=normalize Seasonal Media Library URLs
+source_sha=b5d093a0b34ca8435d6fdd1025496ff05c5ce9e0
+reason=seasonal config fresh build policy

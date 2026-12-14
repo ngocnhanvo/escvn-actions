@@ -1,4 +1,4 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Publish Frosted Christmas preview support, default off
-astro_sha=b816766a225d90fec1f57d68f8c2c25f98610e37
+reason=Publish static snowflake homepage backgrounds V2
+astro_sha=961bdf65716fc19062634aaacaf6810c74faec3d
 force=1

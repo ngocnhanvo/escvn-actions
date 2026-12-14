@@ -39,7 +39,12 @@ try{
     end_at:values.end_at,
     timezone:values.timezone,
     display_scope:values.display_scope,
+    logo_hat:values['effects.logo_hat'],
+    christmas_lights:values['effects.christmas_lights'],
     menu_background:values['effects.menu_background'],
+    pine_decoration:values['effects.pine_decoration'],
+    snowfall:values['effects.snowfall'],
+    promotion_gift:values['effects.promotion_gift'],
     menu_background_url:values['assets.menu_background_url']
   };
   console.log('SEASONAL_CONFIG_READ '+JSON.stringify(out));

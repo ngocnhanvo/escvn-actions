@@ -5,6 +5,7 @@ import {mkdirSync,writeFileSync} from 'node:fs';
 const HOST='https://admin.esc.vn';
 const result={scope:'Seasonal custom image Media Library QA; draft-only, no CMS save',
   targetAstroSha:'f511e2adcf23500084b171db35d433255ffe8d0f',
+  targetPhpSha:'6da818c7ce54dde90e0544e43817dda11983c223',
   checks:{},mutationRequests:0,cleanup_remaining:0,selected:{}};
 mkdirSync('seasonal-media-evidence',{recursive:true});
 const browser=await chromium.launch({headless:true});

@@ -21,7 +21,17 @@ try{
     if(!r.ok) throw new Error('TablePress '+r.status);
     return r.json();
   });
-  const values=Object.fromEntries((table.items||[]).slice(1).map(row=>[row?.[0],row?.[1]]));
+  out.tableShape={
+    keys:Object.keys(table),
+    itemsType:Array.isArray(table.items)?'array':typeof table.items,
+    dataType:Array.isArray(table.data)?'array':typeof table.data,
+    itemsLength:Array.isArray(table.items)?table.items.length:null,
+    dataLength:Array.isArray(table.data)?table.data.length:null,
+    itemsPreview:Array.isArray(table.items)?table.items.slice(0,4):null,
+    dataPreview:Array.isArray(table.data)?table.data.slice(0,4):null
+  };
+  const rows=Array.isArray(table.data)?table.data:(Array.isArray(table.items)?table.items:[]);
+  const values=Object.fromEntries(rows.slice(1).filter(row=>Array.isArray(row)&&row.length>=2).map(row=>[row[0],row[1]]));
   out.values={
     enabled:values.enabled,
     activation_mode:values.activation_mode,

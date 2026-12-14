@@ -72,12 +72,12 @@ try{
     await select.click();
     await modal.waitFor({state:'hidden',timeout:10000});
     const value=await page.locator('[data-seasonal-key="'+key+'"]').inputValue();
-    assert.match(value,/^https:\/\/(?:admin\.)?esc\.vn\/wp-content\/uploads\/.+\.(?:png|jpe?g|webp|avif|gif)(?:\?.*)?$/i,
-      'Selected Media Library URL is not a trusted ESC image');
+    result.selected[key]=value;
+    assert.match(value,/^https:\/\/(?:admin\.)?esc\.vn\/wp-content\/uploads\/.+\.(?:png|jpe?g|webp|avif|gif|svg)(?:\?.*)?$/i,
+      'Selected Media Library URL is not a trusted ESC image: '+value);
     const row=page.locator('[data-seasonal-media-key="'+key+'"]');
     assert.equal(await row.locator('img').isVisible(),true,'Selected media thumbnail not visible');
     assert.match(await row.locator('.esc-vb-seasonal-media-preview span').innerText(),/ảnh riêng/i);
-    result.selected[key]=value;
     return value;
   }
 

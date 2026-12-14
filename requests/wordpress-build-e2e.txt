@@ -1,4 +1,4 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Publish static snowflake homepage backgrounds V2
-astro_sha=961bdf65716fc19062634aaacaf6810c74faec3d
+reason=Publish global Frosted Christmas V3 safe scope
+astro_sha=d1b4382d39ef7d22e3d5e14bce357405330d10eb
 force=1

@@ -1,2 +1,2 @@
-source_sha=6d504826036e5ada944620ed22ff6da1fcacec10
-reason=seasonal custom image uploads
+source_sha=6da818c7ce54dde90e0544e43817dda11983c223
+reason=normalize Seasonal Media Library URLs

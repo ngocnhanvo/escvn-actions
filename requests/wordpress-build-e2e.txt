@@ -1,4 +1,4 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Soften Seasonal Theme header shadow
-astro_sha=3dc4164d39a7aa23f87a647f58828502499b702a
+reason=Publish Frosted Christmas preview support, default off
+astro_sha=b816766a225d90fec1f57d68f8c2c25f98610e37
 force=1

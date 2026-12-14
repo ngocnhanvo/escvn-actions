@@ -70,7 +70,7 @@ try{
     await select.waitFor({state:'visible',timeout:10000});
     assert.equal(await select.isEnabled(),true,'Media select button disabled');
     await select.click();
-    await modal.waitFor({state:'detached',timeout:10000});
+    await modal.waitFor({state:'hidden',timeout:10000});
     const value=await page.locator('[data-seasonal-key="'+key+'"]').inputValue();
     assert.match(value,/^https:\/\/(?:admin\.)?esc\.vn\/wp-content\/uploads\/.+\.(?:png|jpe?g|webp|avif|gif)(?:\?.*)?$/i,
       'Selected Media Library URL is not a trusted ESC image');

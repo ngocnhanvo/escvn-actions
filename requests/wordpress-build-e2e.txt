@@ -1,4 +1,4 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Enlarge Santa hat on ESC logo
-astro_sha=15975cbd1d351850189546a88d5e4c0a1a254759
+reason=Soften Seasonal Theme header shadow
+astro_sha=3dc4164d39a7aa23f87a647f58828502499b702a
 force=1

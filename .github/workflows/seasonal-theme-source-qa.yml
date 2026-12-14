@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-astro
-          ref: 15975cbd1d351850189546a88d5e4c0a1a254759
+          ref: 3dc4164d39a7aa23f87a647f58828502499b702a
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: source
           persist-credentials: false
@@ -41,7 +41,7 @@ jobs:
           const table={id:'seasonal_theme_00',meta:{api:''},items:SEASONAL_KEYS.map((key,i)=>({key,value:values[i]}))};
           const pages=[{id:1,lang:'vi',key:'home',contents:[{type:'shortcode',shortcode:table.id,data:table}]}];
           assert.ok(readSeasonalTable(table));const keys=['logo_hat','christmas_lights','menu_background','pine_decoration','snowfall','promotion_gift'];
-          const result={scope:'isolated renderer fixture, not actual site or authenticated Visual Builder',source:'15975cbd1d351850189546a88d5e4c0a1a254759',checks:[]};
+          const result={scope:'isolated renderer fixture, not actual site or authenticated Visual Builder',source:'3dc4164d39a7aa23f87a647f58828502499b702a',checks:[]};
           mkdirSync('seasonal-qa',{recursive:true});
           for(const path of ['src/astro/components/Seasonal/ChristmasEffect.astro','src/astro/tablepress/Seasonal_theme_00.astro','src/astro/components/Layout/Header.astro','src/astro/tablepress/Home_00.astro','src/astro/components/Promotion/HotPromotionGift.astro','src/pages/esc-builder/preview/[pageId].astro']){
            const source=readFileSync('source/'+path,'utf8');const out=await transform(source,{filename:path});
@@ -70,6 +70,28 @@ jobs:
             if(name==='desktop'){assert.equal(await snow.isVisible(),true);assert.equal(await snow.locator('i').count(),8);assert.equal(await snow.locator('i').first().evaluate(e=>getComputedStyle(e).animationDuration),'5s');}
             else assert.equal(await snow.isVisible(),false);
             assert.equal(requests,0);await p.screenshot({path:'seasonal-qa/'+name+'.png'});result.checks.push(name+' fixture PASS');await context.close();
+           }
+           for(const width of [1440,390]){
+            const p=await browser.newPage({viewport:{width,height:800}});
+            const css='<style>#main-header{position:sticky;top:0;height:80px;border-bottom:1px solid #ccc}.shadow-lg{box-shadow:0 10px 15px rgba(0,0,0,.2)}</style>';
+            const on={...desktop,effects:{...desktop.effects,menu_background:true}};
+            const off={...on,effects:{...on.effects,menu_background:false}};
+            const fixture=s=>css+'<header id="main-header">Menu'+renderChristmasEffect('menu_background',s)+'</header><main style="height:2000px">Content</main>';
+            const read=()=>p.locator('#main-header').evaluate(e=>({shadow:getComputedStyle(e).boxShadow,border:getComputedStyle(e).borderBottomColor,borderWidth:getComputedStyle(e).borderBottomWidth,height:e.getBoundingClientRect().height}));
+            await p.setContent(fixture(off));const normal=await read();
+            await p.locator('#main-header').evaluate(e=>e.classList.add('shadow-lg'));const normalScrolled=await read();
+            assert.notEqual(normalScrolled.shadow,'none');
+            for(const s of [on,{...on,assets:{...on.assets,menu_background_url:'https://admin.esc.vn/wp-content/uploads/2026/12/custom-menu.webp'}}]){
+             await p.route('https://admin.esc.vn/**',r=>r.abort());
+             await p.setContent(fixture(s));const seasonal=await read();
+             assert.deepEqual(seasonal,{shadow:'none',border:'rgb(226, 232, 240)',borderWidth:'1px',height:normal.height});
+             await p.evaluate(()=>{window.scrollTo(0,300);document.getElementById('main-header').classList.add('shadow-lg')});
+             const scrolled=await read();assert.equal(scrolled.shadow,'rgba(15, 23, 42, 0.08) 0px 1px 3px 0px');assert.equal(scrolled.height,normal.height);
+             await p.locator('#main-header').evaluate(e=>e.classList.remove('shadow-lg'));assert.deepEqual(await read(),seasonal);
+            }
+            await p.setContent(fixture(off));assert.deepEqual(await read(),normal);
+            await p.locator('#main-header').evaluate(e=>e.classList.add('shadow-lg'));assert.deepEqual(await read(),normalScrolled);
+            result.checks.push('menu shadow on/off/custom and scroll '+width+' PASS');await p.close();
            }
           }finally{await browser.close();}
           writeFileSync('seasonal-qa/result.json',JSON.stringify(result,null,2));console.log('SEASONAL_SOURCE_QA '+JSON.stringify(result));

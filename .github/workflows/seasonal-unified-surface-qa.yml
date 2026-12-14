@@ -1,0 +1,31 @@
+name: Unified Frosted surface QA
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/seasonal-unified-surface-qa.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      options: --ipc=host
+    steps:
+      - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0
+      - name: Inspect public background boundaries
+        run: |
+          node --input-type=module <<'NODE'
+          import {chromium} from 'playwright';
+          const b=await chromium.launch();
+          try{
+            for(const path of ['/bao-ve-ten-mien','/','/google-workspace','/khuyen-mai']){
+              const p=await b.newPage({viewport:{width:1366,height:768}});
+              await p.goto('https://esc.vn'+path,{waitUntil:'domcontentloaded',timeout:45000});
+              const rows=await p.locator('main#main-content').evaluate(e=>[e,...e.querySelectorAll('section,article,div')].map(n=>{
+                const c=getComputedStyle(n),r=n.getBoundingClientRect();return {tag:n.tagName,id:n.id,cls:typeof n.className==='string'?n.className.slice(0,200):'',style:n.getAttribute('style')?.slice(0,200),mark:n.getAttribute('data-esc-frosted-surface'),bg:c.backgroundColor,img:c.backgroundImage.startsWith('url("data:image/svg+xml')?'FROST':c.backgroundImage.slice(0,100),w:Math.round(r.width),h:Math.round(r.height),parent:n.parentElement?.tagName,depth:(()=>{let d=0;while(n&&n!==e){n=n.parentElement;d++}return d})()};}).filter(x=>x.w>850&&x.h>50&&x.depth<8&& (x.bg!=='rgba(0, 0, 0, 0)'||x.img!=='none'||x.depth<=2)).slice(0,36));
+              console.log('SURFACES '+path+' '+JSON.stringify(rows));await p.close();
+            }
+          }finally{await b.close()}
+          NODE

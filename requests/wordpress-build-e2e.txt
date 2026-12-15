@@ -1,4 +1,4 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Publish compact contact bar
-astro_sha=7842dce9719ff6c1786361cf8c51fc0b96a1f49b
+reason=Raise homepage domain content
+astro_sha=605aac31856181d7aece471b0c01d158c5e66315
 force=1

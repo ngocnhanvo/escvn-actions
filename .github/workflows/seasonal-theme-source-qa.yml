@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-astro
-          ref: 946ad4bc3eb2745e9bd22ef1a4bd51b2bbee5aa5
+          ref: eaee4b6556de35abf93125ad94b4d58e6e8105fb
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: source
           persist-credentials: false
@@ -41,8 +41,8 @@ jobs:
           const values=['1','false','christmas','manual','','','Asia/Ho_Chi_Minh','homepage','true','true','false','true','true','true','','','','false','true','8','5','false'];
           const table={id:'seasonal_theme_00',meta:{api:''},items:SEASONAL_KEYS.map((key,i)=>({key,value:values[i]}))};
           const pages=[{id:1,lang:'vi',key:'home',contents:[{type:'shortcode',shortcode:table.id,data:table}]}];
-          assert.ok(readSeasonalTable(table));const keys=['logo_hat','christmas_lights','menu_background','pine_decoration','snowfall','promotion_gift'];
-          const result={scope:'isolated renderer fixture, not actual site or authenticated Visual Builder',source:'946ad4bc3eb2745e9bd22ef1a4bd51b2bbee5aa5',checks:[]};
+          assert.ok(readSeasonalTable(table));const keys=['logo_hat','menu_background','pine_decoration','frosted_background'];
+          const result={scope:'isolated renderer fixture, not actual site or authenticated Visual Builder',source:'eaee4b6556de35abf93125ad94b4d58e6e8105fb',checks:[]};
           mkdirSync('seasonal-qa',{recursive:true});
           for(const path of ['src/astro/components/Seasonal/ChristmasEffect.astro','src/astro/tablepress/Seasonal_theme_00.astro','src/astro/components/Layout/Header.astro','src/astro/components/Layout/Layout.astro','src/astro/tablepress/Home_06.astro','src/astro/components/Promotion/SmartPromotionBanner.astro','src/astro/components/FooterSection.astro','src/astro/tablepress/Home_00.astro','src/astro/pages/HomePage.astro','src/astro/components/Promotion/HotPromotionGift.astro','src/pages/esc-builder/preview/[pageId].astro']){
            const source=readFileSync('source/'+path,'utf8');const out=await transform(source,{filename:path});
@@ -68,8 +68,7 @@ jobs:
             assert.deepEqual(hat,{width:name==='mobile'?30:36,top:-10,left:20});
             await p.locator('#search').click();await p.locator('#gift').click();await p.locator('#logo').click();
             const snow=p.locator('.esc-xmas-snow');
-            if(name==='desktop'){assert.equal(await snow.isVisible(),true);assert.equal(await snow.locator('i').count(),8);assert.equal(await snow.locator('i').first().evaluate(e=>getComputedStyle(e).animationDuration),'5s');}
-            else assert.equal(await snow.isVisible(),false);
+            assert.equal(await snow.count(),0);assert.equal(await p.locator('.esc-xmas-lights,.esc-xmas-gift').count(),0);
             assert.equal(requests,0);await p.screenshot({path:'seasonal-qa/'+name+'.png'});result.checks.push(name+' fixture PASS');await context.close();
            }
            for(const width of [1440,390]){

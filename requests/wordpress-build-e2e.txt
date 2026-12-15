@@ -1,4 +1,4 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Publish retired seasonal effects and simplified controls
-astro_sha=bf637035a2b44ff15a4a6c504d23559b5ba56290
+reason=Publish compact contact bar
+astro_sha=7842dce9719ff6c1786361cf8c51fc0b96a1f49b
 force=1

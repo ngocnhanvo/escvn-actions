@@ -1,4 +1,4 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Raise homepage domain content
-astro_sha=605aac31856181d7aece471b0c01d158c5e66315
+reason=Raise homepage domain content further
+astro_sha=bb49ef1dc4c52771207ab61659c03f179c3c68af
 force=1

@@ -1,4 +1,4 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Raise homepage domain content further
-astro_sha=bb49ef1dc4c52771207ab61659c03f179c3c68af
+reason=Reduce homepage hero spacing
+astro_sha=5ae67fbf21f171ebf2d97225101d33af54cb8d4e
 force=1

@@ -1,2 +1,2 @@
-source_sha=165ea0c72ec66a209b82173d4ea21475c91541c1
-reason=Frosted Christmas independent preview control
+source_sha=66158764e2f8a4a613b9865261b570b17e7874cf
+reason=Remove retired seasonal options and preserve legacy data

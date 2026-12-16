@@ -1,2 +1,2 @@
-Deploy ESC chat history schema repair and admin diagnostics
-source_sha=6320afdf8664a226a6e6e1fa2a66c4d004bf02bf
+Deploy ESC chat schema diagnostics after failed live storage QA
+source_sha=8831918e10d8962eeaf6407940305a90d2fd9172

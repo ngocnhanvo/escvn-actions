@@ -57,6 +57,10 @@ jobs:
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           php -l wp-content/mu-plugins/esc-agent.php
           php -l wp-content/mu-plugins/esc-agent/src/Core/Context.php
+          php -l wp-content/mu-plugins/esc-agent/src/Core/ConversationAudit.php
+          php -l wp-content/mu-plugins/esc-zz-agent-conversations.php
+          php -l wp-content/mu-plugins/esc-zz-agent-llm-manager.php
+          php -l wp-content/mu-plugins/tests/esc-agent-conversation-admin-regression.php
           php -l wp-content/mu-plugins/esc-agent/src/Core/Agent.php
           php -l wp-content/mu-plugins/esc-agent/src/Core/Planner.php
           php -l wp-content/mu-plugins/esc-agent/src/Core/SkillExecutor.php
@@ -75,6 +79,7 @@ jobs:
           php -l wp-content/mu-plugins/tests/esc-product-spec-extractor-regression.php
           php -l wp-content/mu-plugins/tests/esc-product-detail-lookup-regression.php
           php -l wp-content/mu-plugins/tests/esc-promotion-skill-regression.php
+          php wp-content/mu-plugins/tests/esc-agent-conversation-admin-regression.php
           php wp-content/mu-plugins/tests/esc-domain-agent-regression.php
           php wp-content/mu-plugins/tests/esc-rag-regression.php
           php wp-content/mu-plugins/tests/esc-agent-contextual-suggestions-regression.php
@@ -108,6 +113,9 @@ jobs:
           names = [
               'esc-agent.php',
               'esc-agent/src/Core/Context.php',
+              'esc-agent/src/Core/ConversationAudit.php',
+              'esc-zz-agent-conversations.php',
+              'esc-zz-agent-llm-manager.php',
               'esc-agent/src/Core/RagIndex.php',
               'esc-agent/src/Core/ProductSpecExtractor.php',
               'esc-agent/src/Core/SkillExecutor.php',
@@ -175,7 +183,7 @@ jobs:
                   if entry['backup']:
                       chdir(entry['relative'])
                       ftp.delete(entry['backup'])
-              print('ESC_RAG_FTPS=PASS published=' + str(len(published)) + ' verified_all=14')
+              print('ESC_RAG_FTPS=PASS published=' + str(len(published)) + ' verified_all=17')
           except Exception:
               for entry in reversed(published):
                   try:

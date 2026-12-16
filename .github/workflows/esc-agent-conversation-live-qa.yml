@@ -51,6 +51,8 @@ jobs:
               print('ESC_CHAT_ADMIN_MISSING_TABLES='+(','.join(tables) if tables else 'unresolved'))
               mysql_codes=re.findall(r'MySQL\s+\d+',html[start:start+1000])
               print('ESC_CHAT_ADMIN_MYSQL_CODES='+(','.join(mysql_codes) if mysql_codes else 'none'))
+              diagnostics=re.findall(r'(?:init_ran|init_not_run|init_registered|init_hook_missing|permission_denied|sql_syntax|sql_error|create_reported_success|unknown|invalid_create_sql)',html[start:start+1000])
+              print('ESC_CHAT_ADMIN_DIAGNOSTICS='+(','.join(diagnostics) if diagnostics else 'none'))
               raise SystemExit('ESC_CHAT_ADMIN_QA=FAIL storage_tables_missing')
           if 'Bảng dữ liệu Agent chưa được khởi tạo' in html:
               raise SystemExit('ESC_CHAT_ADMIN_QA=FAIL legacy_schema_warning')

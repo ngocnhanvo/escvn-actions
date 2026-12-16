@@ -1,2 +1,2 @@
-Deploy ESC conversation admin bootstrap to restore history listing
-source_sha=ed57046e711081b47e2d92baf0f929431d72dd10
+Deploy ESC conversation viewer popup in WordPress admin
+source_sha=7fe7ae4787e7abf3d93f1977b76ec83a611d0db0

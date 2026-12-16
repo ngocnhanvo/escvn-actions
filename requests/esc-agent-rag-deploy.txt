@@ -1,2 +1,2 @@
-Deploy ESC public AI conversation audit, admin history, soft-clear and LLM traces
-source_sha=44a86380fcab3c797066d50cfb1f2f771002d81a
+Deploy ESC chat history schema repair and admin diagnostics
+source_sha=6320afdf8664a226a6e6e1fa2a66c4d004bf02bf

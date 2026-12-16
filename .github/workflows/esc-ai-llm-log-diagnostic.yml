@@ -98,6 +98,10 @@ jobs:
                           counts['provider_exception_' + (match.group(1) if match else 'unknown')] += 1
                       elif '[ESC LLM] Existing agent retained:' in raw:
                           counts['router_unavailable'] += 1
+                      elif '[ESC_AGENT_SCHEMA] chat_table_create_failed' in raw:
+                          match = re.search(r'chat_table_create_failed ([A-Za-z0-9_]+)', raw)
+                          table = match.group(1) if match else 'unknown'
+                          counts['chat_schema_' + table] += 1
                       elif '[ESC_AGENT_ERROR]' in raw:
                           counts['agent_error'] += 1
                       elif 'PHP Fatal error' in raw:

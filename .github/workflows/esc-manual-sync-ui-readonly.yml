@@ -1,4 +1,4 @@
-name: ESC manual Secret sync button click QA
+name: ESC manual Secret sync button diagnostic (read only)
 on:
   push:
     branches: [main]
@@ -20,9 +20,8 @@ jobs:
         with:
           node-version: '24'
       - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.55.0
-      - name: Verify Secret sync button click and AJAX dispatch
+      - name: Inspect Secret sync button state and completed GitHub sync
         env:
-          ESC_SYNC_CLICK_QA: '1'
           WP_ADMIN_URL: ${{ secrets.WP_ADMIN_URL }}
           WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
           WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}

@@ -1,2 +1,2 @@
-Deploy ESC renewed multi-turn chat context and planner guard
-source_sha=72ec12ab1257202d4af8e889062e4c5e4e0b8166
+Deploy ESC admin AJAX conversation deletion and numeric pagination
+source_sha=22162f69b5626c5a04118b53b9fb35944f84696c

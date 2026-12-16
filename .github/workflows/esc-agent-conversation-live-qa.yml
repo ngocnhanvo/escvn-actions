@@ -58,6 +58,11 @@ jobs:
               raise SystemExit('ESC_CHAT_ADMIN_QA=FAIL legacy_schema_warning')
           if 'id="esc-agent-select-all"' not in html or 'Hội thoại AI ESC' not in html:
               raise SystemExit('ESC_CHAT_ADMIN_QA=UNAVAILABLE admin_login_or_access')
+          if ('id="esc-agent-modal"' not in html
+              or 'class="esc-agent-open-conversation"' not in html
+              or 'id="esc-agent-modal-hidden-toggle"' not in html
+              or 'new DOMParser()' not in html):
+              raise SystemExit('ESC_CHAT_MODAL_QA=FAIL popup_markup_not_rendered')
           sessions=len(re.findall(r'class="esc-agent-row-select"',html))
           if sessions < 1:
               raise SystemExit('ESC_CHAT_ADMIN_QA=FAIL no_stored_sessions')
@@ -67,6 +72,10 @@ jobs:
           detail=get(page+'&show_hidden=1&session='+ids[0])
           if 'Khách hỏi' not in detail and 'Trợ lý trả lời' not in detail:
               raise SystemExit('ESC_CHAT_ADMIN_QA=FAIL session_detail_not_visible')
+          if ('id="esc-agent-conversation-detail"' not in detail
+              or 'data-session="'+ids[0]+'"' not in detail):
+              raise SystemExit('ESC_CHAT_MODAL_QA=FAIL popup_detail_fragment_missing')
+          print('ESC_CHAT_MODAL_QA=PASS popup_markup=1 session_detail_fragment=1')
           normal=get(page)
           visible=len(re.findall(r'class="esc-agent-row-select"',normal))
           print('ESC_CHAT_ADMIN_DETAIL_QA=PASS session_messages_rendered=1 visible_sessions_on_first_page='+str(visible))

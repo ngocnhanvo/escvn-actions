@@ -1,4 +1,4 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Verify WordPress Build Website automatically synchronizes GitHub env before building
-astro_sha=7bcaf8542f2c975b7a0500979a4bedf886847166
+reason=Verify manual Secret to VPS button and quick normal WordPress build
+astro_sha=ffa73952a56b376dde94c06d9f8e10c712e29a7e
 force=1

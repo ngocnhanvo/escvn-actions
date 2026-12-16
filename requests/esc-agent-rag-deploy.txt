@@ -1,2 +1,2 @@
-Deploy ESC Agent configured LLM routing (strict provider selection)
-source_sha=82bd8f8bbda2892500efc5beabfc786ae14519a1
+Deploy ESC public AI conversation audit, admin history, soft-clear and LLM traces
+source_sha=44a86380fcab3c797066d50cfb1f2f771002d81a

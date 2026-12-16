@@ -46,8 +46,8 @@ jobs:
               response.read(1024)
           html=get(page+'&show_hidden=1')
           if 'Không thể đọc nhật ký: thiếu bảng' in html:
-              match=re.search(r'Không thể đọc nhật ký: thiếu bảng (.*?)\\. WordPress',html,re.S)
-              tables=re.findall(r'[A-Za-z0-9_]+esc_chat_(?:histories|clears)',match.group(1) if match else '')
+              start=html.index('Không thể đọc nhật ký: thiếu bảng')
+              tables=re.findall(r'[A-Za-z0-9_]+esc_chat_(?:histories|clears)',html[start:start+220])
               print('ESC_CHAT_ADMIN_MISSING_TABLES='+(','.join(tables) if tables else 'unresolved'))
               raise SystemExit('ESC_CHAT_ADMIN_QA=FAIL storage_tables_missing')
           if 'Bảng dữ liệu Agent chưa được khởi tạo' in html:

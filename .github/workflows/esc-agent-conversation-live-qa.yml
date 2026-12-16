@@ -20,9 +20,10 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import os, re
+          import os, re, json, secrets
           from http.cookiejar import CookieJar
           from urllib.parse import urlencode
+          from urllib.error import HTTPError
           from urllib.request import build_opener, HTTPCookieProcessor, Request
 
           user=os.environ.get('WP_ADMIN_USERNAME','')
@@ -84,6 +85,31 @@ jobs:
               if not page2_ids or page1_ids.intersection(page2_ids):
                   raise SystemExit('ESC_CHAT_AJAX_PAGER_QA=FAIL page_two_data_overlap')
           print('ESC_CHAT_AJAX_PAGER_QA=PASS total_sessions='+str(total)+' pages='+str(pages)+' numeric_navigation=1')
+          # Exercise the live admin AJAX endpoint only against a cryptographically
+          # unique non-existing session ID; never delete customer sessions in QA.
+          match=re.search(r'id="esc-agent-ajax-nonce"\s+value="([^"]+)"',html)
+          if not match:
+              raise SystemExit('ESC_CHAT_DELETE_AJAX_QA=FAIL nonce_missing')
+          fake='qa_nonexistent_'+secrets.token_hex(16)
+          endpoint=base+'/wp-admin/admin-ajax.php'
+          def ajax(nonce):
+              payload=urlencode({'action':'esc_agent_delete_conversations','nonce':nonce,'sessions[]':fake}).encode()
+              request=Request(endpoint,data=payload,headers={
+                  'Content-Type':'application/x-www-form-urlencoded',
+                  'User-Agent':'ESC-QA-ReadOnly/1.0'})
+              try:
+                  with opener.open(request,timeout=20) as response:
+                      return response.status, json.loads(response.read(10000))
+              except HTTPError as error:
+                  return error.code, json.loads(error.read(10000))
+          denied_status,denied=ajax('intentionally_invalid_nonce')
+          if denied_status != 403 or denied.get('success') is not False:
+              raise SystemExit('ESC_CHAT_DELETE_AJAX_QA=FAIL invalid_nonce_not_rejected')
+          ok_status,ok=ajax(match.group(1))
+          if (ok_status != 200 or ok.get('success') is not True
+              or int(ok.get('data',{}).get('deleted_messages',-1)) != 0):
+              raise SystemExit('ESC_CHAT_DELETE_AJAX_QA=FAIL harmless_endpoint_probe')
+          print('ESC_CHAT_DELETE_AJAX_QA=PASS invalid_nonce_rejected=1 nonexistent_session_no_data_deleted=1')
           sessions=len(re.findall(r'class="esc-agent-row-select"',html))
           if sessions < 1:
               raise SystemExit('ESC_CHAT_ADMIN_QA=FAIL no_stored_sessions')

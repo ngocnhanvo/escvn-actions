@@ -1,2 +1,2 @@
-Deploy read-only ESC WordPress GitHub workflow access probe
-source_sha=032c41bcececcf6c2bec07c0fd8c71b43ad661c9
+Deploy ESC one-click Build Website config sync bridge
+source_sha=c1ea3114351096fd6475607e1b8b89394eda8632

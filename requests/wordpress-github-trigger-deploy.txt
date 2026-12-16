@@ -1,2 +1,2 @@
-Publish standalone ESC Secret to VPS sync control
-source_sha=97bbedd8efafa8084b5caf6732920b68ced85cda
+Deploy ESC Secret sync immediate feedback and AJAX click fix
+source_sha=96a0d8a9f65dc6d0c1e28b2410108f6e8c78682a

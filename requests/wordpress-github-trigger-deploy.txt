@@ -1,2 +1,2 @@
-Deploy ESC one-click Build Website config sync bridge
-source_sha=c1ea3114351096fd6475607e1b8b89394eda8632
+Deploy separate ESC Secret to VPS button and fast normal build
+source_sha=a377156cabf21867edd4c3aabfc8c650937a7b4b

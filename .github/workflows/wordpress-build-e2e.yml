@@ -58,7 +58,6 @@ jobs:
           WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
           WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
           WP_BUILD_FORCE: '1' # Build ngoại lệ qua chính công cụ WordPress khi không có thay đổi CMS
-          WP_VERIFY_MANUAL_SECRET_SYNC: '1' # QA one-time: verify separate Secret sync then normal build
         run: node scripts/wordpress-build-trigger-e2e.mjs
 
       - name: Record accepted VPS build request (not deploy success)

@@ -155,4 +155,38 @@ try {
   });
   console.log('ESC_SYNC_API_READONLY='+JSON.stringify(api));
   console.log('ESC_SYNC_UI_PAGE_ERRORS='+JSON.stringify(errors));
+  if (process.env.ESC_SYNC_CLICK_QA === '1') {
+    const button = page.locator('#esc-manual-secret-sync-button');
+    if (!(await button.isVisible()) || (await button.isDisabled())) {
+      throw new Error('ESC_SYNC_CLICK_QA=FAIL button_not_clickable');
+    }
+    let dialogCount = 0;
+    page.on('dialog', async dialog => { dialogCount++; await dialog.dismiss(); });
+    const posted = page.waitForResponse(response => {
+      const req = response.request();
+      const raw = req.postData() || '';
+      return req.method() === 'POST' &&
+        response.url().includes('/wp-admin/admin-ajax.php') &&
+        raw.includes('action=esc_direct_manual_env_sync') &&
+        raw.includes('mode=start');
+    }, {timeout:20000});
+    await button.click();
+    const result = await posted;
+    let output;
+    try {output=await result.json();}
+    catch {throw new Error('ESC_SYNC_CLICK_QA=FAIL response_not_json');}
+    const outcome = {
+      http: result.status(),success:output.success,
+      state:output.data?.status,
+      message:output.data?.message,
+      dialogCount,
+      statusText:await page.locator('#esc-manual-secret-sync-status').innerText(),
+    };
+    console.log('ESC_SYNC_CLICK_RESULT='+JSON.stringify(outcome));
+    if (dialogCount !== 0 || result.status()!==200 || output.success!==true ||
+        !['pending','success'].includes(output.data?.status)) {
+      throw new Error('ESC_SYNC_CLICK_QA=FAIL');
+    }
+    console.log('ESC_SYNC_CLICK_QA=PASS ajax_post=1 no_confirm=1');
+  }
 } finally { await browser.close(); }

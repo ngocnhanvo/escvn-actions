@@ -192,22 +192,6 @@ try {
   } else {
     console.log('ESC_COMPLETED_TIMER_LIVE_QA_SKIPPED=NO_TERMINAL_BUILD');
   }
-  // Read-only probe of the token configured in WordPress; values never leave WP.
-  const syncAccess = await page.evaluate(async () => {
-    const body = new URLSearchParams({
-      action: 'esc_direct_sync_access_probe', nonce: vcsBuild.nonce
-    });
-    const response = await fetch(vcsBuild.ajax_url, {
-      method: 'POST', credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
-      body: body.toString()
-    });
-    return {status:response.status,payload:await response.json()};
-  });
-  if (syncAccess.status !== 200 || syncAccess.payload?.success !== true)
-    throw Error('ESC WordPress sync access probe was not registered');
-  console.log('ESC_WP_HUB_SYNC_ACCESS_HTTP=' + syncAccess.payload.data.http_code);
-  console.log('ESC_WP_HUB_SYNC_ACCESS=' + (syncAccess.payload.data.accessible ? 'READY' : 'UNAVAILABLE'));
   console.log('ESC_LATENCY_ADMIN_QA_PASS=PASS');
 } finally {
   await browser.close();

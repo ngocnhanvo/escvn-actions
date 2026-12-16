@@ -1,2 +1,2 @@
-Deploy ESC multi-turn renewal intent preservation
-source_sha=cc90ebc9165fce65bedcc7a5f155dd227de9dc37
+Deploy ESC renewed multi-turn chat context and planner guard
+source_sha=72ec12ab1257202d4af8e889062e4c5e4e0b8166

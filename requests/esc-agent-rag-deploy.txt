@@ -1,2 +1,2 @@
-Deploy ESC chat schema diagnostics after failed live storage QA
-source_sha=8831918e10d8962eeaf6407940305a90d2fd9172
+Deploy ESC chat table creation diagnostics
+source_sha=9471d6f15a6f71a49b1e3af00154691a78ce3540

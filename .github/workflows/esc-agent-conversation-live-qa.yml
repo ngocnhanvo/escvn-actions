@@ -59,5 +59,16 @@ jobs:
           if 'id="esc-agent-select-all"' not in html or 'Hội thoại AI ESC' not in html:
               raise SystemExit('ESC_CHAT_ADMIN_QA=UNAVAILABLE admin_login_or_access')
           sessions=len(re.findall(r'class="esc-agent-row-select"',html))
+          if sessions < 1:
+              raise SystemExit('ESC_CHAT_ADMIN_QA=FAIL no_stored_sessions')
+          ids=re.findall(r'class="esc-agent-row-select"[^>]*value="([A-Za-z0-9_-]{1,100})"',html)
+          if not ids:
+              raise SystemExit('ESC_CHAT_ADMIN_QA=FAIL no_session_ids')
+          detail=get(page+'&show_hidden=1&session='+ids[0])
+          if 'Khách hỏi' not in detail and 'Trợ lý trả lời' not in detail:
+              raise SystemExit('ESC_CHAT_ADMIN_QA=FAIL session_detail_not_visible')
+          normal=get(page)
+          visible=len(re.findall(r'class="esc-agent-row-select"',normal))
+          print('ESC_CHAT_ADMIN_DETAIL_QA=PASS session_messages_rendered=1 visible_sessions_on_first_page='+str(visible))
           print('ESC_CHAT_ADMIN_QA=PASS list_rendered=1 sessions_on_first_page='+str(sessions)+' includes_hidden=1')
           PY

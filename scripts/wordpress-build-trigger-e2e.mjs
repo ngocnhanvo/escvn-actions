@@ -160,6 +160,41 @@ try {
   }
   console.log('Previous WordPress build state reconciled: ' + previousStatus);
 
+  // Optional end-to-end acceptance for the separate Secret -> VPS button.
+  // The existing production build is triggered below, only after sync QA.
+  if (process.env.WP_VERIFY_MANUAL_SECRET_SYNC === '1') {
+    const syncButton = page.locator('#esc-manual-secret-sync-button');
+    await syncButton.waitFor({state:'visible',timeout:15000});
+    if (await syncButton.isDisabled()) throw new Error('Manual Secret button was disabled while idle');
+    page.once('dialog', dialog => dialog.accept());
+    await syncButton.click();
+    const syncStatus = page.locator('#esc-manual-secret-sync-status');
+    await syncStatus.waitFor({state:'visible',timeout:15000});
+    const syncDeadline = Date.now()+260000;
+    let didSync = false;
+    while(Date.now()<syncDeadline) {
+      const message=(await syncStatus.innerText()).trim();
+      if(message.includes('Đã đồng bộ Secret xuống VPS')) {didSync=true;break;}
+      if(message.includes('thất bại') || message.includes('không hợp lệ') ||
+         message.includes('quá thời hạn')) throw Error('Secret sync failed: '+message);
+      await page.waitForTimeout(2500);
+    }
+    if(!didSync) throw Error('Manual Secret button did not finish successfully');
+    const afterSync = await page.evaluate(async () => {
+      const body = new URLSearchParams({
+        action:'vcs_check_build_status',nonce:globalThis.vcsBuild.nonce
+      });
+      const response = await fetch(globalThis.vcsBuild.ajax_url,{
+        method:'POST', credentials:'same-origin',
+        headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},
+        body:body.toString()
+      });
+      return (await response.json()).data || {};
+    });
+    if(afterSync.build_active === true) throw Error('Secret sync incorrectly started a website build');
+    console.log('WORDPRESS_MANUAL_SECRET_SYNC_QA_PASS=PASS sync_only=1 build_triggered=0');
+  }
+
   const requestStartedAt = Date.now();
   const forceBuild = process.env.WP_BUILD_FORCE === '1';
   const result = await page.evaluate(async (forceBuild) => {

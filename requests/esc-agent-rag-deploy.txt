@@ -1,2 +1,2 @@
-Deploy ESC chat table creation diagnostics
-source_sha=9471d6f15a6f71a49b1e3af00154691a78ce3540
+Deploy ESC conversation admin bootstrap to restore history listing
+source_sha=ed57046e711081b47e2d92baf0f929431d72dd10

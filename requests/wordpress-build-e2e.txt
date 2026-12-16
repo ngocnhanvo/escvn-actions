@@ -1,4 +1,4 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Reduce homepage hero spacing
-astro_sha=5ae67fbf21f171ebf2d97225101d33af54cb8d4e
+reason=Verify WordPress Build Website automatically synchronizes GitHub env before building
+astro_sha=7bcaf8542f2c975b7a0500979a4bedf886847166
 force=1

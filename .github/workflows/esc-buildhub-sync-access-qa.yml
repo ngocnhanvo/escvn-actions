@@ -1,4 +1,4 @@
-name: ESC WordPress Build Hub config-sync access probe (read only)
+name: ESC WordPress Build Hub config-sync access probe
 on:
   push:
     branches: [main]

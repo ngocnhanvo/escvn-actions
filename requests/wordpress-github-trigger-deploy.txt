@@ -1,3 +1,2 @@
-ESC WordPress GitHub Trigger production deploy
-reason=Deploy seasonal Build Hub bridge
-source_sha=fb4cf4ed85aa6a4267e055ae994f53479e3432e4
+Deploy read-only ESC WordPress GitHub workflow access probe
+source_sha=032c41bcececcf6c2bec07c0fd8c71b43ad661c9

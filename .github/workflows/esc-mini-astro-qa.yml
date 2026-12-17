@@ -30,6 +30,8 @@ jobs:
         run: pnpm install --frozen-lockfile --ignore-scripts --prefer-offline
       - name: Test no-network SSG dependency markers
         run: pnpm exec vitest run src/lib/wordpress/miniBuildMetadata.test.ts
+      - name: Verify custom API scopes, all-Product, and unknown Full fallback
+        run: pnpm exec vitest run src/lib/wordpress/miniBuildMetadata.test.ts -t "inherits all-Product|preserves exact fixed|fail-closes unknown"
       - name: Test public Product JSON catalog projection, locale and Preview isolation
         run: pnpm exec vitest run src/lib/wordpress/products/catalogView.test.ts src/lib/wordpress/products/catalogContract.test.ts
       # Source revision is intentionally taken from the current ESC Astro master.

@@ -1,4 +1,1 @@
-Deploy ESC Table page-aware preview runtime
-source: ngocnhanvo/escvn-php@master
-expected_sha: 5a036b4d24a78c724164dd56dd59ad6d241771c8
-requested_at: 2026-10-07T15:01:00+07:00
+Deploy ESC Table source-level Mini dependency contracts, API REST propagation, signed CAS journal & fail-closed UI. escvn-php/master 9d52968919c52e003d3a16144a6faa09a420c56a; PHP CI #50084691928 PASS; Astro #50084432966 PASS; VPS #50084751280 PASS. Keep custom Mini release OFF.

@@ -1,1 +1,1 @@
-Kiểm thử sửa giao diện Phụ thuộc Mini Build cho ESC Table: escvn-php/master c2d22c57dcff88d270b46809660bb76a729b1f08, kiểm tra portal React, hàng Nguồn dữ liệu/API và bảo vệ thay đổi API chưa lưu (17/12/2026).
+Kiểm thử hồi quy ESC Table hai checkbox phụ thuộc Product/Post, lưu cả hai hoặc không chọn loại nào; nguồn escvn-php/master 84019fffaac29aeb21dd47ab38721552b1c2ed3b (17/12/2026).

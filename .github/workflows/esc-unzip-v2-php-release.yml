@@ -26,7 +26,7 @@ jobs:
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: backend
           persist-credentials: false
-      - name: Verify approved signed protocol and Mini v5 PHP sources
+      - name: Verify signed Mini v5 HTML, JSON-only companion and rollback PHP sources
         shell: bash
         run: |
           set -euo pipefail
@@ -37,6 +37,8 @@ jobs:
           php -l backend/esc-mini-page-data-guard.php
           php backend/tests/esc-delta-regression.php
           php backend/tests/esc-mini-activate.test.php
+          # Includes unchanged HTML + changed Page JSON, invalid JSON, and rollback.
+          php -r "define('ABSPATH', '/'); require 'backend/esc-mini-activate.php'; if (!function_exists('esc_mini_json_only_companion')) exit(1);"
           php backend/tests/esc-mini-html-guard.test.php
           test "$(cat backend/unzip-v2.ready)" = 'ESC_ASTRO_UNZIP_PROTOCOL=2'
           python3 -m py_compile scripts/esc-ftps-upload.py scripts/esc-signed-unzip.py scripts/esc-unzip-v2-php-release.py scripts/esc-delta-package.py

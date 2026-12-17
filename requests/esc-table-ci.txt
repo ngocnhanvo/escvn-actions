@@ -1,1 +1,1 @@
-Final verify page-aware ESC Table previews at f887b8f90f9a484bc98158ce255611689172b22b
+Verify ESC Table Dependency Contract PHP and REST propagation at escvn-php/master e4d487e990eb0d25f5926db122e14cddcb2c9400 (2026-12-17)

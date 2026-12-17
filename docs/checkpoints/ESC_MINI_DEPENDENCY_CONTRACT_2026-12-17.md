@@ -1,6 +1,32 @@
 # ESC.vn Mini Build — Source Dependency Contract (17/12/2026)
 
 
+## UPDATE — 18/12/2026, Product route closure + source attestation + rollback unit QA
+
+**STATUS: PARTIAL.** No actual Mini LIVE has been issued; WordPress Post/Product Mini flags remain OFF. The independently validated Full production source remains `01f065bda4c2fd46060b43f2509b77e87d623a57`. The additions below are controller/source-only and did NOT require new Astro/PHP release.
+
+### Product URL/sitemap closure on production
+
+- VPS controller [`c9101f3`](https://github.com/webnvnesc/vps-buildweb/commit/c9101f339e83f413c4bc944892380f3bd50d0543) introduced `product_route_identity_stable` before Product v5 signed staging: compare the entire normalized Product ID→localized `slug`/`slugP` map. Any changed Product URL, language, added/deleted Product falls back to the existing Full workflow; changed title, price, or other fields do not create a field-specific event classifier.
+- Initial private QA [#50176467880](https://github.com/webnvnesc/vps-buildweb/actions/runs/50176467880) **FAIL** because the first guard rejected duplicate URLs that already existed in the deployed Full. Anonymous [inventory #50176718669](https://github.com/webnvnesc/vps-buildweb/actions/runs/50176718669) **SUCCESS**: 556 Product groups each with `vi,en` keys, 562 distinct generated paths and 550 pre-existing duplicate generated route occurrences. No paths, Product IDs or payload contents were logged.
+- Revised guard [`2e61d56`](https://github.com/webnvnesc/vps-buildweb/commit/2e61d56cff387920d705ace6efef7d24685dd42a) retains existing duplicate mappings but still forbids any changed ID→URL/locale relation. Negative tests [`ce92a5fe`](https://github.com/webnvnesc/vps-buildweb/commit/ce92a5fef666dd2fd216bbe33710ea048a515e55): [CI #50176845724](https://github.com/webnvnesc/vps-buildweb/actions/runs/50176845724) **SUCCESS**.
+- Private Product v5 QA [#50176823721](https://github.com/webnvnesc/vps-buildweb/actions/runs/50176823721) **SUCCESS** with the actual Full snapshot. Baseline 556 groups PASS, synthetic title-only projection PASS, synthetic slug change correctly refused, paired eNextcloud VI/EN Product HTML/Page JSON + signed 5-member overlay PASS. This test never called WordPress mutations or production activation.
+
+### Independent source closure proof — diagnostic only
+
+- Added `scripts/esc-mini-product-source-proof.py` [`53fd303a`](https://github.com/webnvnesc/vps-buildweb/commit/53fd303a63976853886e25bf9218984f94229dd5), integrated into manifest output [`6483d85f`](https://github.com/webnvnesc/vps-buildweb/commit/6483d85f1b578749605882fb5768837b4950697b); negative tests [`c104d6e`](https://github.com/webnvnesc/vps-buildweb/commit/c104d6e324f8e6687e3cec84a0f2b9182702cbfb).
+- [CI #50177279283](https://github.com/webnvnesc/vps-buildweb/actions/runs/50177279283) **SUCCESS**; [read-only deployed Full footprint #50177297089](https://github.com/webnvnesc/vps-buildweb/actions/runs/50177297089) **SUCCESS**: `product_source_attested=true`, `product_proof_reason=PASS_CANDIDATE_ONLY`, `post_source_attested=true`, `safe_post_skip=true`, **`safe_product_mini=false`**.
+- This is proof of a known SSG-source candidate, **NOT proof of all possible downstream Product uses or permission to lift the production Mini gate**. Existing custom REST API source contracts, multiple independently modified ESC Tables, PHP/SSR/catalog dependencies and new future paths must remain fail-closed until proven per-event.
+
+### Rollback contract regression
+
+- Added unit checks [`3c9b9f82`](https://github.com/webnvnesc/vps-buildweb/commit/3c9b9f82a81f467b8fa98f53670dd1916991d5be) for existing signed `mini-rollback` protocol: exact revision echo mandatory, invalid revision causes no network call, missing/false/wrong receipts rejected.
+- [CI #50177459035](https://github.com/webnvnesc/vps-buildweb/actions/runs/50177459035) **SUCCESS**. This is **mocked local protocol QA, not a real hosting rollback**.
+
+**Remaining acceptance blockers (do not silently bypass):** a legitimate published WordPress Post/Product delta that is safely attributable to every affected route; confirmed signed atomic Mini LIVE on production with live hash/readback and post-activation cache coherence; real rollback/restore proof; custom-API and ambiguous multi-Table dependency handling. Do not create a fake Post/Product edit to force this test. All Mini deployment flags remain OFF, with Full Build as fallback.
+
+
+
 ## UPDATE — 18/12/2026 05:43 ICT — eNextcloud Product v5 real Full-snapshot parity PASSED
 
 **Supersedes the earlier pending/failure status for the subsequent fixed implementation below.** [Product v5 signed overlay QA #50174834760](https://github.com/webnvnesc/vps-buildweb/actions/runs/50174834760) **SUCCESS** using deployed Astro Full SHA `01f065bda4c2fd46060b43f2509b77e87d623a57`:

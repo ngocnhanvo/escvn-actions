@@ -11,7 +11,7 @@
 - ESC Table production deploy [#50084984705](https://github.com/ngocnhanvo/escvn-actions/actions/runs/50084984705): **SUCCESS** including REST status smoke HTTP 200. WordPress source-level contract code is deployed.
 - Read-only LIVE REST QA [#50085580394](https://github.com/ngocnhanvo/escvn-actions/actions/runs/50085580394): **SUCCESS** (collection/detail parity, typed numeric ID).
 - Full production build request [#50085221625](https://github.com/ngocnhanvo/escvn-actions/actions/runs/50085221625): **FAIL**, missing `BUILD_HUB_DISPATCH_TOKEN` in Actions. Private Hub workflow itself is **build-only NO FTP**, not a production release substitute.
-- Build-only Full verification [#50085717452](https://github.com/webnvnesc/vps-buildweb/actions/runs/50085717452): dispatched; follow up result. Does NOT publish production.
+- Build-only Full verification [#50085717452](https://github.com/webnvnesc/vps-buildweb/actions/runs/50085717452): **SUCCESS**, Astro source `fb90b0f1dfe043b4b94fce3ad006123739f262f9`, build stage 24 seconds; logs explicitly show `deploy_production=false` and no remote writes. Does **NOT** publish production.
 
 ## BEHAVIOR
 

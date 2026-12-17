@@ -84,8 +84,8 @@ try{
   assert(equals(contract,{render:'build',dependencies:[
       {type:'product',scope:'all'},{type:'post',scope:'all'}
     ]}),'Save Changes did not include both Mini Build choices');
-  // Reproduce the owner's case without writing to WordPress:
-  // select "Không sử dụng" then manually enable Product and press Save Changes.
+  // With "Không sử dụng", both controls are cleared and disabled.
+  // A forged stale checked state must still submit null, not an invalid contract.
   await page.reload({waitUntil:'domcontentloaded',timeout:60000});
   await page.locator('#esc-mini-product').waitFor({state:'visible',timeout:30000});
   const noApiOption=await page.locator('#js_custom_api_source option').evaluateAll(options=>{
@@ -99,18 +99,19 @@ try{
     'Không sử dụng did not clear the actual API value');
   assert(equals(await values(),{product:false,post:false}),
     'Changing to unused API did not clear old dependency choices');
-  await page.locator('#esc-mini-product').check();
-  assert(equals(await values(),{product:true,post:false}),
-    'Manually checking Product on unused API was immediately undone');
+  assert(await page.locator('#esc-mini-product').isDisabled()&&
+    await page.locator('#esc-mini-post').isDisabled(),
+    'Unused API must lock both dependency checkboxes');
+  // Deliberately simulate an existing stale checkbox without making a CMS write.
+  await page.evaluate(()=>{document.querySelector('#esc-mini-product').checked=true;});
   await page.getByRole('button',{name:'Save Changes'}).first().click();
   for(let i=0;i<40&&captures.length<2;i++)await page.waitForTimeout(200);
   assert(writes===2,'Second Save Changes request was not captured');
   const noApiSave=captures[1];
   assert(noApiSave.api==='','Unused API source did not submit an empty value');
-  assert(equals(JSON.parse(noApiSave.contract),{
-    render:'build',dependencies:[{type:'product',scope:'all'}],
-  }),'Unused API source discarded the manually checked Product dependency');
-  console.log('ESC_MINI_CHECKBOX_BROWSER_QA=PASS source_reset=1 product_auto=1 custom_reset=1 both_manual=1 native_save_payload=1 unused_api_manual_product=1 cms_writes=0 table_id='+table.id);
+  assert(JSON.parse(noApiSave.contract)===null,
+    'Unused API source must submit null even for a stale manually checked dependency');
+  console.log('ESC_MINI_CHECKBOX_BROWSER_QA=PASS source_reset=1 product_auto=1 custom_reset=1 both_manual=1 native_save_payload=1 unused_api_disabled=1 unused_api_null_payload=1 cms_writes=0 table_id='+table.id);
 }finally{
   await browser.close();
 }

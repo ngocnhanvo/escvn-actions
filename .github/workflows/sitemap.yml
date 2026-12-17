@@ -113,6 +113,30 @@ jobs:
           print(f'Validated {len(urls)} WordPress sitemap URLs.')
           PY
 
+      - name: Guard against unexpected SEO URL loss
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import urllib.request
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          try:
+              request=urllib.request.Request('https://esc.vn/sitemap.xml', headers={'Cache-Control':'no-cache'})
+              with urllib.request.urlopen(request, timeout=20) as response:
+                  old=ET.fromstring(response.read())
+          except Exception as exc:
+              raise SystemExit(f'Cannot verify existing public sitemap before SEO publish: {exc}')
+          new=ET.parse('public/sitemap.xml').getroot()
+          tag='{http://www.sitemaps.org/schemas/sitemap/0.9}loc'
+          old_urls={node.text for node in old.iter(tag) if node.text}
+          new_urls={node.text for node in new.iter(tag) if node.text}
+          if len(new_urls) < len(old_urls) * 0.7:
+              raise SystemExit(f'Unexpected sitemap URL drop: {len(old_urls)} -> {len(new_urls)}')
+          print(f'SEO URL GUARD PASS previous={len(old_urls)} WordPress={len(new_urls)}')
+          PY
+
       - name: Store independent sitemap artifact
         uses: actions/upload-artifact@v4
         with:

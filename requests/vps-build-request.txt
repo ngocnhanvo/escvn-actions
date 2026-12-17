@@ -1,3 +1,3 @@
-Compact contact bar production build
-source_sha=7842dce9719ff6c1786361cf8c51fc0b96a1f49b
+Seasonal Theme local image production build
+source_sha=d1ba9525db1bc2717fb0b61007f26744884ad90d
 cache_mode=fresh

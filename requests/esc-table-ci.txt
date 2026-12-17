@@ -1,1 +1,1 @@
-Kiểm thử hồi quy ESC Table: đổi nguồn API reset Product/Post, riêng Product tự bật; checkbox lưu qua Save Changes chung. escvn-php/master 545ab35e95524ff1c19f88520dff45a699a61761. Kiểm tra PHP preflight/commit và readback trước deploy. 17/12/2026.
+Kiểm thử hồi quy ESC Table cho bảng không dùng API: chọn Product/Post thủ công phải lưu, REST phải trả meta.mini, Save Changes không tự bỏ tích. Kiểm thử source escvn-php/master d0f8a2550fb1964666f81d4075a263a27d1df440. 17/12/2026.

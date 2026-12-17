@@ -1,4 +1,4 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Verify manual Secret to VPS button and quick normal WordPress build
-astro_sha=ffa73952a56b376dde94c06d9f8e10c712e29a7e
+reason=Publish same-origin Seasonal Theme images
+astro_sha=d1ba9525db1bc2717fb0b61007f26744884ad90d
 force=1

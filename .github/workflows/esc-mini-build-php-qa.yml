@@ -34,6 +34,9 @@ jobs:
             php/wp-content/mu-plugins/esc-buildhub-direct.php \
             php/wp-content/mu-plugins/esc-mini-build.php \
             php/wp-content/mu-plugins/tests/esc-mini-queue-regression.php \
+            php/esc-mini-activate.php \
+            php/unzip-v2.php \
+            php/tests/esc-mini-activate.test.php \
             php/wp-content/plugins/github-trigger/tests/mini-events-regression.php; do
               php -l "$file"
           done
@@ -41,5 +44,6 @@ jobs:
         run: |
           php php/wp-content/plugins/github-trigger/tests/mini-events-regression.php
           php php/wp-content/mu-plugins/tests/esc-mini-queue-regression.php
+          php php/tests/esc-mini-activate.test.php
       - name: PHP only; no website build or deployment
         run: echo 'ESC_MINI_PHP_QA=PASS'

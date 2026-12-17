@@ -1,2 +1,2 @@
-Deploy ESC Secret sync immediate feedback and AJAX click fix
-source_sha=96a0d8a9f65dc6d0c1e28b2410108f6e8c78682a
+Deploy ESC Mini Build journal + revision ACK + signed /events (feature disabled)
+source_sha=46670ea4070b03e0ec4ee1d065d8d7133e630110

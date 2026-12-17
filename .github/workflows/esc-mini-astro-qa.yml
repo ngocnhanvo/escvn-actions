@@ -30,6 +30,7 @@ jobs:
         run: pnpm install --frozen-lockfile --ignore-scripts --prefer-offline
       - name: Test no-network SSG dependency markers
         run: pnpm exec vitest run src/lib/wordpress/miniBuildMetadata.test.ts
+      # Source revision is intentionally taken from the current ESC Astro master.
       - name: Test ESC Product Mini source transformer and image SHA staging
         run: node --test scripts/esc-product-mini.node-test.mjs
       - name: Record immutable Astro source SHA

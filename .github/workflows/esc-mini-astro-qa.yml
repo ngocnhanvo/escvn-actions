@@ -31,7 +31,7 @@ jobs:
       - name: Test no-network SSG dependency markers
         run: pnpm exec vitest run src/lib/wordpress/miniBuildMetadata.test.ts
       # Source revision is intentionally taken from the current ESC Astro master.
-      # Validate latest Astro master: Product dependencies use ESC key/_id and fail closed.
+      # Validate Astro master: numeric Product identities plus exact non-Woo TLD rows.
       - name: Test ESC Product Mini source transformer and image SHA staging
         run: node --test scripts/esc-product-mini.node-test.mjs
       - name: Record immutable Astro source SHA

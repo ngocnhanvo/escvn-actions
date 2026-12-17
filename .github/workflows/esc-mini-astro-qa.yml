@@ -36,6 +36,7 @@ jobs:
       # The metadata tests must accept only their exact static field shape.
       - name: Test ESC Product Mini source transformer and image SHA staging
         run: node --test scripts/esc-product-mini.node-test.mjs
+      # Also verify Full getData's transient reload flag is replayed precisely.
       - name: Test Product Mini rehydration from original ESC Table mapper
         run: node --test scripts/esc-mini-refresh-product.test.mjs
       - name: Test original Full Build fixed Post ID hydration

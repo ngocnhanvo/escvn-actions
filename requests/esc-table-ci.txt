@@ -1,1 +1,1 @@
-Verify ESC Table source-level Dependency Contract with WordPress CLI stubs, PHP lint and REST propagation at escvn-php/master 76346af3675acf6c9e34e4060cc515ad23328833 (2026-12-17)
+Kiểm thử sửa giao diện Phụ thuộc Mini Build cho ESC Table: escvn-php/master c2d22c57dcff88d270b46809660bb76a729b1f08, kiểm tra portal React, hàng Nguồn dữ liệu/API và bảo vệ thay đổi API chưa lưu (17/12/2026).

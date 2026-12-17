@@ -32,10 +32,14 @@ jobs:
             php/wp-content/plugins/github-trigger/vcs-hook.php \
             php/wp-content/plugins/github-trigger/vcs-build-trigger.php \
             php/wp-content/mu-plugins/esc-buildhub-direct.php \
+            php/wp-content/mu-plugins/esc-mini-build.php \
+            php/wp-content/mu-plugins/tests/esc-mini-queue-regression.php \
             php/wp-content/plugins/github-trigger/tests/mini-events-regression.php; do
               php -l "$file"
           done
       - name: Test concurrent CMS edits and revision ACK
-        run: php php/wp-content/plugins/github-trigger/tests/mini-events-regression.php
+        run: |
+          php php/wp-content/plugins/github-trigger/tests/mini-events-regression.php
+          php php/wp-content/mu-plugins/tests/esc-mini-queue-regression.php
       - name: PHP only; no website build or deployment
         run: echo 'ESC_MINI_PHP_QA=PASS'

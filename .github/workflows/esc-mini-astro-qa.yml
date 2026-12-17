@@ -32,6 +32,8 @@ jobs:
         run: pnpm exec vitest run src/lib/wordpress/miniBuildMetadata.test.ts
       # Source revision is intentionally taken from the current ESC Astro master.
       # Validate Astro master: SSG Product/TLD metadata and inert fragment marker tests.
+      # Production has 16 non-Woo TLD rows with empty key/keyAPI.
+      # The metadata tests must accept only their exact static field shape.
       - name: Test ESC Product Mini source transformer and image SHA staging
         run: node --test scripts/esc-product-mini.node-test.mjs
       - name: Test Product Mini rehydration from original ESC Table mapper

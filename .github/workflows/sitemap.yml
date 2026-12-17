@@ -84,47 +84,33 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Restore WordPress data cache from last ESC production build
-        id: wp-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: source/.cache
-          key: ${{ runner.os }}-escvn-dot-cache-sitemap-${{ github.run_id }}
-          restore-keys: |
-            ${{ runner.os }}-escvn-dot-cache-
-
-      - name: Validate cache and generate sitemap / robots / llms
+      - name: Synchronize sitemap / robots / llms from WordPress
         working-directory: source
         shell: bash
         env:
           ESC_ENV_FILE: ${{ secrets.ENV_FILE }}
         run: |
           set -euo pipefail
-          test -s .cache/data.json || { echo 'Missing .cache/data.json; run the normal site build first.' >&2; exit 1; }
-          if [ -n "$ESC_ENV_FILE" ]; then
-            printf '%s\n' "$ESC_ENV_FILE" > .env
-            set -a
-            source .env
-            set +a
-          fi
-          node scripts/generate-sitemap-robots.mjs
-          python - <<'PY'
-          import json
+          test -n "$ESC_ENV_FILE" || { echo 'Missing ENV_FILE needed to access WordPress.' >&2; exit 1; }
+          printf '%s\n' "$ESC_ENV_FILE" > .env
+          set -a
+          source .env
+          set +a
+          test -n "${WC_URL:-}" || { echo 'Missing WC_URL.' >&2; exit 1; }
+          node scripts/sync-wordpress-seo.mjs
+          python3 - <<'PY'
           from pathlib import Path
           from urllib.parse import urlparse
           import xml.etree.ElementTree as ET
-          cache=json.loads(Path('.cache/data.json').read_text())
-          raw_domain=str(cache.get('data_info',{}).get('domain',{}).get('vi','')).strip()
-          source=urlparse(raw_domain if '://' in raw_domain else 'https://' + raw_domain)
-          assert source.hostname in {'esc.vn', 'www.esc.vn'}, f'Unexpected sitemap domain: {source.hostname}'
           xml=ET.parse('public/sitemap.xml')
           urls=[(x.text or '') for x in xml.findall('.//{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
-          assert len(urls) > 5, 'Sitemap unexpectedly small'
+          assert len(urls) > 5, 'WordPress sitemap unexpectedly small'
           assert len(urls) == len(set(urls)), 'Duplicate sitemap entries'
-          assert all(urlparse(u).hostname in {'esc.vn','www.esc.vn'} for u in urls), 'Foreign domain in sitemap'
-          assert 'Sitemap:' in Path('public/robots.txt').read_text(), 'Robots sitemap reference missing'
+          assert all(urlparse(u).hostname == 'esc.vn' for u in urls), 'Foreign domain in sitemap'
+          assert 'https://esc.vn/' in urls, 'Missing homepage'
+          assert 'Sitemap: https://esc.vn/sitemap.xml' in Path('public/robots.txt').read_text()
           assert Path('public/llms.txt').is_file(), 'Missing llms.txt'
-          print(f'Validated {len(urls)} sitemap URLs, robots.txt and site host.')
+          print(f'Validated {len(urls)} WordPress sitemap URLs.')
           PY
 
       - name: Store independent sitemap artifact

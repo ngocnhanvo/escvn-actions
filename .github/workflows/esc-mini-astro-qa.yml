@@ -34,6 +34,8 @@ jobs:
       # Validate Astro master: SSG Product/TLD metadata and inert fragment marker tests.
       - name: Test ESC Product Mini source transformer and image SHA staging
         run: node --test scripts/esc-product-mini.node-test.mjs
+      - name: Test Product Mini rehydration from original ESC Table mapper
+        run: node --test scripts/esc-mini-refresh-product.test.mjs
       - name: Test original Full Build fixed Post ID hydration
         run: pnpm exec vitest run src/lib/wordpress/tablepress/fixedPostRecords.test.ts
       - name: Test strict WordPress Post Mini refresh and no stale fallback

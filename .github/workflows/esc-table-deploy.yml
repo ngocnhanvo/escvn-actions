@@ -71,12 +71,16 @@ jobs:
           php -l wp-content/mu-plugins/esc-table-migration.php
           php -l wp-content/mu-plugins/disable-plugins-for-api.php
           php -l wp-content/themes/vibe-code-theme/inc/tablepress/endpoint.php
+          php -l wp-content/themes/vibe-code-theme/inc/tablepress/index.php
+          php -l wp-content/plugins/esc-table/controllers/controller-admin_ajax.php
+          php -l wp-content/plugins/esc-table/includes/esc-mini-dependency-contracts.php
           php -l wp-content/themes/vibe-code-theme/inc/tablepress/html.php
           php -l wp-content/themes/vibe-code-theme/inc/tablepress/wysiwyg.php
           node --check automation/tablepress/previews.mjs
           php wp-content/mu-plugins/tests/esc-table-migration.php
           php wp-content/mu-plugins/tests/esc-table-upstream-compat.php
           php wp-content/mu-plugins/tests/esc-table-branding.php
+          php wp-content/mu-plugins/tests/esc-mini-dependency-contracts.php
 
       - name: Resolve WordPress FTP path
         id: wp_path
@@ -118,6 +122,7 @@ jobs:
             wp-content/mu-plugins/esc-table-migration.php \
             wp-content/mu-plugins/disable-plugins-for-api.php \
             wp-content/themes/vibe-code-theme/inc/tablepress/group.php \
+            wp-content/themes/vibe-code-theme/inc/tablepress/index.php \
             wp-content/themes/vibe-code-theme/inc/tablepress/endpoint.php \
             wp-content/themes/vibe-code-theme/inc/tablepress/html.php \
             wp-content/themes/vibe-code-theme/inc/tablepress/wysiwyg.php
@@ -214,6 +219,7 @@ jobs:
 
               foreach ([
                   'group.php',
+                  'index.php',
                   'endpoint.php',
                   'html.php',
                   'wysiwyg.php',

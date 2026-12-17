@@ -39,7 +39,7 @@ jobs:
           php backend/tests/esc-mini-activate.test.php
           # Includes unchanged HTML + changed Page JSON, invalid JSON, and rollback.
           php -r "define('ABSPATH', '/'); require 'backend/esc-mini-activate.php'; if (!function_exists('esc_mini_json_only_companion')) exit(1);"
-          php -r "define('ABSPATH', '/'); require 'backend/esc-mini-activate.php'; if (!function_exists('esc_mini_html_signed_ids')) exit(1);"
+          php -r "define('ABSPATH', '/'); require 'backend/esc-mini-activate.php'; if (!function_exists('esc_mini_html_signed_ids') || !function_exists('esc_mini_all_post_ids_covered')) exit(1);"
           php backend/tests/esc-mini-html-guard.test.php
           test "$(cat backend/unzip-v2.ready)" = 'ESC_ASTRO_UNZIP_PROTOCOL=2'
           python3 -m py_compile scripts/esc-ftps-upload.py scripts/esc-signed-unzip.py scripts/esc-unzip-v2-php-release.py scripts/esc-delta-package.py

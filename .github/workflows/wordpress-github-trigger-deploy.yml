@@ -86,6 +86,10 @@ jobs:
           php -l wp-content/plugins/github-trigger/vcs-hook.php
           php -l wp-content/plugins/github-trigger/vcs-mini-events.php
           php -l wp-content/mu-plugins/esc-mini-build.php
+          php -l esc-mini-activate.php
+          php -l unzip-v2.php
+          php -l tests/esc-mini-activate.test.php
+          php tests/esc-mini-activate.test.php
           php -l wp-content/mu-plugins/tests/esc-mini-queue-regression.php
           php wp-content/mu-plugins/tests/esc-mini-queue-regression.php
           php -l wp-content/plugins/github-trigger/tests/mini-events-regression.php
@@ -178,6 +182,9 @@ jobs:
           mkdir -p "$REMOTE_WP_ROOT/wp-content/themes/vibe-code-theme/inc"
           set cmd:fail-exit yes
 
+          # Install private action handler before enabling it in signed unzip-v2.
+          put "source/esc-mini-activate.php" -o "$REMOTE_WP_ROOT/esc-mini-activate.php"
+          put "source/unzip-v2.php" -o "$REMOTE_WP_ROOT/unzip-v2.php"
           put "source/wp-content/mu-plugins/esc-mini-build.php" -o "$REMOTE_WP_ROOT/wp-content/mu-plugins/esc-mini-build.php"
           put "source/wp-content/plugins/github-trigger/vcs-mini-events.php" -o "$REMOTE_WP_ROOT/wp-content/plugins/github-trigger/vcs-mini-events.php"
           put "source/wp-content/plugins/github-trigger/vcs-hook.php" -o "$REMOTE_WP_ROOT/wp-content/plugins/github-trigger/vcs-hook.php"
@@ -192,6 +199,8 @@ jobs:
           put "source/wp-content/mu-plugins/esc-github-trigger-config.php" -o "$REMOTE_WP_ROOT/wp-content/mu-plugins/esc-github-trigger-config.php"
           put "source/wp-content/mu-plugins/esc-buildhub-direct.php" -o "$REMOTE_WP_ROOT/wp-content/mu-plugins/esc-buildhub-direct.php"
 
+          get "$REMOTE_WP_ROOT/esc-mini-activate.php" -o /tmp/esc-mini-activate.remote.php
+          get "$REMOTE_WP_ROOT/unzip-v2.php" -o /tmp/unzip-v2.remote.php
           get "$REMOTE_WP_ROOT/wp-content/mu-plugins/esc-mini-build.php" -o /tmp/esc-mini-build.remote.php
           get "$REMOTE_WP_ROOT/wp-content/plugins/github-trigger/vcs-mini-events.php" -o /tmp/vcs-mini-events.remote.php
           get "$REMOTE_WP_ROOT/wp-content/plugins/github-trigger/vcs-hook.php" -o /tmp/vcs-hook.remote.php
@@ -208,6 +217,8 @@ jobs:
           bye
           LFTP
 
+          cmp source/esc-mini-activate.php /tmp/esc-mini-activate.remote.php
+          cmp source/unzip-v2.php /tmp/unzip-v2.remote.php
           cmp source/wp-content/mu-plugins/esc-mini-build.php /tmp/esc-mini-build.remote.php
           cmp source/wp-content/plugins/github-trigger/vcs-mini-events.php /tmp/vcs-mini-events.remote.php
           cmp source/wp-content/plugins/github-trigger/vcs-hook.php /tmp/vcs-hook.remote.php

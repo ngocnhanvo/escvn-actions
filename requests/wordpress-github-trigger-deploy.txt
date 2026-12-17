@@ -1,2 +1,2 @@
-Deploy ESC Mini Build journal + revision ACK + signed /events (feature disabled)
-source_sha=46670ea4070b03e0ec4ee1d065d8d7133e630110
+Deploy ESC Mini Build feature switches + signed partial activation (OFF until QA)
+source_sha=0df14f96dc5adc86395ed7f79feeb9e4ef5e85e1

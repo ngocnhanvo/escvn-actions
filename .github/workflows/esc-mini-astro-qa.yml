@@ -1,0 +1,36 @@
+name: ESC Mini Build Astro metadata QA (no deploy)
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/esc-mini-astro-qa.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  metadata:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-astro
+          ref: master
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Enable pinned pnpm
+        shell: bash
+        run: |
+          corepack enable
+          corepack prepare pnpm@9.15.9 --activate
+      - name: Install lockfile dependencies for unit tests only
+        run: pnpm install --frozen-lockfile --ignore-scripts --prefer-offline
+      - name: Test no-network SSG dependency markers
+        run: pnpm exec vitest run src/lib/wordpress/miniBuildMetadata.test.ts
+      - name: Record immutable Astro source SHA
+        run: |
+          git rev-parse HEAD
+          echo 'ESC_MINI_ASTRO_METADATA_QA=PASS'

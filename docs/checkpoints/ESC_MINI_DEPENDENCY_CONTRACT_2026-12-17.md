@@ -1,5 +1,19 @@
 # ESC.vn Mini Build — Source Dependency Contract (17/12/2026)
 
+## UPDATE — ESC Table checkbox-only dependency UI (17/12/2026, 22:42 ICT)
+
+- Owner requirement: expose **only two independent checkboxes**: `Phụ thuộc Product`, `Phụ thuộc Post`. Both may be checked; no ID inputs, scope dropdown, render dropdown or override toggle.
+- PHP `ngocnhanvo/escvn-php@master` HEAD `84019fffaac29aeb21dd47ab38721552b1c2ed3b`:
+  - Editor persists checked entries as `{type:product|post, scope:all}` and `render:build`.
+  - Both unchecked persists an explicit empty `dependencies:[]` contract, never silently inherits API defaults.
+  - Safe source-change guard, capabilities, nonce, CAS TablePress journal and runtime Full fallback retained.
+  - UI mounts adjacent to existing ESC Table Source API row; no old fake DOM ID.
+- Astro `ngocnhanvo/escvn-astro@master` HEAD `30146f6980390ab76f8c91f65fa7d4cbefd79c98`: accepts explicit empty dependency declaration and retains safe Full fallback; two checked types produce separate per-Page source edges.
+- CI: PHP/ESC Table [#50091286037](https://github.com/ngocnhanvo/escvn-actions/actions/runs/50091286037) **SUCCESS**; Astro Mini QA [#50091395070](https://github.com/ngocnhanvo/escvn-actions/actions/runs/50091395070) **SUCCESS**; architecture [#50091394854](https://github.com/ngocnhanvo/escvn-actions/actions/runs/50091394854) **SUCCESS**.
+- Production [#50091502615](https://github.com/ngocnhanvo/escvn-actions/actions/runs/50091502615) **SUCCESS**, checkout exact PHP SHA `84019ff...`, atomic FTP install and REST status smoke PASS.
+- **Unverified:** authenticated WordPress ESC Table editor browser UI readback/save; production Full SSG marker and reverse manifest activation for new checkbox selections; original custom API Mini renderer remains **disabled** until signed HTML+JSON parity proof.
+- No Astro Full Build was requested for the admin UI-only change. Keep existing safety gates.
+
 ## VERIFIED NOW
 
 - WordPress source `ngocnhanvo/escvn-php@master`: `9d52968919c52e003d3a16144a6faa09a420c56a` (contract, TablePress data-source REST decoration, editor AJAX, CAS journal, PHP regression, docs).
@@ -15,7 +29,7 @@
 
 ## BEHAVIOR
 
-Admin ESC Table > edit > **Phụ thuộc Mini Build** supports Product/Post source dependency with `scope:ids|all|unknown`, `render:build|client`. Overrides saved in option `esc_table_mini_contracts` and anchored to specific table/API URL. First-party PHP endpoints can declare `esc_table_mini_api_contract` once. REST responds with `meta.mini`; the original Full SSG pipeline inherits metadata without per-page edits or additional network dependency scans. The on-demand scanner produces `dependency_index.product|post.all|unknown|by_id`, mapping API → ESC Table → Pages.
+Admin ESC Table > edit > **Phụ thuộc Mini Build** now exposes only Product/Post checkbox flags; selected types use `scope:all` and `render:build`. Back-end remains able to read legacy `scope:ids|all|unknown` and `render:build|client` contracts. Overrides saved in option `esc_table_mini_contracts` and anchored to specific table/API URL. First-party PHP endpoints can declare `esc_table_mini_api_contract` once. REST responds with `meta.mini`; the original Full SSG pipeline inherits metadata without per-page edits or additional network dependency scans. The on-demand scanner produces `dependency_index.product|post.all|unknown|by_id`, mapping API → ESC Table → Pages.
 
 Saving a changed override emits a real TablePress journal revision by existing CAS journal. The new contract metadata will be seen by a following Full Build.
 

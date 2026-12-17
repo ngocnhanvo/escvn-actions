@@ -53,8 +53,8 @@ jobs:
           first=tables[0]
           table_id=quote(str(first['id']),safe='')
           detail=get('/wp-json/tablepress/v1/table/'+table_id)
-          if not isinstance(detail,dict) or detail.get('id')!=first['id']:
-              raise RuntimeError('Single-table REST behavior regression')
+          if not isinstance(detail,dict) or str(detail.get('id'))!=str(first['id']):
+              raise RuntimeError('Single-table REST behavior regression: collection_id='+repr(first['id'])+' detail_id='+repr(detail.get('id') if isinstance(detail,dict) else type(detail).__name__))
           if detail.get('meta',{}).get('mini')!=first['meta'].get('mini'):
               raise RuntimeError('Collection/detail dependency contract mismatch')
           print('ESC_MINI_CONTRACT_LIVE_REST=PASS read_only=1 samples='+str(len(tables)))

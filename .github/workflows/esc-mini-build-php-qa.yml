@@ -52,7 +52,7 @@ jobs:
       - name: PHP only; signed HTML, Page JSON, CMS ID scope and rollback
         shell: bash
         run: |
-          php -r "define('ABSPATH', '/'); require 'php/esc-mini-activate.php'; if (!function_exists('esc_mini_html_signed_ids')) exit(1);"
+          php -r "define('ABSPATH', '/'); require 'php/esc-mini-activate.php'; if (!function_exists('esc_mini_html_signed_ids') || !function_exists('esc_mini_all_post_ids_covered')) exit(1);"
           echo 'ESC_SIGNED_HTML_JSON_ONLY_V5_QA=PASS'
       - name: PHP only; no website build or deployment
         run: echo 'ESC_MINI_PHP_QA=PASS'

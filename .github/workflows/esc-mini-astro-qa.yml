@@ -54,6 +54,8 @@ jobs:
         run: echo 'ESC_MINI_POST_FIXED_ID_QA=PASS'
       - name: Probe Astro Container CLI without Full Build
         run: node scripts/esc-fragment-cli-probe.mjs
+      - name: Verify Astro Container CLI renderer without Full Build
+        run: node scripts/esc-fragment-cli-probe.mjs
       - name: Record immutable Astro source SHA
         run: |
           git rev-parse HEAD

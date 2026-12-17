@@ -1,24 +1,22 @@
 # Phản hồi ChatGPT mới nhất — ESC.vn
-
-Thời điểm cập nhật: 2026-12-17T16:48:54.873Z (UTC), tương ứng Asia/Ho_Chi_Minh
+Cập nhật: 18/12/2026 (Asia/Ho_Chi_Minh)
 Project: esc.vn
-Repository: ngocnhanvo/escvn-actions
-Branch: main
-Response status: SAVED
-Task status: PARTIAL — Full production + source QA PASS; Post/Product Mini LIVE unverified
+Task status: PARTIAL — Full production và Post source proof PASS; Product Mini LIVE chưa nghiệm thu
 
-## Nguyên văn phản hồi dự định gửi (bản hợp nhất)
+## Mini Build ESC.vn — checkpoint thực thi 18/12/2026
 
-## Mini Build ESC.vn — trạng thái được kiểm chứng
+Đã kiểm tra các repository và run thực tế, phát hành Full Build mới theo đúng Build Hub production hiện hữu.
 
-Tui đã dùng chính pipeline production hiện hữu để phát hành **Full Build thực tế** từ Astro `ee141cc62ed0cf99fb1d31d23f6934666b9ea486`. [Request #50103571701](https://github.com/webnvnesc/vps-buildweb/actions/runs/50103571701) và [Full Build #50103599715](https://github.com/webnvnesc/vps-buildweb/actions/runs/50103599715) đều **SUCCESS**, có bằng chứng đóng gói SHA, FTPS, signed activation, release marker, production QA receipt.
+- Astro `ngocnhanvo/escvn-astro@master`: `01f065bda4c2fd46060b43f2509b77e87d623a57` (bổ sung `ENextcloud_00.astro` dùng renderer eCloud Hosting).
+- Astro source QA [#50173012171](https://github.com/ngocnhanvo/escvn-actions/actions/runs/50173012171) SUCCESS.
+- Full production request [#50173200536](https://github.com/webnvnesc/vps-buildweb/actions/runs/50173200536) SUCCESS; **actual signed Full Build** [#50173222347](https://github.com/webnvnesc/vps-buildweb/actions/runs/50173222347) SUCCESS (SHA, FTPS, unzip, activation, production marker QA, receipt).
+- Deployed Full inventory [#50172745632](https://github.com/webnvnesc/vps-buildweb/actions/runs/50172745632) attempt 2 SUCCESS: 151/151 WordPress SSG pages marked, 0 missing fragment; both Vietnamese/English eNextcloud pages now have valid Product block with 3 Product references.
+- Strict Post source proof for this exact Astro SHA: `5e4f8c6` + negative tests `9a071ca`; [Dependency QA #50173713878](https://github.com/webnvnesc/vps-buildweb/actions/runs/50173713878) and [VPS footprint #50173683879](https://github.com/webnvnesc/vps-buildweb/actions/runs/50173683879) SUCCESS: `post_source_attested=true`, `safe_post_skip=true`; **`safe_product_mini=false`**.
+- Product v5 test on eNextcloud real Full found original HTML byte-parity mismatch at static Astro client script (3 pricing cards remained present). Correctly rejected as Full fallback in [#50173844353](https://github.com/webnvnesc/vps-buildweb/actions/runs/50173844353). New strict `restore_full_static_script` only reuses immutable Full script when all baseline HTML outside it matches exactly; no generic diff bypass. Fixed script-boundary regex in `c2f92ca`, negative unit tests in `4ad0e54`; [Dependency QA #50174904903](https://github.com/webnvnesc/vps-buildweb/actions/runs/50174904903) SUCCESS.
+- **Real Product eNextcloud v5 QA after script preservation is NOT confirmed**: [#50174834760](https://github.com/webnvnesc/vps-buildweb/actions/runs/50174834760) was queued at the latest observation. Do NOT label Product Mini PASS until its run completes successfully.
+- Full checkpoint with exact evidence: [ESC_MINI_DEPENDENCY_CONTRACT_2026-12-17.md](https://github.com/ngocnhanvo/escvn-actions/blob/main/docs/checkpoints/ESC_MINI_DEPENDENCY_CONTRACT_2026-12-17.md), commit `f9019999`.
 
-- Kiểm kê deployed Full [#50079552919 attempt 2](https://github.com/webnvnesc/vps-buildweb/actions/runs/50079552919): **151/151 WP SSG Pages có marker**, 0 unmatched. Hai catalog `/products`, `/san-pham` dùng public Product JSON, không nhúng snapshot HTML.
-- Bộ chứng thực nguồn [`e550ce45`](https://github.com/webnvnesc/vps-buildweb/commit/e550ce45eb816b909192bd150c7d1293784d30de), [Manifest QA #50104314102](https://github.com/webnvnesc/vps-buildweb/actions/runs/50104314102) và [VPS footprint #50104314212](https://github.com/webnvnesc/vps-buildweb/actions/runs/50104314212) đều PASS: `safe_post_skip=true`, Post ngoài phạm vi `SKIP PASS`; `safe_product_mini=false`.
-- [Post parity #50104604170](https://github.com/webnvnesc/vps-buildweb/actions/runs/50104604170) PASS với 2 trang tuyển dụng, 4 tệp overlay ký riêng tư; [Product v5 #50072590227 attempt 2](https://github.com/webnvnesc/vps-buildweb/actions/runs/50072590227) PASS với 2 route Việt/Anh, 5 tệp, so sánh HTML/JSON; đều **read-only, không phát hành Mini LIVE**.
-- Chẩn đoán [#50105157932](https://github.com/webnvnesc/vps-buildweb/actions/runs/50105157932) xác định **2 route eNextcloud** có shortcode tham chiếu tới `eNextcloud_00` nhưng **không có fragment được tạo**; Astro hiện thiếu component `ENextcloud_00.astro`. Còn năm WordPress Pages đặc biệt, năm standalone HTML outputs, custom APIs/multi-Table/image parity cần chứng thực Product.
-
-Bằng chứng đã lưu vào [checkpoint Mini Build](https://github.com/ngocnhanvo/escvn-actions/blob/main/docs/checkpoints/ESC_MINI_DEPENDENCY_CONTRACT_2026-12-17.md), commit [`22e3523`](https://github.com/ngocnhanvo/escvn-actions/commit/22e3523e1f486825aa62bb741c851ba914af0891). Công việc **chưa xong**: sửa các luồng Product/HTML chưa có original renderer, chứng minh rollback/revisions và kiểm thử Post Mini/Product Mini LIVE trên thay đổi CMS hợp lệ rồi mới bật feature gate. Tạm giữ Mini OFF, thay đổi không chắc chắn vẫn Full Build; không tạo dữ liệu CMS giả để ép QA.
+**Unresolved before Mini LIVE:** complete Product route/unknown HTML/custom API/multi-Table/image closure; prove Product v5 original HTML and Page JSON parity; real legitimate WordPress Post/Product event, signed atomic Mini LIVE, production SHA and rollback. Do not fabricate a CMS change for a test. Mini feature gates stay OFF. Full Build remains safe fallback.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

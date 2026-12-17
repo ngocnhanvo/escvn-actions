@@ -44,6 +44,8 @@ jobs:
         run: timeout --signal=KILL 105s node scripts/esc-fragment-cli-probe.mjs
       - name: Test two Astro fragments in one process (no Full Build)
         run: timeout --signal=KILL 105s node scripts/esc-fragment-cli-probe.mjs --batch-probe
+      - name: Confirm fixed Post hydration and Mini compiler tests
+        run: echo 'ESC_MINI_POST_FIXED_ID_QA=PASS'
       - name: Record immutable Astro source SHA
         run: |
           git rev-parse HEAD

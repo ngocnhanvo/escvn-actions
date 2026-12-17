@@ -85,6 +85,9 @@ jobs:
           php -l wp-content/plugins/github-trigger/vcs-build-trigger.php
           php -l wp-content/plugins/github-trigger/vcs-hook.php
           php -l wp-content/plugins/github-trigger/vcs-mini-events.php
+          php -l wp-content/mu-plugins/esc-mini-build.php
+          php -l wp-content/mu-plugins/tests/esc-mini-queue-regression.php
+          php wp-content/mu-plugins/tests/esc-mini-queue-regression.php
           php -l wp-content/plugins/github-trigger/tests/mini-events-regression.php
           php wp-content/plugins/github-trigger/tests/mini-events-regression.php
           php -l wp-content/plugins/github-trigger/pages/endpoint.php
@@ -175,6 +178,7 @@ jobs:
           mkdir -p "$REMOTE_WP_ROOT/wp-content/themes/vibe-code-theme/inc"
           set cmd:fail-exit yes
 
+          put "source/wp-content/mu-plugins/esc-mini-build.php" -o "$REMOTE_WP_ROOT/wp-content/mu-plugins/esc-mini-build.php"
           put "source/wp-content/plugins/github-trigger/vcs-mini-events.php" -o "$REMOTE_WP_ROOT/wp-content/plugins/github-trigger/vcs-mini-events.php"
           put "source/wp-content/plugins/github-trigger/vcs-hook.php" -o "$REMOTE_WP_ROOT/wp-content/plugins/github-trigger/vcs-hook.php"
           put "source/wp-content/plugins/github-trigger/vcs-build-trigger.php" -o "$REMOTE_WP_ROOT/wp-content/plugins/github-trigger/vcs-build-trigger.php"
@@ -188,6 +192,7 @@ jobs:
           put "source/wp-content/mu-plugins/esc-github-trigger-config.php" -o "$REMOTE_WP_ROOT/wp-content/mu-plugins/esc-github-trigger-config.php"
           put "source/wp-content/mu-plugins/esc-buildhub-direct.php" -o "$REMOTE_WP_ROOT/wp-content/mu-plugins/esc-buildhub-direct.php"
 
+          get "$REMOTE_WP_ROOT/wp-content/mu-plugins/esc-mini-build.php" -o /tmp/esc-mini-build.remote.php
           get "$REMOTE_WP_ROOT/wp-content/plugins/github-trigger/vcs-mini-events.php" -o /tmp/vcs-mini-events.remote.php
           get "$REMOTE_WP_ROOT/wp-content/plugins/github-trigger/vcs-hook.php" -o /tmp/vcs-hook.remote.php
           get "$REMOTE_WP_ROOT/wp-content/plugins/github-trigger/vcs-build-trigger.php" -o /tmp/vcs-build-trigger.remote.php
@@ -203,6 +208,7 @@ jobs:
           bye
           LFTP
 
+          cmp source/wp-content/mu-plugins/esc-mini-build.php /tmp/esc-mini-build.remote.php
           cmp source/wp-content/plugins/github-trigger/vcs-mini-events.php /tmp/vcs-mini-events.remote.php
           cmp source/wp-content/plugins/github-trigger/vcs-hook.php /tmp/vcs-hook.remote.php
           cmp source/wp-content/plugins/github-trigger/vcs-build-trigger.php /tmp/vcs-build-trigger.remote.php

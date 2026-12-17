@@ -1,0 +1,1 @@
+Kiểm thử Astro Mini Build metadata sau khi thêm marker WordPress alias ten-mien-moi-on-ad-ap. Astro ngocnhanvo/escvn-astro master ee141cc62ed0cf99fb1d31d23f6934666b9ea486; Product catalog đọc JSON tại lượt truy cập; chỉ QA NO DEPLOY. 17/12/2026.

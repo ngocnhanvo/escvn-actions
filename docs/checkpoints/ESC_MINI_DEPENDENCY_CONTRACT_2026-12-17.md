@@ -1,5 +1,31 @@
 # ESC.vn Mini Build — Source Dependency Contract (17/12/2026)
 
+## UPDATE — Owner correction and Mini Build readiness (17/12/2026, night ICT)
+
+**Owner decision:** The non-empty API gate in Astro `miniBuildMetadata.ts` and VPS contract validator is **correct; leave it unchanged**. In WordPress ESC Table, when `Nguồn API = Không sử dụng`, Product/Post dependency checkboxes must be disabled, cleared and never persisted. Continue graph completion, Post/Product renderer, Full source attestation and live acceptance; do NOT enable unsafe Mini.
+
+### Source committed and production result
+
+- PHP `ngocnhanvo/escvn-php@master` runtime [`e07ce47`](https://github.com/ngocnhanvo/escvn-php/commit/e07ce47cd68c75b365f219189ca9e470a7b4fd11): UI `lockUnused`, Save null, backend clearing of stale contract and REST omission when API empty. Documentation-only later commit `20cdf52` does not require re-deploy.
+- PHP CI [#50100075415](https://github.com/ngocnhanvo/escvn-actions/actions/runs/50100075415) **SUCCESS**; same runtime installed production via approved ESC Table workflow [#50100295943](https://github.com/ngocnhanvo/escvn-actions/actions/runs/50100295943) **SUCCESS**, including FTP atomic install and REST smoke.
+- Read-only authenticated browser QA [#50099650213 attempt 2](https://github.com/ngocnhanvo/escvn-actions/actions/runs/50099650213) **SUCCESS** on live UI; verified controls disabled, both false, native Save payload `null` for forged old checkbox, `cms_writes=0`. **Real Save→Reload→REST mutation has NOT been performed.**
+- Astro `ngocnhanvo/escvn-astro@master` source [`ee141cc`](https://github.com/ngocnhanvo/escvn-astro/commit/ee141cc62ed0cf99fb1d31d23f6934666b9ea486): authored WordPress alias `/ten-mien-moi-on-ad-ap/` now emits its own inert `miniPageMarker(cmsPage)` only when the CMS slug matches; reuses existing cached CMS data; standalone sibling does not gain duplicate marker. Astro source CI [#50100749965](https://github.com/ngocnhanvo/escvn-actions/actions/runs/50100749965) **SUCCESS**. **Astro source is NOT certified as deployed Full**.
+- VPS `webnvnesc/vps-buildweb@main` source [`d30e1f7`](https://github.com/webnvnesc/vps-buildweb/commit/d30e1f747dcf46a0389a82d406924c48bbcfe23b): Post attestation supports original `a7345eb8`, published Full candidate `c7a85270d201b00c374dc166be39cd4181e01ceb`, and earlier Astro metadata-only `30146f69`, but additionally proves BOTH compiled public catalog HTML documents use `data-product-source="public-json"` without `data-products=` (new sources), or embedded legacy HTML only for the old source. Unknown future SHA, changed route inventory, content, renderer still fail closed. VPS CI [#50100268569](https://github.com/webnvnesc/vps-buildweb/actions/runs/50100268569) **SUCCESS**.
+- A read-only VPS footprint run [#50099944459](https://github.com/webnvnesc/vps-buildweb/actions/runs/50099944459) was **BLOCKED/FAIL** before the attest step: the local VPS `last-build-report.json` did NOT identify a validated deployed Full release after a build-only run. This is an essential provenance check; never change a SHA or force the flag to bypass it.
+
+### Active deficits — do not mark done
+
+1. Rebuild/publish a genuine production Full from current Astro `master` via the **existing authorized WordPress/VPS production path**, check live `esc-release.json`, and validate compiled SSG markers and `last-build-report.json`. The `requests/build-esc.txt` push workflow is build-only (`deploy_production=false`); the old ESC actions private Build Hub dispatch is missing `BUILD_HUB_DISPATCH_TOKEN`. No alternate deploy.
+2. Independently inventory **five unsupported SSG WP Pages**, five authored HTML outputs, the alias marker after the next Full, and eNextcloud fragment completeness. Current scan also has 1 missing WordPress alias in old Full. New SSG Pages with API dependencies should be indexed automatically; multiple Tables on the same Page require atomic verified render or Full fallback.
+3. Product v5 cannot yet prove every dynamic API / client script / unknown dependency, image delta, or multiple changed Tables per Page. Do not misclassify a shared Product JSON update as full route HTML+Page JSON parity. Post v5 has offline two-route signed overlay proof, but no real production Mini.
+4. Re-run source attestation on *deployed* Full SHA (new `ee141cc` source is intentionally NOT yet whitelisted), and validate exact route/HTML SHA. `safe_post_skip` and `safe_product_mini` must remain false until evidence qualifies.
+5. Run real production acceptance: draft edit no build; out-of-scope Post SKIP; in-scope Post MINI; Product JSON + all affected SSG pages; mixed/unknown FULL; concurrent revisions, signed live SHA and rollback. Run Post LIVE first; Product only after closure+renderer+asset parity. **No production CMS mutation has been invented for QA.**
+
+**STATUS: PARTIAL.** PHP UI deployed + browser QA PASS; Astro alias source and VPS attestation checks pass CI; no genuinely validated new Full release, Post Mini LIVE, or Product Mini LIVE. Keep Full fallback / gates OFF.
+
+---
+
+
 ## UPDATE — ESC Table checkbox-only dependency UI (17/12/2026, 22:42 ICT)
 
 - Owner requirement: expose **only two independent checkboxes**: `Phụ thuộc Product`, `Phụ thuộc Post`. Both may be checked; no ID inputs, scope dropdown, render dropdown or override toggle.

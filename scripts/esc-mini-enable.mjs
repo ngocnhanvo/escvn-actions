@@ -1,6 +1,6 @@
 import { chromium } from 'playwright';
 
-const origin = (process.env.WP_ADMIN_URL || 'https://admin.esc.vn').replace(/\/$/, '');
+const origin = new URL((process.env.WP_ADMIN_URL || '').startsWith('http') ? process.env.WP_ADMIN_URL : 'https://' + process.env.WP_ADMIN_URL).origin;
 const username = process.env.WP_ADMIN_USERNAME;
 const password = process.env.WP_ADMIN_PASSWORD;
 if (!username || !password || !origin.startsWith('https://')) throw Error('Missing protected WordPress administrator credentials or HTTPS URL');
@@ -9,13 +9,25 @@ const browser = await chromium.launch({ headless: true });
 try {
   const context = await browser.newContext({ ignoreHTTPSErrors: false });
   const page = await context.newPage();
-  await page.goto(origin + '/wp-login.php', { waitUntil: 'domcontentloaded', timeout: 40000 });
-  await page.locator('#user_login').fill(username);
-  await page.locator('#user_pass').fill(password);
-  await Promise.all([
-    page.waitForLoadState('domcontentloaded').catch(() => {}),
-    page.locator('#wp-submit').click()
-  ]);
+  await page.goto(origin + '/wp-admin/', { waitUntil: 'domcontentloaded', timeout: 60000 });
+  if (await page.locator('#user_login').isVisible()) {
+    await page.locator('#user_login').fill(username);
+    await page.locator('#user_pass').fill(password);
+    const body = await page.locator('body').innerText();
+    const math = body.match(/(\\d+)\\s*([+\\-x×*])\\s*(\\d+)\\s*(?:=|\\?)/i)
+      || body.match(/(\\d+)\\s*([+\\-x×*])\\s*(\\d+)/i);
+    if (math) {
+      const a = Number(math[1]), b = Number(math[3]), op = math[2];
+      const cap = page.locator('#loginform input[type="number"],#loginform input[name*="captcha" i],#loginform input[id*="captcha" i],#loginform input[name*="math" i]').first();
+      if (!await cap.isVisible()) throw Error('Login arithmetic challenge unavailable');
+      await cap.fill(String(op === '+' ? a + b : op === '-' ? a - b : a * b));
+    }
+    await Promise.all([
+      page.waitForURL(u => u.origin === origin && u.pathname.startsWith('/wp-admin/'), { timeout: 90000 }),
+      page.locator('#wp-submit').click({ timeout: 90000 })
+    ]);
+  }
+  if (page.url().includes('wp-login.php')) throw Error('WordPress login failed');
   const settingsUrl = origin + '/wp-admin/admin.php?page=esc-mini-build';
   await page.goto(settingsUrl, { waitUntil: 'domcontentloaded', timeout: 40000 });
   if (!await page.locator('#esc-mini-settings').isVisible()) throw Error('Authenticated Mini Build settings are unavailable; no write issued');

@@ -45,6 +45,7 @@ jobs:
         run: node --test scripts/esc-mini-refresh-table.test.mjs
       - name: Prove original Astro components render without Full Build (CI only)
         run: pnpm exec vitest run --config vitest.mini.config.ts
+      # Container now adds the React SSR renderer needed for Lucide icons in Woo tables.
       - name: Test isolated Astro source renderer CLI (no Full Build)
         run: timeout --signal=KILL 105s node scripts/esc-fragment-cli-probe.mjs
       - name: Test two Astro fragments in one process (no Full Build)

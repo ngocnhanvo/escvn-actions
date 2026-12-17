@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - .github/workflows/esc-mini-astro-qa.yml
+      - requests/esc-mini-astro-qa.txt
   workflow_dispatch:
 permissions:
   contents: read

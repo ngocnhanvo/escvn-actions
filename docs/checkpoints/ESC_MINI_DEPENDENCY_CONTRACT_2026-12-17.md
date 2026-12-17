@@ -1,6 +1,16 @@
 # ESC.vn Mini Build — Source Dependency Contract (17/12/2026)
 
 
+## UPDATE — 18/12/2026 Product SSG corpus audit (read-only)
+
+- Deployed Full Astro remains `01f065bda4c2fd46060b43f2509b77e87d623a57`. Actual public eNextcloud VI/EN pages both display three Product pricing cards; no Mini LIVE deployment.
+- First complete-source corpus attempt [#50177962902](https://github.com/webnvnesc/vps-buildweb/actions/runs/50177962902) **FAILED safely**, reporting **72 Product blocks**, **40 exact HTML matches**, **6 original-HTML mismatches**, **8 isolated component compile failures**, **18 not conclusively inspected because of bounded retry budget**. Two source-unsupported pages intentionally remain Full. These failures are genuine coverage gaps, not grounds to lift `safe_product_mini=false`.
+- Read-only corpus script [`edad08ce`](https://github.com/webnvnesc/vps-buildweb/commit/edad08ce432c712cdd9aeaf2d85ce3bf3f04d827), workflow [`827a6410`](https://github.com/webnvnesc/vps-buildweb/commit/827a6410cb6fe19d0bf068cacd65f58c76a0c13c).
+- To diagnose individual components without repeatedly restarting Vite, introduced **test-only** per-item error classification in an isolated Actions checkout, not the production Astro repository: [`7a90f8bc`](https://github.com/webnvnesc/vps-buildweb/commit/7a90f8bc763cb4e7cffc3a0b98d6650095ba1452), parser [`3bfbc0d8`](https://github.com/webnvnesc/vps-buildweb/commit/3bfbc0d8b069ed5346fb91f09394c735d138cd63), workflow [`ffa3dfbd`](https://github.com/webnvnesc/vps-buildweb/commit/ffa3dfbd10cb5aea452fab590a89ea50d82f89d6); diagnostic QA [#50178944602](https://github.com/webnvnesc/vps-buildweb/actions/runs/50178944602) was pending at this checkpoint. **Do not claim its result until verified.**
+- Global Product Mini LIVE remains OFF pending a defensible all-route render contract, a legitimate published CMS event, exact signed release readback, and real rollback.
+
+
+
 ## UPDATE — 18/12/2026, Product route closure + source attestation + rollback unit QA
 
 **STATUS: PARTIAL.** No actual Mini LIVE has been issued; WordPress Post/Product Mini flags remain OFF. The independently validated Full production source remains `01f065bda4c2fd46060b43f2509b77e87d623a57`. The additions below are controller/source-only and did NOT require new Astro/PHP release.

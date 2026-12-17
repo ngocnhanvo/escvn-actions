@@ -1,5 +1,5 @@
 action=publish-seo-files
 source_ref=master
 publish=true
-reason=Publish SEO files into Astro standalone client static asset directory and verify public HTTPS
-attempt=3
+reason=Publish WordPress-owned sitemap after PHP REST production verified
+attempt=4

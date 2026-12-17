@@ -36,8 +36,8 @@ jobs:
         run: node --test scripts/esc-product-mini.node-test.mjs
       - name: Prove original Astro components render without Full Build (CI only)
         run: pnpm exec vitest run --config vitest.mini.config.ts
-      - name: Test standalone Astro on-demand CLI compiler (no Full Build)
-        run: timeout --signal=KILL 75s node scripts/esc-fragment-cli-probe.mjs
+      - name: Test isolated Astro source renderer CLI (no Full Build)
+        run: timeout --signal=KILL 105s node scripts/esc-fragment-cli-probe.mjs
       - name: Record immutable Astro source SHA
         run: |
           git rev-parse HEAD

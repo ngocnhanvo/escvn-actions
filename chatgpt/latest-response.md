@@ -1,30 +1,26 @@
 # ChatGPT Latest Response
-- Date: 2026-12-17 10:16:03 (Asia/Ho_Chi_Minh)
+- Date: 2026-12-17 10:39:21 (Asia/Ho_Chi_Minh)
 - Project: ESC.VN
-- Repository: ngocnhanvo/escvn-actions
-- Branch: main
-- Status: DONE (analysis only)
+- Repository: ngocnhanvo/escvn-astro
+- Branch: master
+- Status: DONE
 
 ## Response
 
-**Được.** Tôi đã kiểm tra source Astro và PHP của ESC.VN. Đường dẫn ảnh chuẩn hiện tại là `https://esc.vn/images/pages/...` (không phải `/image/page/`).
+Đã chỉnh sửa và triển khai ESC Seasonal Theme theo phương án xử lý ảnh bằng Astro. Ảnh nền menu và cành thông trên production đã chuyển từ admin.esc.vn sang esc.vn/images/pages/; ảnh gốc và tính năng upload vẫn quản lý tại WordPress. Preview giữ nguồn ảnh gốc để xem ngay. Không thay đổi CSS, vị trí, kích thước, lịch kích hoạt, công tắc, PHP, cấu hình WordPress hay database.
 
-Hiện tại Seasonal Theme lưu URL Media Library dạng tuyệt đối, nên ảnh đi thẳng từ `admin.esc.vn` mà không qua bộ xử lý ảnh WebP của Astro.
+- Menu: https://esc.vn/images/pages/esc-noel-menu-responsive-v2-2560w.webp (HTTP 200, WebP, 23.8 KB).
+- Cành thông: https://esc.vn/images/pages/esc-noel-pine-corner-768w.webp (HTTP 200, WebP, 56.3 KB; hai cành dùng chung một file).
+- Kiểm thử tự động 88/88 PASS; giao diện fixture 1440px/390px pixel-identical với cùng dữ liệu ảnh mẫu, công tắc tắt và preview PASS.
+- Trên production desktop: xác minh vị trí và kích thước cành thông, header, ô tra cứu giữ nguyên; kiểm tra trực quan hiển thị bình thường.
+- Live QA desktop 1440px và mobile 390px đều PASS: ảnh WebP tải thành công từ esc.vn, mũ Noel, Frosted Christmas, giao diện responsive, popup khuyến mãi và ô tra cứu vẫn hoạt động/hiển thị. Các hiệu ứng đã loại bỏ không quay lại.
+- Chưa đo lại Lighthouse, chưa thực hiện so sánh pixel ảnh production trước/sau quá trình mã hóa WebP hoặc thử thay đổi cấu hình WordPress thật. Không khẳng định điểm Lighthouse chắc chắn không đổi.
 
-**Phương án tôi đề xuất:**
+Commit: https://github.com/ngocnhanvo/escvn-astro/commit/d1ba9525db1bc2717fb0b61007f26744884ad90d
+Build bridge ban đầu thiếu BUILD_HUB_DISPATCH_TOKEN; đã dùng workflow Build Website chính thức qua WordPress, exact source SHA, xác nhận production smoke PASS: https://github.com/ngocnhanvo/escvn-actions/actions/runs/49968833506
+Live QA: https://github.com/ngocnhanvo/escvn-actions/actions/runs/49969266558
 
-1. Vẫn chọn/upload ảnh trong Seasonal Theme như hiện tại.
-2. Khi build, chuyển URL ảnh WordPress cùng nguồn về đường dẫn tương đối và dùng lại hàm `processAndStoreImage()` để tải, tối ưu và lưu ảnh vào `images/pages/`.
-3. Trên production, dùng URL ảnh đã xử lý của `esc.vn` cho cả **nền thanh menu** và **trang trí cây thông**. Preview trước khi build vẫn có thể dùng ảnh gốc để xem ngay.
-
-Ví dụ URL sau xử lý (tên kích thước thực tế do bộ xử lý tạo):
-
-`https://esc.vn/images/pages/esc-noel-pine-corner-300w.webp`
-
-Cách này giữ nguyên chức năng chọn ảnh, lịch kích hoạt và giao diện gốc khi tắt Seasonal Theme. Không cần proxy mới; giảm kết nối từ trình duyệt sang domain admin, nhưng cần đo Lighthouse để xác nhận hiệu quả thực tế.
-
-**Không thể chỉ thay tên domain trong URL:** Astro phải thực sự tạo và phát hành file ảnh. Tôi mới xác minh phương án ở source, chưa sửa code, dữ liệu Seasonal Theme hay build production.
-
+Sau này upload ảnh trong Seasonal Theme và build như bình thường, không cần sửa đường dẫn thủ công.
 Lưu báo cáo: SAVED.
 
 Chế độ code: auto-build

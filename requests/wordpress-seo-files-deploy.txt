@@ -1,3 +1,3 @@
-source_sha=4236c86a40cfe06295ddf963ce4475542da2e6ec
-reason=Deploy WordPress-owned sitemap source before removing Astro sitemap generation
-attempt=3
+source_sha=2ce8b8104eee601d34b7d0ed1db41ad6c5b1f5fd
+reason=Align WordPress SEO admin text with independent sitemap publishing
+attempt=4

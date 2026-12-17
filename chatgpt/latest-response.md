@@ -1,22 +1,29 @@
-# ChatGPT Latest Response
-- Date: 2026-12-17 20:20 (Asia/Ho_Chi_Minh)
-- Project: ESC.VN — Mini Build Post/Product
-- Repository: webnvnesc/vps-buildweb (main), ngocnhanvo/escvn-php (master), ngocnhanvo/escvn-actions (main)
-- Status: PARTIAL — Mini feature gates OFF, no actual Mini content production acceptance
+# Phản hồi ChatGPT mới nhất — ESC.vn
 
-## What was ACTUALLY completed
-- Verified inherited PHP signed v5 production releases: #50054333992 and #50055219460 SUCCESS; Astro Full remains deployed at a7345eb87cd76c0beb1c5a12ee12e364c9a691d1.
-- VPS Post multi-route implementation: bb16253d (per-route signed Post ID subsets, exact event union), 24f693a7 (Post worker selection, one signed batch, private coherent multi-page Page JSON + cache rebase), 35103fb7 (real Full 2-route read-only parity).
-- No-deploy CI: #50060282555 and #50060394146 SUCCESS. VPS real Full signed 2-route offline proof #50060752850 SUCCESS, log `ESC_MINI_POST_MULTI_READONLY=PASS staged=4 routes=2` for esc-careers and esc-tuyen-dung. Same log independently validated Kaspersky component parity (not Product Mini).
-- PHP hardening: bb7038d9 and f45d7a2 ensure signed ID belongs to the actual modified Post/Product ESC Table, unchanged HTML + changed Page JSON is bound to its own source IDs, and every Post ID is covered in the signed multi-route batch.
-- PHP QA workflow #50061766607 SUCCESS. Actual signed FTPS/HMAC PHP release #50061868398 SUCCESS with log `ESC_PHP_UNZIP_V2=PASS paths=6 signed_check=PASS external_key=installed`, deployed admin.esc.vn PHP protocol, NOT a WordPress Post/Product Mini publish.
-- Latest stable checkpoint: `ngocnhanvo/escvn-actions/main/docs/ESC_MINI_BUILD_CHECKPOINT.md` last section at commit 33d1828e.
+Thời điểm: 2026-12-17 22:17 Asia/Ho_Chi_Minh
+Project: esc.vn
+Repository: ngocnhanvo/escvn-actions
+Branch: main
+Response status: SAVED
+Task status: PARTIAL (source-level contract / WordPress live; Astro production Full and custom Mini renderer incomplete)
 
-## Still required before DONE
-1. Real WordPress draft save = no build; Post outside SSG = SKIP with revision ACK, no build; Post inside both recruitment SSG pages = LIVE Post Mini HTML and JSON SHA, concurrent revision retention, signed rollback.
-2. Woo Product changes require catalog ProductsPage HTML serialization at /products and /san-pham plus all affected language/SSG pages. Current one-route Kaspersky proof is not sufficient. `safe_product_mini=false` remains intentionally fail-closed; design and verify multi-route/catalog parity, then signed LIVE Product Mini.
-3. Actual worker runtime and mode gates remain unaccepted, and there was no new CMS write or live content Mini activation in this session. Mixed events and unsupported routes must continue Full fallback. Never count PHP protocol release or read-only proof as a live Mini acceptance.
-4. Full Build duration unaffected by these on-demand helpers; preserve same lock, HMAC/FTPS and rollback.
+## Nguyên văn phản hồi dự định gửi (bản hợp nhất)
+
+Đã triển khai **Dependency Contract tại nguồn API/ESC Table**, không đánh dấu từng Page.
+
+**Đã ghi source và kiểm thử:**
+- ESC Table/WordPress: thêm mục “Phụ thuộc Mini Build”, chọn WooCommerce Product hoặc WordPress Post theo ID, tất cả hoặc không xác định; phân biệt render build và client; API của ESC có thể đăng ký hợp đồng bằng PHP một lần. Metadata `meta.mini` được đưa vào REST cả bảng lẫn chi tiết; khi lưu thay đổi, dùng journal CAS TablePress để Full Build không bỏ qua metadata.
+- Astro: nhận hợp đồng vào marker SSG, tự ghi quan hệ API → ESC Table → Page. Không thêm yêu cầu mạng hay quét source vào Full Build bình thường.
+- VPS: tạo reverse index `product/post → API → ESC Table → Page`, kiểm thử một API được dùng ở nhiều Page. Hợp đồng không chứng minh khả năng dựng lại HTML nên worker **chuyển Full an toàn** nếu chưa có renderer được nghiệm thu.
+- PHP CI [#50084691928](https://github.com/ngocnhanvo/escvn-actions/actions/runs/50084691928), Astro QA [#50084432966](https://github.com/ngocnhanvo/escvn-actions/actions/runs/50084432966), VPS QA [#50084751280](https://github.com/webnvnesc/vps-buildweb/actions/runs/50084751280) đều **PASS**.
+- ESC Table **đã triển khai production**: [#50084984705](https://github.com/ngocnhanvo/escvn-actions/actions/runs/50084984705) SUCCESS, REST status HTTP 200. REST live QA [#50085580394](https://github.com/ngocnhanvo/escvn-actions/actions/runs/50085580394) PASS.
+- Full Astro **build-only** [#50085717452](https://github.com/webnvnesc/vps-buildweb/actions/runs/50085717452) SUCCESS, source `fb90b0f1`, không phát hành vì `deploy_production=false`.
+
+**Chưa hoàn tất:** Full Astro production chưa phát hành; yêu cầu qua private gateway [#50085221625](https://github.com/ngocnhanvo/escvn-actions/actions/runs/50085221625) FAIL vì thiếu secret `BUILD_HUB_DISPATCH_TOKEN`. Không thay đường phát hành hay vượt chốt bảo vệ. Bộ worker làm mới API tùy chỉnh và thay HTML + Page JSON đồng bộ, ký và kiểm tra LIVE cũng chưa được nghiệm thu. Vì vậy **Mini tùy chỉnh chưa được bật**, các nguồn thiếu bằng chứng tiếp tục dùng Full Build.
+
+Nguồn và checkpoint:
+- [ESC Table source contracts](https://github.com/ngocnhanvo/escvn-php/blob/master/docs/esc-mini-dependency-contract.md)
+- [Checkpoint và việc còn lại](https://github.com/ngocnhanvo/escvn-actions/blob/main/docs/checkpoints/ESC_MINI_DEPENDENCY_CONTRACT_2026-12-17.md)
 
 Chế độ code: auto-build
 Cổng ghi source: bypass

@@ -1,1 +1,1 @@
-Deploy ESC Table source-level Mini dependency contracts, API REST propagation, signed CAS journal & fail-closed UI. escvn-php/master 9d52968919c52e003d3a16144a6faa09a420c56a; PHP CI #50084691928 PASS; Astro #50084432966 PASS; VPS #50084751280 PASS. Keep custom Mini release OFF.
+Phát hành sửa giao diện 'Phụ thuộc Mini Build' cho ESC Table production (ngocnhanvo/escvn-php@master c2d22c57dcff88d270b46809660bb76a729b1f08). CI #50088270356 PASS. Chỉ deploy plugin ESC Table; không bật Mini renderer, không Full Build Astro. 17/12/2026.

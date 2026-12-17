@@ -56,3 +56,14 @@ Read full `ngocnhanvo/knowledge@main` and linked operating rules first.
 5. CI -> staged test -> LIVE controlled Product/Post save/rollback -> enable gates only when validated.
 
 Do not stop at this checkpoint if tools allow safe code/test/prod progress; update checkpoint with new evidence.
+
+## Continuation 2026-12-17 16:52 Asia/Ho_Chi_Minh
+
+- New Astro strict non-Woo TLD metadata: `a8b110a8`, `13a8aa71`; CI https://github.com/ngocnhanvo/escvn-actions/actions/runs/50024141333 SUCCESS.
+- Added inert per-Table HTML comment boundaries with stable Post/Product identity to `miniBuildMetadata.ts` and `ExtractHTML.astro`: Astro commits `22a37455`, `60f0004f`, `05f77f25`; CI https://github.com/ngocnhanvo/escvn-actions/actions/runs/50024363906 SUCCESS.
+- Added bounded paired block parser with SHA and fail-closed Post classification: VPS commits `6148282b`/`055cb13f`; CI https://github.com/webnvnesc/vps-buildweb/actions/runs/50024656051 SUCCESS. The earlier race-before-tests CI attempt failed and is superseded.
+- Build-only QA with new Astro fragment markers https://github.com/webnvnesc/vps-buildweb/actions/runs/50024424172 SUCCESS (`deploy_production=false`).
+- Second signed Full production deployment https://github.com/webnvnesc/vps-buildweb/actions/runs/50024820118 SUCCESS; request bridge https://github.com/webnvnesc/vps-buildweb/actions/runs/50024794887 SUCCESS. Production source `05f77f254b7bd2220b195cd28abf2ba4f5790f5a`; `astro build` 19s, FTP signature verification/live homepage/sha QA PASS.
+- Post-production read-only footprint https://github.com/webnvnesc/vps-buildweb/actions/runs/50024832966 SUCCESS: 7 unsupported WP SSG, 5 unknown standalone HTML, 1 missing WP alias remain. Compiled SSR bundle has 1,636 .mjs files and a chunk containing `Tuyendung_00`, `Banggiatenmien_00`, `Vibehost_00`; this is **not** proof of callable SSR renderers.
+- Additional domain shape inspection https://github.com/webnvnesc/vps-buildweb/actions/runs/50025287518 SUCCESS: all 16 legacy TLD rows have `key`, `keyAPI`, `tld` as strings, key equals keyAPI, non-numeric; but 7 unsupported remain, meaning some other unsafe condition may persist.
+- **Still NOT DONE:** no fully proven HTML renderer, no signed HTML allowlist in PHP/VPS, no end-to-end Post/Product Mini production test. Keep all Mini feature gates OFF. Do not suggest toggling flags yet.

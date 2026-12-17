@@ -1,6 +1,19 @@
 # ESC.vn Mini Build — Source Dependency Contract (17/12/2026)
 
 
+## UPDATE — 18/12/2026 05:43 ICT — eNextcloud Product v5 real Full-snapshot parity PASSED
+
+**Supersedes the earlier pending/failure status for the subsequent fixed implementation below.** [Product v5 signed overlay QA #50174834760](https://github.com/webnvnesc/vps-buildweb/actions/runs/50174834760) **SUCCESS** using deployed Astro Full SHA `01f065bda4c2fd46060b43f2509b77e87d623a57`:
+
+- `ESC_MINI_PRODUCT_PARITY=PASS` for `dich-vu-luu-tru-enextcloud`, Table `eNextcloud_00`, 3 Product rows.
+- `ESC_MINI_PRODUCT_PARITY=PASS` for `enextcloud-storage-service`, same Table, 3 Product rows.
+- Both fragments baseline HTML match original Full byte-for-byte after preserving the single unchanged static Astro script from Full. A changed script, altered original markup, or unsupported source still triggers fail-closed Full fallback. Negative script tests PASS at [#50174904903](https://github.com/webnvnesc/vps-buildweb/actions/runs/50174904903).
+- `ESC_PRODUCT_MULTI_READONLY=PASS staged=5 routes=2 source=01f065bd`: compiled HTML + Page JSON for both locales and one normalized `cms-products.json`, validated as a coherent signed Product v5 batch with immutable Full baseline.
+- Existing Kaspersky v5 stages, including same-HTML/different-JSON case, also PASS in the same QA workflow.
+- This QA was **read-only and never deployed a Product Mini overlay**. `safe_product_mini=false` and ALL Mini LIVE gates remain OFF. Do not equate the proved two routes with completeness of the entire Product graph, custom-API tables, exceptional pages, image and rollback coverage.
+
+
+
 ## UPDATE — 18/12/2026 05:40 ICT — New Full deployed, eNextcloud fragment restored, Post attested
 
 **Supersedes the earlier production source SHA statements below.** Actual Full Build at Astro `01f065bda4c2fd46060b43f2509b77e87d623a57` has been deployed. **Post/Product Mini LIVE remains OFF, and is NOT accepted.** No fabricated or real CMS write was issued as part of this continuation.

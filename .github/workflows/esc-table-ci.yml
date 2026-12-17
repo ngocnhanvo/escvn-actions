@@ -104,6 +104,7 @@ jobs:
           php wp-content/mu-plugins/tests/esc-table-migration.php
           php wp-content/mu-plugins/tests/esc-table-upstream-compat.php
           php wp-content/mu-plugins/tests/esc-table-branding.php
+          php wp-content/mu-plugins/tests/esc-mini-dependency-contracts.php
 
       - name: Confirm dedicated source tree
         working-directory: source

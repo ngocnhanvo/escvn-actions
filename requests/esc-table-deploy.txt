@@ -1,1 +1,1 @@
-Phát hành sửa giao diện 'Phụ thuộc Mini Build' cho ESC Table production (ngocnhanvo/escvn-php@master c2d22c57dcff88d270b46809660bb76a729b1f08). CI #50088270356 PASS. Chỉ deploy plugin ESC Table; không bật Mini renderer, không Full Build Astro. 17/12/2026.
+Phát hành giao diện ESC Table hai checkbox phụ thuộc Product/Post lên admin.esc.vn, nguồn ngocnhanvo/escvn-php@master 84019fffaac29aeb21dd47ab38721552b1c2ed3b. PHP CI #50091286037 PASS. Không bật Mini renderer, không Full Build Astro. 17/12/2026.

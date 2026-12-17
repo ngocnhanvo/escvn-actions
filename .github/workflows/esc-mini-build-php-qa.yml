@@ -49,7 +49,7 @@ jobs:
           php php/wp-content/mu-plugins/tests/esc-mini-queue-regression.php
           php php/tests/esc-mini-activate.test.php
           php php/tests/esc-mini-html-guard.test.php
-      - name: PHP only; signed HTML and Page JSON v5 + rollback (no website build)
-        run: echo 'ESC_SIGNED_HTML_V5_QA=PASS'
+      - name: PHP only; signed HTML, Page JSON and JSON-only v5 rollback
+        run: echo 'ESC_SIGNED_HTML_JSON_ONLY_V5_QA=PASS'
       - name: PHP only; no website build or deployment
         run: echo 'ESC_MINI_PHP_QA=PASS'

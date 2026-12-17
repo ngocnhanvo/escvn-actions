@@ -84,7 +84,33 @@ try{
   assert(equals(contract,{render:'build',dependencies:[
       {type:'product',scope:'all'},{type:'post',scope:'all'}
     ]}),'Save Changes did not include both Mini Build choices');
-  console.log('ESC_MINI_CHECKBOX_BROWSER_QA=PASS source_reset=1 product_auto=1 custom_reset=1 both_manual=1 native_save_payload=1 cms_writes=0 table_id='+table.id);
+  // Reproduce the owner's case without writing to WordPress:
+  // select "Không sử dụng" then manually enable Product and press Save Changes.
+  await page.reload({waitUntil:'domcontentloaded',timeout:60000});
+  await page.locator('#esc-mini-product').waitFor({state:'visible',timeout:30000});
+  const noApiOption=await page.locator('#js_custom_api_source option').evaluateAll(options=>{
+    const entry=options.find(o=>/không sử dụng|khong su dung|do not use|no api|none/i.test(o.textContent||''))
+      || options.find(o=>o.value==='');
+    return entry?{value:entry.value,label:(entry.textContent||'').trim()}:null;
+  });
+  assert(noApiOption,'Could not locate the unused API source option');
+  await page.locator('#js_custom_api_source').selectOption(noApiOption.value);
+  assert((await page.locator('#js_custom_api').inputValue()).trim()==='',
+    'Không sử dụng did not clear the actual API value');
+  assert(equals(await values(),{product:false,post:false}),
+    'Changing to unused API did not clear old dependency choices');
+  await page.locator('#esc-mini-product').check();
+  assert(equals(await values(),{product:true,post:false}),
+    'Manually checking Product on unused API was immediately undone');
+  await page.getByRole('button',{name:'Save Changes'}).first().click();
+  for(let i=0;i<40&&captures.length<2;i++)await page.waitForTimeout(200);
+  assert(writes===2,'Second Save Changes request was not captured');
+  const noApiSave=captures[1];
+  assert(noApiSave.api==='','Unused API source did not submit an empty value');
+  assert(equals(JSON.parse(noApiSave.contract),{
+    render:'build',dependencies:[{type:'product',scope:'all'}],
+  }),'Unused API source discarded the manually checked Product dependency');
+  console.log('ESC_MINI_CHECKBOX_BROWSER_QA=PASS source_reset=1 product_auto=1 custom_reset=1 both_manual=1 native_save_payload=1 unused_api_manual_product=1 cms_writes=0 table_id='+table.id);
 }finally{
   await browser.close();
 }

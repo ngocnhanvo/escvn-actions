@@ -1,5 +1,42 @@
 # ESC.vn Mini Build — Source Dependency Contract (17/12/2026)
 
+## UPDATE — Deployed Full, independent source attestation and live snapshot QA (17/12/2026 ~23:48 ICT)
+
+**NEW VERIFIED STATE (supersedes older 'Full unavailable' paragraphs below).** Astro Full is deployed and independently verified. **Product/Post Mini live activation is NOT accepted; feature gates remain OFF.** No fabricated Post/Product CMS write was made.
+
+### Release and exact immutable source
+
+- Deployed Astro source: `ngocnhanvo/escvn-astro@master` `ee141cc62ed0cf99fb1d31d23f6934666b9ea486`.
+- Existing approved production path discovered and used: `webnvnesc/vps-buildweb@main/.github/workflows/esc-production-request.yml`; request file `requests/deploy-esc.txt` updated in controller commit [`ac583573`](https://github.com/webnvnesc/vps-buildweb/commit/ac5835731872c818afbe26dc6ac76f2584a7c6b2). This dispatches the SAME `build-esc.yml` with `deploy_production=true`, validates requested Astro HEAD, retains single-writer lock and signed transport; it is NOT the build-only nor the legacy private Build Hub lacking credentials.
+- [Production request #50103571701](https://github.com/webnvnesc/vps-buildweb/actions/runs/50103571701) **SUCCESS**; [actual Full production build #50103599715](https://github.com/webnvnesc/vps-buildweb/actions/runs/50103599715) **SUCCESS**. Job `154481452978` logs `BUILD PASS: esc ee141cc...`, `BUILD_SUCCESS=PASS`, `ESC_VERIFIED_FTPS=PASS`, `ESC_SIGNED_UNZIP=PASS`, `DEPLOY_READY=PASS`, `QA_PASS release-marker exact SHA`, `ESC_PRODUCTION_QA_PASS=PASS`, `ESC_PRODUCTION_QA_RECEIPT=PASS`.
+- Production release source and `last-build-report.json` were read back by self-hosted QA under the normal lock; do NOT infer Mini was enabled merely because Full passed.
+
+### Deployed SSG dependency and renderer evidence
+
+- [Inventory #50079552919 attempt 2](https://github.com/webnvnesc/vps-buildweb/actions/runs/50079552919) **SUCCESS**, reusing approved read-only QA against deployed Full: **151/151** WP SSG Pages carry dependency marker, **0** unmatched WordPress routes; authored `/ten-mien-moi-on-ad-ap/` alias is now correctly marked. Five independent authored HTML outputs remain unmarked: 404, 500, `ban-do-ho-kinh-doanh`, `tao-cv-truc-tuyen/builder`, `ten-mien-moi`.
+- Five unusual WP pages: `lich-su-mua-hang`, `products`, `san-pham`, `dns-shield`, `vibe-host`. Woo catalog archives `/products`, `/san-pham` both read `/data/cms-products.json` at visit time; compiled HTML shows `data-product-source="public-json"`, no old `data-products=` snapshot.
+- Product dependencies appear on 66 SSG pages. Two eNextcloud pages still have declared Product table `eNextcloud_00` but no fragment markers. New **read-only diagnostic #50105157932** [run](https://github.com/webnvnesc/vps-buildweb/actions/runs/50105157932) **SUCCESS**: in BOTH `enextcloud-storage-service` and `dich-vu-luu-tru-enextcloud`, `PublicPage` content is nonempty, one referenced shortcode matches one declared Table, but **0** component fragments. Source `ExtractHTML.astro` resolves `eNextcloud_00` to `ENextcloud_00.astro`; the matching component is **absent** from the current Astro tablepress source inventory. Do not misclassify these Page dependencies as independent or force-enable Product Mini; a verified compatible original component or an authoritative data-flow correction is required.
+- Read-only diagnostic instrumented by controller commits [`5c3c804`](https://github.com/webnvnesc/vps-buildweb/commit/5c3c8044c041c1951f51def79ae58c67c04e0ee6) and [`7c1ea36`](https://github.com/webnvnesc/vps-buildweb/commit/7c1ea364fe98b1e2c56329085aee7e71d9805596). No CMS write, deployment or flags changed.
+
+### Current attestation and signed Mini QA
+
+- Controller source [`e550ce45`](https://github.com/webnvnesc/vps-buildweb/commit/e550ce45eb816b909192bd150c7d1293784d30de) exact-pins new real Full source and verifies the alias only on its new marked revision, with negative regression for missing marker, hidden API or wrong revision. Old revision proofs remain fail-closed.
+- [Manifest QA #50104314102](https://github.com/webnvnesc/vps-buildweb/actions/runs/50104314102) **SUCCESS**; [Full footprint read-only #50104314212](https://github.com/webnvnesc/vps-buildweb/actions/runs/50104314212) **SUCCESS**, report `post_source_attested=true`, `post_proof_reason=PASS`, `safe_post_skip=true`, `ESC_POST_OUTSIDE_SSG_SKIP=PASS`, `safe_product_mini=false`.
+- [Post Astro parity #50104604170](https://github.com/webnvnesc/vps-buildweb/actions/runs/50104604170) **SUCCESS** on deployed Full, `ESC_MINI_POST_V5_OVERLAY_READONLY=PASS files=2`; `ESC_MINI_POST_MULTI_READONLY=PASS staged=4 routes=2` for both recruitment pages, SHA guarded, no publish.
+- [Product v5 signed parity #50072590227 attempt 2](https://github.com/webnvnesc/vps-buildweb/actions/runs/50072590227) **SUCCESS** on deployed Full `ee141cc6`: `ESC_PRODUCT_MINI_V5_SIGNED_OVERLAY=PASS`, `ESC_PRODUCT_MINI_V5_SAME_HTML_JSON_DELTA=PASS`, `ESC_PRODUCT_MINI_CATALOG_GUARD=NO_EMBEDDED_CATALOG`, `ESC_PRODUCT_MINI_DYNAMIC_CATALOG=PASS routes=2`, `ESC_PRODUCT_MULTI_READONLY=PASS staged=5 routes=2`. These are **read-only synthetic overlays**, not proof of live Product Mini activation.
+
+### Remaining unfulfilled acceptance gates
+
+1. Fix or explicitly source-prove Product dependencies of the two eNextcloud pages and five unusual WP Pages + five standalone HTML outputs (including any client JS and image assets), without losing Post attestation. All new Page/Table/API cases should be discovered automatically from Full; unknown APIs and altered routes must fail closed.
+2. Prove atomic replacement of **every** affected Page HTML/JSON, multiple Product Tables per Page, custom API dynamic Product/Post membership, images, stale revision, mixed events and rollback; preserve the conservative Full fallback for unproven scopes.
+3. Only after these code gates and authorized genuine public Post/Product changes, run real production Mini publish, independent live HTML/JSON SHA + signed manifest/provenance/revision and verified rollback. WordPress ESC Table real Save→reload→REST readback on a disposable approved record remains untested; read-only Browser QA alone does not prove write persistence.
+4. Do not switch WordPress feature flags or perform a no-op CMS modification to manufacture QA. Safe `post` out-of-scope classification is **proven** read-only, but production `Post Mini` / `Product Mini` remains OFF; changes continue through Full Build as needed.
+
+**STATUS: PARTIAL — Full production & independent source QA PASS, Post and Product offline signed parity PASS, production Mini live acceptance and Product dependency closure remain open.**
+
+---
+
+
 ## UPDATE — Owner correction and Mini Build readiness (17/12/2026, night ICT)
 
 **Owner decision:** The non-empty API gate in Astro `miniBuildMetadata.ts` and VPS contract validator is **correct; leave it unchanged**. In WordPress ESC Table, when `Nguồn API = Không sử dụng`, Product/Post dependency checkboxes must be disabled, cleared and never persisted. Continue graph completion, Post/Product renderer, Full source attestation and live acceptance; do NOT enable unsafe Mini.

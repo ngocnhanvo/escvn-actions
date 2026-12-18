@@ -1,2 +1,2 @@
-Deploy ESC Mini Build feature switches + signed partial activation (OFF until QA)
-source_sha=0df14f96dc5adc86395ed7f79feeb9e4ef5e85e1
+source_sha=9a89f99ac8d355e48e79f1e56d8bdf08941f1188
+reason=product-mini-only-no-full

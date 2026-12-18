@@ -1,2 +1,2 @@
-source_sha=66158764e2f8a4a613b9865261b570b17e7874cf
-reason=Remove retired seasonal options and preserve legacy data
+source_sha=843505010f3e37c716c670e8ed2c798c6df79af0
+reason=Release ESC Spring seasonal support while preserving Christmas settings

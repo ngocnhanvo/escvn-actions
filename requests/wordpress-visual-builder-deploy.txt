@@ -1,2 +1,2 @@
-source_sha=843505010f3e37c716c670e8ed2c798c6df79af0
-reason=Release ESC Spring seasonal support while preserving Christmas settings
+source_sha=906a4d0a885d54140e6cca94908af13feaa58dae
+reason=Release Seasonal Theme after the deployment checks pass with both season profiles

@@ -15,7 +15,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-php
-          ref: 6b555a818ba0a1962fd390bca20971d349704128
+          ref: e87bee9129027dbf08a6d98ca28ac3274fac40d6
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: php
           persist-credentials: false
@@ -30,5 +30,6 @@ jobs:
         run: |
           set -euo pipefail
           php --ri zip >/dev/null
+          php -l php/esc-mini-activate.php
           php -l php/tests/esc-mini-scoped-v6-activator.test.php
           php php/tests/esc-mini-scoped-v6-activator.test.php

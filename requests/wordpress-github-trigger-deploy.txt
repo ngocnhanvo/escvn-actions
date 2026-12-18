@@ -1,2 +1,2 @@
-source_sha=9a89f99ac8d355e48e79f1e56d8bdf08941f1188
-reason=product-mini-only-no-full
+source_sha=764a2bbc8acd8833819009ffe565cd42e48b9a8f
+reason=admin-only-build-website-product-post-mini

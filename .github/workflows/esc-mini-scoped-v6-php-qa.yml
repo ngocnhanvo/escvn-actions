@@ -15,7 +15,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-php
-          ref: e87bee9129027dbf08a6d98ca28ac3274fac40d6
+          ref: 7c07541d2653042c8c99156be64e5065062067b4
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: php
           persist-credentials: false
@@ -33,3 +33,5 @@ jobs:
           php -l php/esc-mini-activate.php
           php -l php/tests/esc-mini-scoped-v6-activator.test.php
           php php/tests/esc-mini-scoped-v6-activator.test.php
+      - name: Exercise signed endpoint on loopback only
+        run: python3 php/tests/esc-mini-v6-signed-loopback.test.py

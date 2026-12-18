@@ -15,7 +15,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-php
-          ref: 7fbcdd2e4b256ff9df6ab692fd6db15af80d311a
+          ref: e9adba9eefad8d1dcdf0e1a2dbe6357b07b108b9
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: php
           persist-credentials: false
@@ -37,3 +37,6 @@ jobs:
         run: |
           php -l php/unzip-v2.php
           python3 php/tests/esc-mini-v6-signed-loopback.test.py
+      - name: Check generation binding across PHP and Python
+        run: |
+          python3 php/tests/esc-mini-v6-generation.test.py

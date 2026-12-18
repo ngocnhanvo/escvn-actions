@@ -5,6 +5,7 @@ on:
     paths:
       - .github/workflows/esc-unzip-v2-php-release.yml
       - scripts/esc-unzip-v2-php-release.py
+      - requests/esc-unzip-v2-php-release.txt
   workflow_dispatch:
 permissions:
   contents: read

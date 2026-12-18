@@ -11,42 +11,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     steps:
-      - name: Read-only public Product check
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from urllib.request import Request, urlopen
-          import concurrent.futures,json,re,time
-          def get(path):
-              with urlopen(Request("https://esc.vn/"+path+"?_mini_live="+str(time.time_ns()),
-                           headers={"Cache-Control":"no-cache","User-Agent":"Mozilla/5.0 ESC read-only QA"}),timeout=12) as p:
-                  return p.read(5*1024*1024).decode()
-          tasks={"detail":"san-pham/b100/","catalog":"data/cms-products.json","marker":"esc-release.json"}
-          with concurrent.futures.ThreadPoolExecutor() as pool:
-              jobs={k:pool.submit(get,v) for k,v in tasks.items()}
-              for key,job in jobs.items():
-                  try:
-                      data=job.result()
-                      if key=="detail":
-                          value=re.search(r'<title[^>]*>\s*(B1000|B100)\s*</title>',data,re.I)
-                          label=value.group(1).upper() if value else "OTHER"
-                      elif key=="catalog":
-                          value=next((x.get("itemName",{}).get("vi") for x in json.loads(data)
-                                      if str(x.get("_id"))=="49849"),None)
-                          label=value if value in ("B100","B1000") else "OTHER"
-                      else:
-                          value=json.loads(data).get("commit","")
-                          label=value if re.fullmatch("[0-9a-f]{40}",value) else "UNKNOWN"
-                      print("ESC_B100_LIVE_"+key.upper()+"="+label)
-                  except Exception as error:
-                      print("ESC_B100_LIVE_"+key.upper()+"=UNAVAILABLE_"+type(error).__name__)
-          PY
       - name: Checkout exact unmerged WordPress QA source
         uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-php
-          ref: a7480452c0043f457b2fbef61f963ffb21edda03
+          ref: 6b555a818ba0a1962fd390bca20971d349704128
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: php
           persist-credentials: false
@@ -56,3 +25,10 @@ jobs:
           set -euo pipefail
           php -l php/esc-mini-scoped-v6-guard.php
           php php/tests/esc-mini-scoped-v6-guard.test.php
+      - name: Rehearse whole-page activation and rollback in temp
+        shell: bash
+        run: |
+          set -euo pipefail
+          php --ri zip >/dev/null
+          php -l php/tests/esc-mini-scoped-v6-activator.test.php
+          php php/tests/esc-mini-scoped-v6-activator.test.php

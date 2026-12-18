@@ -48,14 +48,16 @@ def present(ftp,path):
         raise
 
 
-def stage(ftp,raw,want,verify_live):
-    root="/domains/esc.vn"
-    dest=root+"/private"
+def stage(ftp,raw,want,verify_live,*,pin=False,verify_after=None):
+    root="/domains/admin.esc.vn/public_html/wp-content" if pin else "/domains/esc.vn"
+    folder="mu-plugins" if pin else "private"
+    dest=root+"/"+folder
+    verify_after=verify_live if verify_after is None else verify_after
     ftp.cwd(root)
     if ftp.pwd().rstrip("/")!=root:
         raise ValueError("Incorrect independent frontend domain root")
-    rows=[facts for item,facts in ftp.mlsd(root,facts=["type"]) if item=="private"]
-    if not rows:
+    rows=[facts for item,facts in ftp.mlsd(root,facts=["type"]) if item==folder]
+    if not rows and not pin:
         ftp.mkd(dest)
         rows=[facts for item,facts in ftp.mlsd(root,facts=["type"]) if item=="private"]
     if len(rows)!=1 or rows[0].get("type")!="dir":
@@ -64,7 +66,7 @@ def stage(ftp,raw,want,verify_live):
     if ftp.pwd().rstrip("/")!=dest:
         raise ValueError("Refusing any scope outside the exact private directory")
     ftp.voidcmd("TYPE I")
-    name="esc-mini-v6-scope.json"
+    name="esc-mini-v6-production-pin.php" if pin else "esc-mini-v6-scope.json"
     token=secrets.token_hex(10)
     tmp=".esc-scope-"+token+".incoming"
     backup=".esc-scope-"+token+".backup"
@@ -73,14 +75,14 @@ def stage(ftp,raw,want,verify_live):
     old=present(ftp,name)
     original=digest_remote(ftp,name) if old else None
     if original==want:
-        verify_live()
+        verify_after()
         return
     staged=False
     promoted=False
     try:
         staged=True
         ftp.storbinary("STOR "+tmp,io.BytesIO(raw))
-        ftp.sendcmd("SITE CHMOD 600 "+tmp)
+        ftp.sendcmd("SITE CHMOD "+("644" if pin else "600")+" "+tmp)
         if digest_remote(ftp,tmp)!=want:
             raise ValueError("Private scope readback differs")
         verify_live()
@@ -90,7 +92,7 @@ def stage(ftp,raw,want,verify_live):
         ftp.rename(tmp,name)
         if digest_remote(ftp,name)!=want:
             raise ValueError("Promoted private scope differs")
-        verify_live()
+        verify_after()
     except BaseException:
         # Refuse to remove a pre-existing live scope unless its original bytes
         # are still available under the exact rollback name.

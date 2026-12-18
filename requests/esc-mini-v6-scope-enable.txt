@@ -1,1 +1,1 @@
-Approved runtime is ready. Install only the signed retry for exact held Product journal revisions; no content edits or Full Build.
+Approve one protected re-attempt of the exact held Product revision after read-only HTTP retry safeguards. No edit and no Full Build.

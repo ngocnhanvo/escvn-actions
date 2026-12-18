@@ -21,9 +21,10 @@ SCRIPT = Path(__file__).with_name("esc-ftps-upload.py")
 spec = importlib.util.spec_from_file_location("esc_ftps_transport", SCRIPT)
 transport = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(transport)
-FILES = ("unzip-v2.php", "unzip-v2.ready", "esc-delta.php",
-         "esc-mini-activate.php", "esc-mini-html-guard.php",
-         "esc-mini-page-data-guard.php")
+FILES = ("esc-delta.php", "esc-mini-html-guard.php", "esc-mini-page-data-guard.php",
+         "esc-mini-v6-generation.php", "esc-mini-v6-claim.php",
+         "esc-mini-v6-scope.php", "esc-mini-scoped-v6-guard.php",
+         "esc-mini-activate.php", "unzip-v2.ready", "unzip-v2.php")
 
 
 def digest(data: bytes) -> str:
@@ -116,7 +117,7 @@ def main() -> None:
             reason = diagnostic[0] if diagnostic else "unknown readback failure"
             raise RuntimeError("Live signed preflight failed: " + reason[:180])
         release_ok = True
-        print("ESC_PHP_UNZIP_V2=PASS paths=6 signed_check=PASS external_key=installed")
+        print("ESC_PHP_UNZIP_V2=PASS paths="+str(len(FILES))+" signed_check=PASS external_key=installed")
     except BaseException:
         if ftp:
             errors = 0

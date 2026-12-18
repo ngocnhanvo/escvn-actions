@@ -1,2 +1,2 @@
-source_sha=23ac68c5670879051d5a27eb8b2912375e2569c3
-reason=silent-mini-admin-no-full
+source_sha=a071921f2370ad8bfd5ec7a87a1f02b3db015c63
+reason=silent-mini-admin-lock-race

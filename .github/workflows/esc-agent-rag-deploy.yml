@@ -28,7 +28,10 @@ jobs:
           set -euo pipefail
           sha=$(sed -n 's/^source_sha=//p' requests/esc-agent-rag-deploy.txt | tail -1 | tr -d '\r')
           [[ "$sha" =~ ^[a-f0-9]{40}$ ]]
+          scope=$(sed -n 's/^scope=//p' requests/esc-agent-rag-deploy.txt | tail -1 | tr -d '\r')
+          [[ -z "$scope" || "$scope" == "agent-pr1" ]]
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
       - name: Validate required deployment secrets
         shell: bash
         env:
@@ -44,6 +47,7 @@ jobs:
         with:
           repository: ngocnhanvo/escvn-php
           ref: master
+          fetch-depth: 2
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: source
           persist-credentials: false
@@ -52,9 +56,34 @@ jobs:
         working-directory: source
         env:
           SOURCE_SHA: ${{ steps.source.outputs.sha }}
+          DEPLOY_SCOPE: ${{ steps.source.outputs.scope }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          if [[ "$DEPLOY_SCOPE" == "agent-pr1" ]]; then
+            root=wp-content/mu-plugins/esc-agent/src
+            git diff --name-only HEAD^1 HEAD | sort > "$RUNNER_TEMP/esc-agent-actual-files"
+            printf '%s\n' "$root"/Core/{Agent,Context,SkillExecutor,SkillRegistry}.php "$root"/Skills/{AccountSkill,AdviseServiceSkill,SuggestDomainSkill}.php | sort > "$RUNNER_TEMP/esc-agent-expected-files"
+            diff -u "$RUNNER_TEMP/esc-agent-expected-files" "$RUNNER_TEMP/esc-agent-actual-files"
+            while IFS= read -r file; do php -l "$file"; done < "$RUNNER_TEMP/esc-agent-expected-files"
+            php <<'PHP'
+          <?php
+          function get_option($key, $default = false) { return $default; }
+          $root = getcwd() . '/wp-content/mu-plugins/esc-agent/src/';
+          spl_autoload_register(function ($name) use ($root) {
+              if (str_starts_with($name, 'EscAgent\\')) {
+                  $file = $root . str_replace('\\', '/', substr($name, 9)) . '.php';
+                  if (is_file($file)) require_once $file;
+              }
+          });
+          $registry = new EscAgent\Core\SkillRegistry($root . 'Skills');
+          foreach (['account', 'suggestDomain', 'adviseService'] as $name) {
+              if ($registry->getSkill($name) !== null) throw new RuntimeException("Not off by default: " . $name);
+          }
+          if ($registry->getSkill('checkDomain') === null) throw new RuntimeException('Existing domain skill missing');
+          echo "ESC_AGENT_PR1_DEFAULT_FLAGS=PASS\n";
+          PHP
+          fi
           php -l wp-content/mu-plugins/esc-agent.php
           php -l wp-content/mu-plugins/esc-agent/src/Core/Context.php
           php -l wp-content/mu-plugins/esc-agent/src/Core/ConversationAudit.php
@@ -95,10 +124,11 @@ jobs:
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
           ESC_FTPS_CA_PEM: ${{ secrets.ESC_FTPS_CA_PEM }}
           RUN_ID: ${{ github.run_id }}
+          DEPLOY_SCOPE: ${{ steps.source.outputs.scope }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import ftplib, hashlib, os, re, ssl
+          import ftplib, hashlib, http.client, os, re, ssl, subprocess
           from pathlib import Path
 
           server = os.environ['FTP_SERVER'].strip()
@@ -129,8 +159,29 @@ jobs:
               'esc-zz-agent-rag.php',
               'esc-zzz-agent-rag-tablepress.php',
           ]
+          scoped = os.environ.get('DEPLOY_SCOPE') == 'agent-pr1'
+          if scoped:
+              names = [
+                  'esc-agent/src/Core/SkillRegistry.php',
+                  'esc-agent/src/Core/Context.php',
+                  'esc-agent/src/Core/SkillExecutor.php',
+                  'esc-agent/src/Skills/AccountSkill.php',
+                  'esc-agent/src/Skills/AdviseServiceSkill.php',
+                  'esc-agent/src/Skills/SuggestDomainSkill.php',
+                  'esc-agent/src/Core/Agent.php',
+              ]
           run_id = os.environ['RUN_ID']
           staged, published = [], []
+          touched = []
+          committed = False
+          def wordpress_health():
+              conn = http.client.HTTPSConnection('admin.esc.vn', timeout=15)
+              try:
+                  conn.request('GET', '/wp-admin/', headers={'Cache-Control':'no-cache'})
+                  if conn.getresponse().status not in (200, 301, 302, 303):
+                      raise RuntimeError('WordPress health check failed')
+              finally:
+                  conn.close()
           def chdir(entry):
               parent = entry.rpartition('/')[0]
               ftp.cwd(base + ('/' + parent if parent else ''))
@@ -146,6 +197,8 @@ jobs:
                       return None
                   raise
           try:
+              if scoped:
+                  wordpress_health()
               ftp.connect(server, 21, timeout=25)
               ftp.login(os.environ['FTP_USERNAME'], os.environ['FTP_PASSWORD'])
               ftp.prot_p()
@@ -159,10 +212,21 @@ jobs:
                   final = relative.rsplit('/', 1)[-1]
                   sha = hashlib.sha256(local.read_bytes()).hexdigest()
                   current = existing_checksum(final)
+                  if scoped and current != sha:
+                      baseline = subprocess.run(
+                          ['git', '-C', 'source', 'show', 'HEAD^1:wp-content/mu-plugins/' + relative],
+                          capture_output=True, check=False,
+                      )
+                      if baseline.returncode and '/Core/' in relative:
+                          raise RuntimeError('Unable to verify baseline: ' + relative)
+                      expected = hashlib.sha256(baseline.stdout).hexdigest() if not baseline.returncode else None
+                      if current != expected:
+                          raise RuntimeError('Live file differs from approved baseline: ' + relative)
                   if current == sha:
                       print('RAG_SOURCE_FTPS=PASS already current ' + relative + ' sha_prefix=' + sha[:12])
                       continue
                   stage = '.esc-rag-' + run_id + '-' + sha[:12] + '.pending'
+                  touched.append((relative, stage))
                   with local.open('rb') as stream:
                       ftp.storbinary('STOR ' + stage, stream, blocksize=262144)
                   if checksum(stage) != sha:
@@ -179,27 +243,41 @@ jobs:
                   if checksum(entry['final']) != entry['target']:
                       raise RuntimeError('Production RAG source checksum mismatch')
                   print('RAG_SOURCE_FTPS=PASS published ' + entry['relative'] + ' sha_prefix=' + entry['target'][:12])
+              if scoped:
+                  wordpress_health()
+                  print('ESC_AGENT_PR1_WP_HEALTH=PASS')
+                  for relative in names:
+                      chdir(relative)
+                      final = relative.rsplit('/', 1)[-1]
+                      if checksum(final) != hashlib.sha256((Path('source/wp-content/mu-plugins') / relative).read_bytes()).hexdigest():
+                          raise RuntimeError('Final readback mismatch: ' + relative)
+              committed = True
               for entry in published:
                   if entry['backup']:
                       chdir(entry['relative'])
-                      ftp.delete(entry['backup'])
-              print('ESC_RAG_FTPS=PASS published=' + str(len(published)) + ' verified_all=17')
+                      try:
+                          ftp.delete(entry['backup'])
+                      except ftplib.all_errors:
+                          print('::warning::Backup cleanup deferred for ' + entry['relative'])
+              print(('ESC_AGENT_PR1_FTPS' if scoped else 'ESC_RAG_FTPS') + '=PASS published=' + str(len(published)) + ' verified_all=' + str(len(names)))
           except Exception:
-              for entry in reversed(published):
+              for entry in reversed(published if not committed else []):
                   try:
                       chdir(entry['relative'])
                       if existing_checksum(entry['final']) is not None:
                           ftp.delete(entry['final'])
                       if entry['backup']:
                           ftp.rename(entry['backup'], entry['final'])
+                      if existing_checksum(entry['final']) != entry['previous']:
+                          print('::error::Rollback readback mismatch for ' + entry['relative'])
                   except ftplib.all_errors:
                       print('::error::Rollback incomplete for ' + entry['relative'])
               raise
           finally:
-              for entry in staged:
+              for relative, stage in touched:
                   try:
-                      chdir(entry['relative'])
-                      ftp.delete(entry['stage'])
+                      chdir(relative)
+                      ftp.delete(stage)
                   except ftplib.all_errors:
                       pass
               try:
@@ -217,6 +295,7 @@ jobs:
             *) echo "::error::WordPress Admin unexpectedly HTTP $status"; exit 1 ;;
           esac
       - name: Verify actual WordPress RAG index readiness (read-only)
+        if: steps.source.outputs.scope != 'agent-pr1'
         shell: bash
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}

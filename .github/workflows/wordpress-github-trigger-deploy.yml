@@ -57,7 +57,7 @@ jobs:
           fi
           echo "expected_sha=$expected_sha" >> "$GITHUB_OUTPUT"
           scope="$(sed -n 's/^scope=//p' "$request_file" | tail -n 1 | tr -d '\r')"
-          case "$scope" in ""|variant-journal) ;; *) exit 1;; esac
+          case "$scope" in ""|variant-journal|mini-admin-toast) ;; *) exit 1;; esac
           echo "scope=$scope" >> "$GITHUB_OUTPUT"
 
       - name: Checkout ESC WordPress production source
@@ -170,6 +170,75 @@ jobs:
           print(f"{protocol}://{username}:{password}@{server}")
           PY
           )"
+
+          if [[ "${DEPLOY_SCOPE:-}" == "mini-admin-toast" ]]; then
+            root="wp-content/mu-plugins"
+            loader="$root/esc-mini-build.php"
+            php_asset="$root/esc-mini-admin-toast/esc-mini-admin-toast.php"
+            js_asset="$root/esc-mini-admin-toast/esc-mini-admin-toast.js"
+            php -l "source/$php_asset"
+            node --check "source/$js_asset"
+            php source/wp-content/mu-plugins/tests/esc-mini-admin-toast.test.php
+            node --test source/wp-content/mu-plugins/tests/esc-mini-admin-toast.browser.test.cjs
+            temp="$(mktemp -d)"
+            trap 'rm -rf "$temp"' EXIT
+            stamp="${GITHUB_RUN_ID:?}"
+            lftp "$ftp_url" <<LFTP
+          set cmd:fail-exit yes
+          set net:max-retries 2
+          set net:timeout 20
+          set ftp:ssl-force yes
+          set ssl:verify-certificate yes
+          get "$REMOTE_WP_ROOT/$loader" -o "$temp/loader.before"
+          set cmd:fail-exit no
+          mkdir -p "$REMOTE_WP_ROOT/$root/esc-mini-admin-toast"
+          set cmd:fail-exit yes
+          put "source/$php_asset" -o "$REMOTE_WP_ROOT/$php_asset.$stamp.incoming.php"
+          put "source/$js_asset" -o "$REMOTE_WP_ROOT/$js_asset.$stamp.incoming"
+          put "source/$loader" -o "$REMOTE_WP_ROOT/$loader.$stamp.incoming.php"
+          get "$REMOTE_WP_ROOT/$php_asset.$stamp.incoming.php" -o "$temp/module.stage"
+          get "$REMOTE_WP_ROOT/$js_asset.$stamp.incoming" -o "$temp/script.stage"
+          get "$REMOTE_WP_ROOT/$loader.$stamp.incoming.php" -o "$temp/loader.stage"
+          bye
+          LFTP
+            cmp "source/$php_asset" "$temp/module.stage"
+            cmp "source/$js_asset" "$temp/script.stage"
+            cmp "source/$loader" "$temp/loader.stage"
+            if lftp "$ftp_url" <<LFTP
+          set cmd:fail-exit yes
+          set ftp:ssl-force yes
+          set ssl:verify-certificate yes
+          set net:timeout 20
+          set net:max-retries 2
+          mv "$REMOTE_WP_ROOT/$php_asset.$stamp.incoming.php" "$REMOTE_WP_ROOT/$php_asset"
+          mv "$REMOTE_WP_ROOT/$js_asset.$stamp.incoming" "$REMOTE_WP_ROOT/$js_asset"
+          mv "$REMOTE_WP_ROOT/$loader.$stamp.incoming.php" "$REMOTE_WP_ROOT/$loader"
+          get "$REMOTE_WP_ROOT/$php_asset" -o "$temp/module.after"
+          get "$REMOTE_WP_ROOT/$js_asset" -o "$temp/script.after"
+          get "$REMOTE_WP_ROOT/$loader" -o "$temp/loader.after"
+          bye
+          LFTP
+            then
+              if cmp "source/$php_asset" "$temp/module.after" && cmp "source/$js_asset" "$temp/script.after" && cmp "source/$loader" "$temp/loader.after"; then
+                echo "ESC_MINI_ADMIN_TOAST_WORDPRESS=PASS"
+                exit 0
+              fi
+            fi
+            lftp "$ftp_url" <<LFTP
+          set cmd:fail-exit yes
+          set ftp:ssl-force yes
+          set ssl:verify-certificate yes
+          set net:max-retries 2
+          set net:timeout 20
+          put "$temp/loader.before" -o "$REMOTE_WP_ROOT/$loader.$stamp.rollback.php"
+          mv "$REMOTE_WP_ROOT/$loader.$stamp.rollback.php" "$REMOTE_WP_ROOT/$loader"
+          get "$REMOTE_WP_ROOT/$loader" -o "$temp/loader.restored"
+          bye
+          LFTP
+            cmp "$temp/loader.before" "$temp/loader.restored"
+            echo "ESC_MINI_ADMIN_TOAST_ROLLBACK=PASS"
+            exit 1
+          fi
 
           if [[ "${DEPLOY_SCOPE:-}" == "variant-journal" ]]; then
             php source/wp-content/plugins/github-trigger/tests/variant-journal.test.php
@@ -298,6 +367,18 @@ jobs:
           cmp source/wp-content/mu-plugins/esc-github-trigger-config.php /tmp/esc-github-trigger-config.remote.php
           cmp source/wp-content/mu-plugins/esc-buildhub-direct.php /tmp/esc-buildhub-direct.remote.php
           echo "ESC GitHub trigger runtime deployed and byte-verified."
+
+      - name: Verify deployed admin toast JavaScript over HTTPS
+        if: steps.request.outputs.scope == 'mini-admin-toast'
+        shell: bash
+        run: |
+          set -euo pipefail
+          f="$(mktemp)"
+          trap 'rm -f "$f"' EXIT
+          curl --fail --silent --show-error --retry 3 --retry-all-errors --max-time 12 \
+            "https://admin.esc.vn/wp-content/mu-plugins/esc-mini-admin-toast/esc-mini-admin-toast.js?deploy=${GITHUB_RUN_ID}" -o "$f"
+          cmp source/wp-content/mu-plugins/esc-mini-admin-toast/esc-mini-admin-toast.js "$f"
+          echo "ESC_MINI_ADMIN_TOAST_HTTPS=PASS"
 
       - name: Report deployment result (without pushing from stale runner checkout)
         if: always()

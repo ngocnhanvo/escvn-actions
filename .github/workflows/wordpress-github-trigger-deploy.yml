@@ -56,6 +56,9 @@ jobs:
             exit 1
           fi
           echo "expected_sha=$expected_sha" >> "$GITHUB_OUTPUT"
+          scope="$(sed -n 's/^scope=//p' "$request_file" | tail -n 1 | tr -d '\r')"
+          case "$scope" in ""|variant-journal) ;; *) exit 1;; esac
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
 
       - name: Checkout ESC WordPress production source
         uses: actions/checkout@v4
@@ -151,6 +154,7 @@ jobs:
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
           FTP_PROTOCOL: ${{ vars.FTP_PROTOCOL }}
           REMOTE_WP_ROOT: ${{ steps.wp_path.outputs.remote_wp_root }}
+          DEPLOY_SCOPE: ${{ steps.request.outputs.scope }}
         run: |
           set -euo pipefail
           protocol="${FTP_PROTOCOL:-ftp}"
@@ -166,6 +170,67 @@ jobs:
           print(f"{protocol}://{username}:{password}@{server}")
           PY
           )"
+
+          if [[ "${DEPLOY_SCOPE:-}" == "variant-journal" ]]; then
+            php source/wp-content/plugins/github-trigger/tests/variant-journal.test.php
+            first="wp-content/plugins/github-trigger/vcs-mini-events.php"
+            second="wp-content/mu-plugins/esc-mini-build.php"
+            temp="$(mktemp -d)"
+            trap 'rm -rf "$temp"' EXIT
+            stamp="${GITHUB_RUN_ID:?}"
+            lftp "$ftp_url" <<LFTP
+          set cmd:fail-exit yes
+          set net:max-retries 2
+          set net:timeout 20
+          set ftp:ssl-force yes
+          set ssl:verify-certificate yes
+          get "$REMOTE_WP_ROOT/$first" -o "$temp/first.before"
+          get "$REMOTE_WP_ROOT/$second" -o "$temp/second.before"
+          put "source/$first" -o "$REMOTE_WP_ROOT/$first.$stamp.incoming.php"
+          put "source/$second" -o "$REMOTE_WP_ROOT/$second.$stamp.incoming.php"
+          get "$REMOTE_WP_ROOT/$first.$stamp.incoming.php" -o "$temp/first.staged"
+          get "$REMOTE_WP_ROOT/$second.$stamp.incoming.php" -o "$temp/second.staged"
+          bye
+          LFTP
+            cmp "source/$first" "$temp/first.staged"
+            cmp "source/$second" "$temp/second.staged"
+            if lftp "$ftp_url" <<LFTP
+          set cmd:fail-exit yes
+          set ftp:ssl-force yes
+          set ssl:verify-certificate yes
+          set net:timeout 20
+          set net:max-retries 2
+          mv "$REMOTE_WP_ROOT/$first.$stamp.incoming.php" "$REMOTE_WP_ROOT/$first"
+          mv "$REMOTE_WP_ROOT/$second.$stamp.incoming.php" "$REMOTE_WP_ROOT/$second"
+          get "$REMOTE_WP_ROOT/$first" -o "$temp/first.after"
+          get "$REMOTE_WP_ROOT/$second" -o "$temp/second.after"
+          bye
+          LFTP
+            then
+              if cmp "source/$first" "$temp/first.after" && cmp "source/$second" "$temp/second.after"; then
+                echo "ESC_BEAR_VARIANT_WORDPRESS=PASS"
+                exit 0
+              fi
+            fi
+            lftp "$ftp_url" <<LFTP
+          set cmd:fail-exit yes
+          set ftp:ssl-force yes
+          set ssl:verify-certificate yes
+          set net:timeout 20
+          set net:max-retries 2
+          put "$temp/first.before" -o "$REMOTE_WP_ROOT/$first.$stamp.rollback.php"
+          put "$temp/second.before" -o "$REMOTE_WP_ROOT/$second.$stamp.rollback.php"
+          mv "$REMOTE_WP_ROOT/$second.$stamp.rollback.php" "$REMOTE_WP_ROOT/$second"
+          mv "$REMOTE_WP_ROOT/$first.$stamp.rollback.php" "$REMOTE_WP_ROOT/$first"
+          get "$REMOTE_WP_ROOT/$first" -o "$temp/first.restored"
+          get "$REMOTE_WP_ROOT/$second" -o "$temp/second.restored"
+          bye
+          LFTP
+            cmp "$temp/first.before" "$temp/first.restored"
+            cmp "$temp/second.before" "$temp/second.restored"
+            echo "ESC_BEAR_VARIANT_WORDPRESS_ROLLBACK=PASS"
+            exit 1
+          fi
 
           lftp "$ftp_url" <<LFTP
           set cmd:fail-exit yes

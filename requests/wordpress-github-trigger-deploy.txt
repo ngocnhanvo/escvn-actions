@@ -1,2 +1,3 @@
-source_sha=15164312f495deea66396b79941f221aafbd7359
-reason=bounded-product-post-mini-queue
+source_sha=7d6ed70584237112198c737609f6d777d516ddcd
+scope=variant-journal
+reason=BEAR-P1000-approved-production-patch

@@ -91,3 +91,7 @@ pnpm run build-git                        # dùng build command thật của d�
 - Các bản sao này **không** được import/call từ workflow ESC và không tự chạy.
 - Không có file \`.env\`, PAT, khóa ký, FTPS password, IP riêng hay nội dung WordPress được xuất bản trong thư mục.
 - Muốn xem logic đang chạy chính xác nhất thì chủ VPS đối chiếu source upstream riêng. Tài liệu này là snapshot hướng dẫn cho đồng nghiệp, **không** là nguồn chuẩn để deploy ESC.
+
+## 7. Tối ưu upload FTPS / delta release — phần quan trọng
+
+Đã sao chép **mã nguồn thật** gồm delta SHA-256, upload FTPS có resume và signed unpack/activation vào [thư mục FTPS reference](./ftps/README.md). Đây là snapshot tham khảo, không phải workflow chạy upload; **ESC.vn production vẫn thực thi ở VPS như cũ**.

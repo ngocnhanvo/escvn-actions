@@ -1,0 +1,41 @@
+name: ESC Page language deployment predecessor read-only diagnostic
+on:
+  push:
+    branches: [main]
+    paths: ['requests/esc-page-language-predecessor.txt']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: pin
+        run: |
+          sha=$(cat requests/esc-page-language-predecessor.txt)
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-php
+          ref: ${{steps.pin.outputs.sha}}
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          path: predecessor
+          persist-credentials: false
+          sparse-checkout: |
+            wp-content/mu-plugins/esc-multilingual-admin.php
+            wp-content/plugins/esc-visual-builder/esc-visual-builder.php
+          sparse-checkout-cone-mode: false
+      - name: Verify actual scoped predecessor and inspect source difference read-only
+        env:
+          ENV_FILE: ${{secrets.ENV_FILE}}
+          SOURCE_REPO_PAT: ${{secrets.SOURCE_REPO_PAT}}
+          FTP_SERVER: ${{secrets.FTP_SERVER}}
+          FTP_USERNAME: ${{secrets.FTP_USERNAME}}
+          FTP_PASSWORD: ${{secrets.FTP_PASSWORD}}
+          ESC_FTPS_CA_PEM: ${{secrets.ESC_FTPS_CA_PEM}}
+          ASTRO_FTP_TARGET: /domains/esc.vn/public_html/
+        run: python3 scripts/esc-page-language-predecessor.py

@@ -2,4 +2,4 @@ step=6
 scope=live_smoke
 deploy_run=50974591516
 astro_sha=d9deee0163f64972f8ba3941cb1b5bb063476cc8
-attempt=goong-init-diagnostic-20261222
+attempt=goong-403-key-diagnostic-20261222

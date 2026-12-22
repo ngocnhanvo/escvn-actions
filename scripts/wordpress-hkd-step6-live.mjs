@@ -1,6 +1,7 @@
 import { chromium } from 'playwright';
 
 const site = 'https://esc.vn/ban-do-ho-kinh-doanh/';
+let configuredMaptilesKey='';
 const browser = await chromium.launch({
   headless: true, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
@@ -14,10 +15,23 @@ async function checkMapPage(width, height, mobile = false, url = site) {
   const openFreeMapRequests = [];
   let googleRequests=0;
   const diagnostics=[];
+  const deniedRequests=[];
   const safeUrl=u=>{try{const p=new URL(u);return p.origin;}catch{return 'opaque';}};
   const safeMessage=m=>String(m).replace(/https?:\/\/[^\s"'<>]+/g, u=>safeUrl(u)).replace(/[A-Za-z0-9._-]{24,}/g,'[redacted]').slice(0,400);
   page.on('console', msg=>{if(['error','warning'].includes(msg.type())&&diagnostics.length<35)diagnostics.push(msg.type()+': '+safeMessage(msg.text()));});
   page.on('response', r=>{if(/goong\.io|cdn\.jsdelivr\.net/.test(r.url())&&diagnostics.length<35)diagnostics.push('HTTP '+r.status()+' '+safeUrl(r.url())+' '+r.request().resourceType());});
+  page.on('response', r=>{
+    if(!r.url().includes('tiles.goong.io') || r.status()!==403)return;
+    deniedRequests.push((async()=>{
+      const u=new URL(r.url());
+      const headers=await r.request().allHeaders();
+      const keyParams=[...u.searchParams.entries()].filter(([k])=>/key|token/i.test(k));
+      const content=await r.text().catch(()=> '');
+      const reason=content.toLowerCase();
+      const flags={missingKey:/missing.{0,20}(key|token)|no.{0,10}(key|token)/.test(reason),invalidKey:/invalid.{0,20}(key|token)|wrong.{0,20}(key|token)/.test(reason),domainRestriction:/referer|referrer|domain|url.{0,20}(restrict|allow)/.test(reason),billing:/billing|payment|invoice|subscription/.test(reason),forbidden:/forbidden|access denied|not authorized/.test(reason)};
+      return {endpoint:u.pathname.endsWith('.json')?'style-json':'other-tile',queryParameterNames:[...u.searchParams.keys()],keyMatchesConfig:keyParams.some(([,value])=>value===configuredMaptilesKey),referrerOrigin:headers.referer?safeUrl(headers.referer):'(absent)',reasonFlags:flags};
+    })().catch(()=>({inspection:'unavailable'})));
+  });
   page.on('requestfailed', r=>{if(/goong\.io|cdn\.jsdelivr\.net/.test(r.url())&&diagnostics.length<35)diagnostics.push('FAIL '+safeUrl(r.url())+' '+r.resourceType()+' '+r.failure()?.errorText);});
   page.on('pageerror', e => errors.push(e.name || 'PageError'));
   page.on('request', r => {
@@ -74,6 +88,7 @@ async function checkMapPage(width, height, mobile = false, url = site) {
         styles:document.querySelectorAll('link[data-hkd-goong]').length
       }));
       const csp=response?.headers()['content-security-policy']||'';
+      console.log('GOONG_403_DETAIL '+JSON.stringify(await Promise.all(deniedRequests)));
       console.log('GOONG_INIT_DIAGNOSTIC '+JSON.stringify({info,diagnostics,tileErrors:goongTileErrors,csp:{script:csp.split(';').find(x=>x.trim().startsWith('script-src')),connect:csp.split(';').find(x=>x.trim().startsWith('connect-src')),style:csp.split(';').find(x=>x.trim().startsWith('style-src')),worker:csp.split(';').find(x=>x.trim().startsWith('worker-src'))}}));
       throw Error('Goong adapter not ready after canvas appeared');
     }
@@ -199,6 +214,7 @@ try {
   const config = await configResponse.json().catch(() => null);
   if (configResponse.status() !== 200 || config?.provider !== 'goong' || !/^[A-Za-z0-9._-]{8,256}$/.test(config?.goongMaptilesKey||'') || 'googleMapsApiKey' in config || 'googleMapId' in config)
     throw Error('Goong Maptiles key unavailable in WordPress configuration');
+  configuredMaptilesKey=config.goongMaptilesKey;
   console.log('HKD Goong Maptiles config PASS (token redacted)');
   await api.close();
 

@@ -1,0 +1,55 @@
+name: ESC Live Build canonical TablePress case patch
+on:
+  push:
+    branches: [main]
+    paths: ['requests/esc-live-case-patch.json']
+permissions:
+  contents: read
+concurrency:
+  group: esc-live-php-cutover
+  cancel-in-progress: false
+jobs:
+  patch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-php
+          ref: 73d87f9bd89647a55df1affa4b3f6853ad81123a
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          path: backend
+          persist-credentials: false
+          sparse-checkout: |
+            wp-content/plugins/github-trigger
+            wp-content/mu-plugins/esc-mini-build.php
+            unzip-v2.php
+            esc-delta.php
+            tests
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-php
+          ref: 57d4a3344f295265c09c41b53386cce58a772b28
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          path: predecessor
+          persist-credentials: false
+          sparse-checkout: |
+            wp-content/plugins/github-trigger/esc-live-worker.php
+            wp-content/plugins/github-trigger/esc-live-scope.php
+          sparse-checkout-cone-mode: false
+      - name: Test then atomically install two exact files
+        env:
+          ENV_FILE: ${{secrets.ENV_FILE}}
+          SOURCE_REPO_PAT: ${{secrets.SOURCE_REPO_PAT}}
+          FTP_SERVER: ${{secrets.FTP_SERVER}}
+          FTP_USERNAME: ${{secrets.FTP_USERNAME}}
+          FTP_PASSWORD: ${{secrets.FTP_PASSWORD}}
+          ESC_FTPS_CA_PEM: ${{secrets.ESC_FTPS_CA_PEM}}
+          ASTRO_FTP_TARGET: /domains/esc.vn/public_html/
+        run: |
+          (cd backend; php -l wp-content/plugins/github-trigger/esc-live-worker.php && php -l wp-content/plugins/github-trigger/esc-live-scope.php && php -l unzip-v2.php && php tests/esc-live-port-test.php && php tests/esc-delta-regression.php)
+          python3 scripts/esc-live-case-patch.py

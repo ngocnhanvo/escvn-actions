@@ -1,1 +1,1 @@
-Identify unavailable existing Product-dependent mount from published manifest; read only
+Verify exact case spelling for eNextcloud table via public WordPress API

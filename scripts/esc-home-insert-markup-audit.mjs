@@ -1,6 +1,10 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 const wp='https://admin.esc.vn';
+for(const path of ['/','/home']){
+ const r=await fetch('https://esc.vn'+path+'?markupAudit='+Date.now());assert.ok(r.ok);
+ const html=await r.text();console.log('ESC_PUBLIC_PREVIEW_STYLE_AUDIT',JSON.stringify({path,previewWrappers:(html.match(/class="[^"]*tablepress-preview-wrap[^"]*"/g)||[]).length,previewImages:(html.match(/class="[^"]*tablepress-attached-image[^"]*"/g)||[]).length}));
+}
 const browser=await chromium.launch({headless:true});
 try {
  const context=await browser.newContext({viewport:{width:1440,height:900}});
@@ -37,16 +41,19 @@ try {
    });
   },read.html);
   console.log('ESC_STORED_WRAPPERS',JSON.stringify({pageId:id,source:read.source,status:read.status,byteLength:Buffer.byteLength(read.html),count:summary.length,styleBytes:summary.reduce((n,x)=>n+x.styleBytes,0),wrappers:summary}));
-  const htmlTab=page.locator('#content-html');
-  if(await htmlTab.isVisible())await htmlTab.click();
-  const editor=page.locator('#content');await editor.waitFor({state:'visible',timeout:15000});
-  const original=await editor.inputValue();
-  const priorCount=await page.evaluate(({table})=>{const doc=new DOMParser().parseFromString(document.querySelector('#content').value,'text/html');return [...doc.querySelectorAll('.tablepress-preview-wrap')].filter(e=>e.dataset.tableId===table).length;},{table});
-  await page.evaluate(table=>{const t=document.getElementById('content');t.focus();t.setSelectionRange(t.value.length,t.value.length);window.wpActiveEditor='content';window.send_to_editor('[table id='+table+' /]');},table);
-  await page.waitForFunction(({table,n})=>{const doc=new DOMParser().parseFromString(document.querySelector('#content').value,'text/html');return [...doc.querySelectorAll('.tablepress-preview-wrap')].filter(e=>e.dataset.tableId===table).length===n+1;},{table,n:priorCount},{timeout:45000});
-  const newCode=await page.evaluate(table=>{const doc=new DOMParser().parseFromString(document.querySelector('#content').value,'text/html');return [...doc.querySelectorAll('.tablepress-preview-wrap')].filter(e=>e.dataset.tableId===table).at(-1).outerHTML;},table);
+  // Use the live visual editor, after TinyMCE has completed startup. No saved writes.
+  await page.waitForFunction(()=>window.tinymce?.get('content')?.initialized===true,null,{timeout:30000});
+  const original=await page.evaluate(()=>window.tinymce.get('content').getContent({format:'raw'}));
+  const priorCount=await page.evaluate(table=>[...window.tinymce.get('content').getBody().querySelectorAll('.tablepress-preview-wrap')].filter(e=>e.dataset.tableId===table).length,table);
+  await page.evaluate(table=>{
+   const ed=window.tinymce.get('content');
+   window.wpActiveEditor='content';ed.focus();ed.selection.select(ed.getBody(),true);ed.selection.collapse(false);
+   window.send_to_editor('[table id='+table+' /]');
+  },table);
+  await page.waitForFunction(({table,n})=>[...window.tinymce.get('content').getBody().querySelectorAll('.tablepress-preview-wrap')].filter(e=>e.dataset.tableId===table).length===n+1,{table,n:priorCount},{timeout:45000});
+  const newCode=await page.evaluate(table=>[...window.tinymce.get('content').getBody().querySelectorAll('.tablepress-preview-wrap')].filter(e=>e.dataset.tableId===table).at(-1).outerHTML,table);
   console.log('ESC_ACTUAL_NEW_INSERT_CODE',JSON.stringify({pageId:id,table,code:newCode}));
-  await page.evaluate(s=>{document.querySelector('#content').value=s;},original);
+  await page.evaluate(s=>window.tinymce.get('content').setContent(s,{format:'raw'}),original);
   console.log('ESC_READONLY_INSERT_PROBE_PASS page_id='+id);
  }
  console.log('ESC_STYLE_AUDIT_NO_WRITES blocked='+blocked);

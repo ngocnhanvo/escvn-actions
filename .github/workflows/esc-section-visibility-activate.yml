@@ -1,0 +1,64 @@
+name: ESC section visibility scoped PHP activation
+on:
+  push:
+    branches: [main]
+    paths: ['requests/esc-section-visibility-activate.json']
+permissions:
+  contents: read
+concurrency:
+  group: escvn-visual-builder-php-v2
+  cancel-in-progress: false
+jobs:
+  activate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: pin
+        run: |
+          python3 - <<'PY'
+          import json,re,os
+          p=json.load(open('requests/esc-section-visibility-activate.json'))
+          assert all(re.fullmatch('[a-f0-9]{40}',p[k]) for k in ('php','predecessor'))
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
+            for k in ('php','predecessor'):print(k+'='+p[k],file=f)
+          PY
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-php
+          ref: ${{steps.pin.outputs.php}}
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          path: backend
+          persist-credentials: false
+          sparse-checkout: |
+            wp-content/plugins/esc-visual-builder
+            wp-content/themes/vibe-code-theme/inc/tablepress
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-php
+          ref: ${{steps.pin.outputs.predecessor}}
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          path: predecessor
+          persist-credentials: false
+          sparse-checkout: |
+            wp-content/plugins/esc-visual-builder
+            wp-content/themes/vibe-code-theme/inc/tablepress
+          sparse-checkout-cone-mode: false
+      - name: Verify source and publish only three exact PHP files
+        env:
+          ENV_FILE: ${{secrets.ENV_FILE}}
+          SOURCE_REPO_PAT: ${{secrets.SOURCE_REPO_PAT}}
+          FTP_SERVER: ${{secrets.FTP_SERVER}}
+          FTP_USERNAME: ${{secrets.FTP_USERNAME}}
+          FTP_PASSWORD: ${{secrets.FTP_PASSWORD}}
+          ESC_FTPS_CA_PEM: ${{secrets.ESC_FTPS_CA_PEM}}
+          ASTRO_FTP_TARGET: /domains/esc.vn/public_html/
+        run: |
+          php backend/wp-content/plugins/esc-visual-builder/tests/section-visibility.test.php
+          php -l backend/wp-content/plugins/esc-visual-builder/includes/section-visibility.php
+          php -l backend/wp-content/plugins/esc-visual-builder/esc-visual-builder.php
+          php -l backend/wp-content/themes/vibe-code-theme/inc/tablepress/endpoint.php
+          python3 scripts/esc-section-visibility-activate.py

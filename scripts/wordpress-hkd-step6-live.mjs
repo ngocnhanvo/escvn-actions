@@ -148,7 +148,21 @@ async function checkMapPage(width, height, mobile = false, url = site) {
 async function checkRegistrationForm(width, height) {
   const context=await browser.newContext({viewport:{width,height}});
   const page=await context.newPage();
-  const posts=[];
+  const posts=[],lookups=[];
+  // Simulate a configured provider only in this browser context without paid upstream calls.
+  await page.route('**/esc-hkd/v1/map-config',async route=>{
+    const response=await route.fetch();
+    const json=await response.json();
+    await route.fulfill({response,json:{...json,geocodeEnabled:true}});
+  });
+  await page.route('**/esc-hkd/v1/geocode',async route=>{
+    const headers={'Access-Control-Allow-Origin':'https://esc.vn','Access-Control-Allow-Headers':'content-type','Access-Control-Allow-Methods':'POST, OPTIONS'};
+    if(route.request().method()==='OPTIONS'){await route.fulfill({status:204,headers});return;}
+    const input=route.request().postDataJSON();
+    lookups.push(input);
+    const ward=input.address.includes('Ward');
+    await route.fulfill({status:200,headers,json:{suggestion:{lat:10.8231,lng:106.6297,precision:ward?'ward':'address'}}});
+  });
   page.on('request',r=>{
     if(r.method()==='POST' && r.url().includes('/esc-hkd/v1/registrations')) posts.push(r.url());
   });
@@ -163,6 +177,29 @@ async function checkRegistrationForm(width, height) {
     if(!await page.locator('#hkdCompanySite').count())throw Error('Anti-spam honeypot missing');
     const canvas=page.locator('#hkd-coordinate-map canvas').first();
     await canvas.waitFor({state:'visible',timeout:30000});
+    await page.waitForFunction(()=>document.querySelector('#hkd-coordinate-status')?.textContent.includes('Chạm'),null,{timeout:30000});
+    await page.locator('#pv').selectOption('79');
+    await page.waitForFunction(()=>document.querySelectorAll('#dt option').length>1,null,{timeout:18000});
+    await page.locator('#dt').selectOption({index:1});
+    await page.locator('#a').fill('QA Address 123');
+    await page.waitForTimeout(900);
+    if(lookups.length!==0)throw Error('Geocode sent during typing');
+    await page.locator('#ds').focus();
+    await page.waitForFunction(()=>document.querySelector('#hkd-geocode-status')?.textContent.includes('Đã khoanh vùng'),null,{timeout:15000});
+    if(lookups.length!==1||lookups[0].province!=='79'||!lookups[0].ward)throw Error('Geocode once with selected locality failed');
+    await page.waitForFunction(()=>Math.abs(REG_MAP.getCenter().lat-10.8231)<0.002&&Math.abs(REG_MAP.getCenter().lng-106.6297)<0.002&&REG_MAP.getZoom()>16,null,{timeout:12000});
+    if(await page.locator('#hkd-lat').inputValue()||await page.locator('#hkd-lng').inputValue())throw Error('Unconfirmed suggestion saved coordinates');
+    await page.locator('#hkd-accept-suggestion').click();
+    if(await page.locator('#hkd-lat').inputValue()!=='10.823100'||await page.locator('#hkd-lng').inputValue()!=='106.629700')throw Error('Confirm suggested coordinates failed');
+    await page.locator('#a').fill('QA Ward search');
+    await page.locator('#ds').focus();
+    await page.waitForTimeout(900);
+    if(lookups.length!==1||await page.locator('#hkd-lat').inputValue()!=='10.823100')throw Error('Manual coordinates were overwritten');
+    await page.locator('#hkd-clear-location').click();
+    await page.locator('#hkd-find-address').click();
+    await page.waitForFunction(()=>document.querySelector('#hkd-geocode-status')?.textContent.includes('phường/xã'),null,{timeout:15000});
+    if(lookups.length!==2||await page.locator('#hkd-accept-suggestion').isVisible()||await page.locator('#hkd-lat').inputValue())throw Error('Ward-only suggestion must not be accepted as exact location');
+    console.log('HKD geocode focus MOCK PASS: once after blur, center/zoom, explicit confirm, manual preservation, ward fallback, no paid request');
     await canvas.click({position:{x:120,y:125}});
     await page.waitForFunction(()=>{
       const lat=document.querySelector('#hkd-lat')?.value;

@@ -3,18 +3,18 @@ Cập nhật: 22/12/2026 (Asia/Ho_Chi_Minh)
 Project: Hộ kinh doanh / ESC.vn
 Repository: ngocnhanvo/escvn-actions
 Branch: main
-Task status: DONE — phân tích khả thi, chưa triển khai
+Task status: PARTIAL — code/build/QA mô phỏng PASS; chờ REST API Key để bật và kiểm thử Goong thật
 
-## Tự focus bản đồ đăng ký theo địa chỉ
+Đã triển khai tự focus bản đồ đăng ký và cập nhật HKD theo địa chỉ trên production https://esc.vn/ban-do-ho-kinh-doanh/#register . Nhập đủ địa chỉ/tỉnh/phường và hoàn tất nhập, zoom theo kết quả gợi ý (địa chỉ/đường/phường), ghim gợi ý chưa phải tọa độ xác nhận; chỉ cho phép xác nhận gợi ý ở mức địa chỉ; giữ tất cả thao tác thủ công, không đè tọa độ đã chọn. Chỉ gọi khi hoàn tất nhập (blur/change), tránh trùng, xác thực địa phương, bỏ response cũ, giới hạn 300 upstream call/ngày UTC mặc định (ESC_HKD_GOONG_DAILY_LIMIT), 20 tra cứu/IP/giờ, cache hash 10 phút; REST key phía PHP không trả về browser.
 
-Hoàn toàn khả thi. Đã đối chiếu source hiện tại trên master:
-- Astro: src/pages/ban-do-ho-kinh-doanh/index.astro — form có địa chỉ, tỉnh, phường, tọa độ; Goong coordinate picker có flyTo, marker draggable, nhưng chưa có geocoding theo địa chỉ.
-- PHP: wp-content/plugins/esc-hkd/goong-config.php — cấu hình hiện tại dành cho Maptiles Key; chưa có xác nhận Goong REST API Key cho geocoding.
-
-Đề xuất Goong Geocode V2: khi đủ địa chỉ, tỉnh/thành, phường/xã và người dùng hoàn tất nhập, chuẩn hóa địa chỉ và gọi REST geocode thông qua WordPress backend. Nếu số nhà/đường phù hợp thì focus gần vị trí trả về, nếu chỉ có đường/phường thì khoanh vùng; nếu không tìm thấy, giữ chọn vị trí thủ công. Ghim gợi ý không được xem là tọa độ đã xác nhận. Người dùng tự nhấp/chỉnh ghim và xác nhận; không ghi đè tọa độ thủ công đã chọn hoặc địa chỉ hồ sơ cũ vô điều kiện. Tránh gọi API mỗi ký tự, bỏ response cũ nếu địa chỉ đổi, tránh gọi trùng, áp rate limit để kiểm soát phí; chỉ gọi ở biểu mẫu cần thiết. 
-Cần REST API Key riêng của Goong bên server; không dùng Maptiles Key thay vào geocoding và không công khai REST key. Tài liệu: https://document.goong.io/tutorial-API-key.html ; https://help.goong.io/kb/rest-api-v2/geocode-rest-api-v2/geocode-v2/ ; https://document.goong.io/tutorial-Rest-Api.html .
-Không chỉnh source website, không đổi dữ liệu khách hàng, không build: yêu cầu hiện tại hỏi tính khả thi và phương án.
+Evidence:
+- PHP master 670fda90930ee111a9dab5f486f26cb951bc0195; deploy, syntax, deterministic matching tests, REST guard and WP admin field PASS: https://github.com/ngocnhanvo/escvn-actions/actions/runs/50989354895
+- Astro master deb3f5a6a52481d02bad5a1714d59f14b4aa60d1; đúng source SHA, production activation/smoke PASS, duration 58.6s: https://github.com/ngocnhanvo/escvn-actions/actions/runs/50989914838
+- Playwright production PASS desktop/mobile, map tiles and filters, simulated Geocode response center/zoom, explicit confirmation, no overwrite, ward fallback, input/coordinate picker preserved, no registration POST: https://github.com/ngocnhanvo/escvn-actions/actions/runs/50990271139
+- Actual Geocode V2: config geocodeEnabled=false, route fails safely 503 hkd_geocode_not_configured; no paid request. Await user entering REST key (distinct from Maptiles) in WP Admin https://admin.esc.vn/wp-admin/admin.php?page=esc-hkd-goong → Tra cứu địa chỉ (Geocode V2) → Lưu REST API Key. No rebuild necessary; reload and rerun production QA after key update. Do not request key in chat.
+- Architecture CI unrelated existing failure: https://github.com/ngocnhanvo/escvn-actions/actions/runs/50989349810 — Private escvn-php must not contain active GitHub Actions workflows. No unrelated scope change.
+- No customer data changed, no actual registrations sent; tests did not incur Goong geocoding charges. User should confirm desired quota if different.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass
-Trạng thái: DONE — hoàn tất
+Trạng thái: PARTIAL — chưa hoàn tất

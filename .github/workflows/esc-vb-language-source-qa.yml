@@ -1,0 +1,40 @@
+name: ESC Visual Builder language guard source QA
+on:
+  push:
+    branches: [main]
+    paths: ['requests/esc-vb-language-source-qa.txt']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: pin
+        run: |
+          sha=$(cat requests/esc-vb-language-source-qa.txt)
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-astro
+          ref: ${{steps.pin.outputs.sha}}
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          path: astro
+          persist-credentials: false
+          sparse-checkout: |
+            src/lib/wordpress/builderHeaderNavLock.ts
+            src/astro/components/Layout/Header.astro
+            src/astro/components/Tool/LanguageSwitcher.astro
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.55.0
+      - run: node scripts/esc-vb-language-source.test.mjs

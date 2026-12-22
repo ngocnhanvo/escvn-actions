@@ -3,27 +3,26 @@ Cập nhật: 22/12/2026 (Asia/Ho_Chi_Minh)
 Project: Hộ kinh doanh / ESC.vn
 Repository: ngocnhanvo/escvn-actions
 Branch: main
-Task status: PARTIAL — Goong deployed; tile request 403, correct key and referrer.
+Task status: DONE
 
-**Đã chuyển API bản đồ Hộ kinh doanh trên ESC.VN từ Google Maps về Goong** và phát hành production. Tuy nhiên, bản đồ chưa hiển thị vì Goong từ chối khóa Maptiles hiện tại.
+**Bản đồ Goong đã hoạt động bình thường trở lại trên ESC.VN** sau khi cập nhật Maptiles Key mới.
+
+Playwright production — GitHub Actions PASS, run 50975564477 attempt 2, job 157375301615 (22/12/2026 12:01 giờ Việt Nam).
 
 | Hạng mục | Kết quả |
 |---|---|
-| Astro + CSP | PASS — [d9deee0](https://github.com/ngocnhanvo/escvn-astro/commit/d9deee0163f64972f8ba3941cb1b5bb063476cc8) |
-| PHP và cấu hình Goong | PASS — [7b41a76](https://github.com/ngocnhanvo/escvn-php/commit/7b41a763e1653f431009fc726e5ddbbaba9a777f) |
-| [Build production](https://github.com/ngocnhanvo/escvn-actions/actions/runs/50974591516) | PASS — 62 giây |
-| [Playwright live](https://github.com/ngocnhanvo/escvn-actions/actions/runs/50975564477) | FAIL — Goong HTTP 403 |
+| Maptiles Key mới | PASS |
+| Tải/hiển thị Goong | PASS |
+| Desktop 1366px | PASS |
+| Mobile 390px | PASS |
+| Dữ liệu HKD | PASS (1 HKD published) |
+| Bộ lọc tỉnh, phường/xã, ngành nghề | PASS |
+| Chọn tọa độ, kéo thả marker, nhập thủ công | PASS |
 
-Kiểm tra đã xác nhận request gửi đúng Maptiles Key và referrer `https://esc.vn`. Goong hướng dẫn kiểm tra trạng thái khóa, giới hạn URL và thanh toán khi gặp 403. [Tài liệu Goong](https://help.goong.io/kb/qa/question/nhung-cau-hoi-thuong-gap-trong-qua-trinh-tich-hop-goong-map-api/).
+Đã xác nhận bản đồ Goong hoạt động với key mới và lỗi 403 trước đó không còn trong đợt QA. Không chỉnh source website, không build lại, không gửi biểu mẫu đăng ký thật hay sửa dữ liệu HKD.
 
-**Bạn cần cập nhật Maptiles Key hợp lệ:**
-
-1. Kiểm tra hoặc tạo khóa Maptiles trong tài khoản Goong, cho phép domain `https://esc.vn/*`.
-2. Mở [WordPress → Hộ kinh doanh → Bản đồ Goong](https://admin.esc.vn/wp-admin/admin.php?page=esc-hkd-goong).
-3. Nhập và lưu khóa. Không cần build lại Astro.
-
-Giữ nguyên hồ sơ, bộ lọc, đăng ký và link chỉ đường công khai Google Maps (không gọi API Google). CI kiến trúc có lỗi cũ không liên quan; tôi không thay đổi phần đó.
+[Bản đồ hộ kinh doanh](https://esc.vn/ban-do-ho-kinh-doanh/) · [GitHub Actions — PASS](https://github.com/ngocnhanvo/escvn-actions/actions/runs/50975564477/attempts/2)
 
 Chế độ code: auto-build
 Cổng ghi source: bypass
-Trạng thái: PARTIAL — chưa hoàn tất
+Trạng thái: DONE — hoàn tất

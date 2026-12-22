@@ -12,26 +12,10 @@ const publicPage=await get(wp+'/wp-json/wp/v2/pages/257?_fields=id,slug,content'
 console.log('PROMO_CURRENT_PAGE_IMAGES',JSON.stringify(imageRefs(publicPage.content?.rendered)));
 const cfg=await get(wp+'/wp-json/tablepress/v1/tables/prefix/home?per_page=30');
 console.log('PROMO_CURRENT_HOME_TABLES',JSON.stringify(cfg.filter(x=>String(x.id).endsWith('_en')).map(x=>({id:x.id,fields:x.fields?.map(f=>f.key)}))));
-const browser=await chromium.launch({headless:true});
-try{
- const page=await browser.newPage({viewport:{width:1400,height:900}});
- const origin=new URL(process.env.WP_ADMIN_URL.startsWith('http')?process.env.WP_ADMIN_URL:'https://'+process.env.WP_ADMIN_URL).origin;assert.equal(origin,wp);
- await page.goto(origin+'/wp-admin/',{waitUntil:'domcontentloaded',timeout:60000});
- if(await page.locator('#user_login').isVisible()){
-   await page.locator('#user_login').fill(process.env.WP_ADMIN_USERNAME);await page.locator('#user_pass').fill(process.env.WP_ADMIN_PASSWORD);
-   if(await page.locator('#loginform input[type="number"],#loginform input[name*="captcha" i],#loginform input[id*="captcha" i],#loginform input[name*="math" i]').count())throw Error('Login challenge requires owner permission');
-   await Promise.all([page.waitForURL(u=>u.origin===origin&&u.pathname.startsWith('/wp-admin/'),{timeout:60000}),page.locator('#wp-submit').click()]);
- }
- await page.goto(origin+'/wp-admin/edit.php?post_type=page&page=esc-visual-builder&esc_vb_page=257',{waitUntil:'domcontentloaded',timeout:60000});
- const raw=await page.evaluate(async()=>{
-    const nonce=window.wpApiSettings?.nonce;if(!nonce)return null;
-    const res=await fetch('/wp-json/wp/v2/pages/257/revisions?per_page=15&_fields=id,date,content',{credentials:'same-origin',headers:{'X-WP-Nonce':nonce}});
-    if(!res.ok)return {status:res.status};return res.json();
- });
- if(Array.isArray(raw))for(const rev of raw){console.log('PROMO_PAGE_REVISION',JSON.stringify({id:rev.id,date:rev.date,images:imageRefs(rev.content?.raw??rev.content?.rendered??'')}));}
- else console.log('PROMO_PAGE_REVISION_STATUS',JSON.stringify(raw));
- // Inspect exact TablePress editor, find its post id for a read-only revisions lookup.
- await page.goto(origin+'/wp-admin/admin.php?page=tablepress&action=edit&table_id=home_00_en',{waitUntil:'domcontentloaded',timeout:60000});
- const mapping=await page.evaluate(()=>{const inputs=[...document.querySelectorAll('input[type=hidden]')];return inputs.filter(e=>/post_id|table_id|post_ID/i.test(e.name||e.id)).map(e=>({key:e.name||e.id,value:e.value})).filter(x=>/^[0-9]+$/.test(x.value)||x.value==='home_00_en');});
- console.log('PROMO_TABLE_EDITOR_MAPPING',JSON.stringify(mapping));
-}finally{await browser.close()}
+const needle='esc-banner-en-1280x200-three-domain';const raw=published.content||'';
+const i=raw.indexOf(needle);
+console.log('PROMO_ORIGINAL_MARKUP',JSON.stringify(raw.slice(Math.max(0,i-600),i+2300)));
+console.log('PROMO_NEAREST_TABLES',JSON.stringify({before:[...raw.slice(0,i).matchAll(/\[table\s+id=([a-zA-Z0-9_-]+)\s*\/\]/g)].map(x=>x[1]).slice(-2),after:[...raw.slice(i).matchAll(/\[table\s+id=([a-zA-Z0-9_-]+)\s*\/\]/g)].map(x=>x[1]).slice(0,2)}));
+const matches=await get(wp+'/wp-json/wp/v2/media?search=esc-banner-en-1280x200-three-domain&per_page=20&_fields=id,source_url,alt_text,media_details');
+console.log('PROMO_MEDIA',JSON.stringify(matches.map(x=>({id:x.id,source:x.source_url,alt:x.alt_text,width:x.media_details?.width,height:x.media_details?.height}))));
+for(const m of matches){if(m.source_url?.includes(needle)){const res=await fetch(m.source_url,{method:'HEAD'});console.log('PROMO_ORIGINAL_IMAGE_HTTP',res.status,res.headers.get('content-type'));}}

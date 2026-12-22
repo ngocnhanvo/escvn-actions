@@ -1,1 +1,1 @@
-Locate accidentally removed English Home promotion image, compare published snapshot, current CMS and revisions; no writes
+Verify original promotion banner link, media ID, dimensions, and exact placement in last deployed Page

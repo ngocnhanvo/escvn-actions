@@ -28,6 +28,8 @@ try{
   });
   if(guestPost.status()!==400 && guestPost.status()!==403 && guestPost.status()!==404 && guestPost.status()!==302)
     throw new Error('Anonymous approval response unexpected: '+guestPost.status());
+  const guestDelete=await guest.request.post(path('/wp-admin/admin-post.php'),{form:{action:'esc_hkd_delete_business',id:'hkd-qa-not-a-record'},maxRedirects:0,timeout:30000});
+  if(![301,302,400,401,403,404].includes(guestDelete.status()))throw Error('Anonymous delete not denied');
   await guest.close();
   console.log('HKD Step5 anonymous restriction PASS');
 
@@ -51,26 +53,88 @@ try{
   if(page.url().includes('wp-login.php')||await visible('#login_error'))throw new Error('WordPress login failed');
   console.log('HKD Step5 WordPress admin authentication PASS');
 
-  const fetchAdmin=async url=>{
-    const r=await ctx.request.get(path(url),{timeout:45000});
-    if(r.status()!==200)throw new Error('Unexpected admin HTTP status '+r.status());
-    const body=await r.text();
-    if(body.includes('id="user_login"')||body.includes('name="log"'))throw new Error('Admin session not authorized');
-    return body;
+  const fetchApi=async url=>{
+    const r=await ctx.request.get(path('/wp-json/esc-hkd/v1/'+url),{timeout:45000});
+    if(r.status()!==200)throw Error('Public REST unexpected HTTP '+r.status());
+    return r.json();
   };
-  const biz=await fetchAdmin('/wp-admin/admin.php?page=esc-hkd-businesses');
-  if(!biz.includes('Danh sách hộ kinh doanh')||!biz.includes('Chưa có hồ sơ.')||!biz.includes('esc-hkd-businesses'))
-    throw new Error('Businesses admin list missing or not empty');
-  const regs=await fetchAdmin('/wp-admin/admin.php?page=esc-hkd-registrations');
-  if(!regs.includes('Đơn đăng ký hộ kinh doanh')||!regs.includes('Không có đơn.')||!regs.includes('Chờ duyệt'))
-    throw new Error('Registrations admin list missing or not empty');
+  const before=await fetchApi('meta');
+  if(!Array.isArray(before.provinces)||!Array.isArray(before.industries)||before.demo!==false)throw Error('Meta invalid');
+  const listUrl=path('/wp-admin/admin.php?page=esc-hkd-businesses');
+  const table=page.locator('#esc-hkd-business-list');
+  await page.goto(listUrl,{waitUntil:'domcontentloaded',timeout:60000});
+  await table.waitFor({state:'visible'});
+  const expectedHeaders=['Hộ kinh doanh','Ngành nghề','Tỉnh/thành phố','Phường/xã','Trạng thái','Thao tác'];
+  if(JSON.stringify(await table.locator('thead th').allTextContents())!==JSON.stringify(expectedHeaders))throw Error('Business table columns incorrect');
+  const getRows=()=>table.locator('tbody tr').evaluateAll(rows=>rows.filter(r=>r.querySelector('.esc-hkd-edit')).map(r=>({
+    cells:[...r.querySelectorAll('td')].map(c=>c.textContent.trim()),
+    edit:r.querySelector('.esc-hkd-edit').href,del:r.querySelector('.esc-hkd-delete')?.href,
+    editTitle:r.querySelector('.esc-hkd-edit').getAttribute('aria-label'),
+    deleteTitle:r.querySelector('.esc-hkd-delete')?.getAttribute('aria-label'),
+    editIcon:!!r.querySelector('.esc-hkd-edit .dashicons-edit'),deleteIcon:!!r.querySelector('.esc-hkd-delete .dashicons-trash'),
+    status:r.querySelector('.esc-hkd-list-status')?.dataset.status,
+    badgeColor:getComputedStyle(r.querySelector('.esc-hkd-list-status')).backgroundColor,
+  })));
+  const rows=await getRows();
+  const wardsCache=new Map();
+  for(const r of rows){
+    if(r.cells.length!==6||!r.editIcon||!r.deleteIcon||r.cells[5]!==''||!r.editTitle||!r.deleteTitle||!r.del)throw Error('Icon-only accessible action controls incomplete');
+    const editUrl=new URL(r.edit),delUrl=new URL(r.del);
+    const id=editUrl.searchParams.get('id');
+    if(!id||delUrl.searchParams.get('id')!==id||delUrl.searchParams.get('confirm_delete')!=='1'||editUrl.origin!==origin||delUrl.origin!==origin)throw Error('Action URLs not scoped to row');
+    const province=before.provinces.find(p=>p.name===r.cells[2]);
+    const industry=before.industries.find(p=>p.name===r.cells[1]);
+    if(!province||!industry||r.cells[0]===id)throw Error('Business taxonomy not localized against REST source');
+    if(!wardsCache.has(province.code))wardsCache.set(province.code,await fetchApi('provinces/'+encodeURIComponent(province.code)+'/wards'));
+    if(!wardsCache.get(province.code).some(w=>w.name===r.cells[3]))throw Error('Ward name does not match selected province');
+    if(r.status==='published'){
+      if(r.cells[4]!=='Công khai'||r.badgeColor!=='rgb(220, 252, 231)')throw Error('Published badge not green/translated');
+      const detail=await fetchApi('businesses/'+encodeURIComponent(id));
+      if(detail.name!==r.cells[0]||detail.ind!==industry.code||detail.provCode!==province.code||detail.ward!==r.cells[3]||detail.prov!==r.cells[2])throw Error('List/detail mismatch');
+    }else if(r.status==='hidden'){
+      if(r.cells[4]!=='Ẩn'||r.badgeColor!=='rgb(243, 244, 246)')throw Error('Hidden badge not translated');
+    }else throw Error('Unknown business status');
+  }
+  if(before.stats?.businesses>0 && rows.length===0)throw Error('Published businesses exist but list empty');
+  console.log('HKD list columns, Vietnamese taxonomy, status badges and accessible edit/delete icons PASS; visible rows='+rows.length);
 
-  // No fake registrations are inserted; verify exact API baseline remains unmodified.
-  const api=await ctx.request.get(path('/wp-json/esc-hkd/v1/meta'),{timeout:45000});
-  const data=await api.json();
-  if(api.status()!==200||data.stats?.businesses!==0||data.provinces?.length!==34||data.industries?.length!==15)
-    throw new Error('Public REST regression or production data changed');
-  console.log('HKD Step5 PASS: admin-only menus; businesses/registrations empty; public REST unchanged; no data inserted');
+  if(rows.length){
+    // Inspect a real edit link and confirmation page, but never submit an actual business deletion.
+    await page.goto(rows[0].edit,{waitUntil:'domcontentloaded',timeout:60000});
+    if(!await page.locator('form input[name="action"][value="esc_hkd_save"]').count())throw Error('Edit icon not linked to edit form');
+    let tested=false;
+    for(const r of rows){
+      await page.goto(r.del,{waitUntil:'domcontentloaded',timeout:60000});
+      await page.getByRole('heading',{name:'Xác nhận xóa hộ kinh doanh'}).waitFor({timeout:15000});
+      const form=page.locator('#esc-hkd-delete-confirmation');
+      if(await form.count()){
+        const id=new URL(r.del).searchParams.get('id');
+        if(await form.locator('input[name=id]').inputValue()!==id||!await form.locator('input[name=_wpnonce]').inputValue())throw Error('Confirmation does not bind nonce and exact business ID');
+        await form.getByRole('link',{name:'Hủy',exact:true}).click();
+        await table.waitFor({state:'visible'});
+        tested=true;break;
+      }
+      if(!await page.getByText('Hồ sơ còn đơn đề nghị cập nhật đang chờ duyệt.',{exact:false}).isVisible())throw Error('Unexpected delete confirmation view');
+      await page.getByRole('link',{name:'Quay lại danh sách'}).click();
+      await table.waitFor({state:'visible'});
+    }
+    console.log('HKD edit navigation and delete confirmation '+(tested?'cancel':'pending guard')+' PASS; no live deletion');
+    if(JSON.stringify(await getRows())!==JSON.stringify(rows))throw Error('Business rows changed after read-only actions');
+  }
+
+  const syntheticId='hkd-qa-nonexistent-20261222';
+  const getDenied=await ctx.request.get(path('/wp-admin/admin-post.php?action=esc_hkd_delete_business&id='+syntheticId),{maxRedirects:0,timeout:30000});
+  if(getDenied.status()!==400)throw Error('Delete GET was not rejected');
+  const nonceDenied=await ctx.request.post(path('/wp-admin/admin-post.php'),{form:{action:'esc_hkd_delete_business',id:syntheticId,_wpnonce:'invalid'},maxRedirects:0,timeout:30000});
+  if(![400,403].includes(nonceDenied.status()))throw Error('Delete invalid nonce was not rejected');
+  console.log('HKD delete guards PASS: anonymous, method, nonce; no production records removed');
+
+  await page.goto(path('/wp-admin/admin.php?page=esc-hkd-registrations'),{waitUntil:'domcontentloaded',timeout:60000});
+  await page.getByRole('heading',{name:'Đơn đăng ký hộ kinh doanh'}).waitFor();
+  if(!await page.getByRole('link',{name:'Chờ duyệt'}).isVisible())throw Error('Registration list regression');
+  const after=await fetchApi('meta');
+  if(after.stats?.businesses!==before.stats?.businesses||after.provinces?.length!==before.provinces?.length||after.industries?.length!==before.industries?.length)throw Error('REST baseline changed');
+  console.log('HKD Step5 production PASS: list UI, guards, non-destructive confirmation, public REST and registrations unchanged');
 }finally{
   await browser.close();
 }

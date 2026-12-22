@@ -1,0 +1,1 @@
+Verify actual row/field key and compare normalized underlying text, not CSS uppercase rendering

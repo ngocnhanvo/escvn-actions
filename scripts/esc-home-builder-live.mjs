@@ -30,16 +30,18 @@ try{
  assert.deepEqual(rules.home_02_en.text,['label','description','button']);
  assert.equal(rules.home_00_en.section_title,false);
  const editor=page.locator('#esc-vb-text-editor'),input=page.locator('#esc-vb-edit-title');
- const normalize=x=>String(x||'').trim().replace(/\s+/g,' ');
+ const normalize=x=>String(x||'').trim().replace(/\s+/g,' ').toLocaleLowerCase();
  for(const [table,field] of [['home_00_en','title1'],['home_00_en','title2'],['home_00_en','subtitle'],['home_00_en','btn'],['home_02_en','button']]){
    const root=frame.locator('[data-tablepress-preview="'+table+'"]');assert.equal(await root.count(),1);
    const el=root.locator('[data-esc-builder-cell-field="'+field+'"]').first();
    await el.waitFor({state:'visible',timeout:10000});
-   const expected=normalize(await el.innerText());
+   const expected=normalize(await el.textContent());
+   const rowId=await el.getAttribute('data-esc-builder-cell-row');
+   console.log('ESC_HOME_EN_FIELD_CHECK table='+table+' field='+field+' row='+rowId);
    await el.scrollIntoViewIfNeeded();
    await el.click({timeout:12000});
    await editor.waitFor({state:'visible',timeout:18000});
-   await page.waitForFunction(expected=>{const el=document.getElementById('esc-vb-edit-title');return el&&!el.disabled&&String(el.value).trim().replace(/\s+/g,' ')===expected;},expected,{timeout:18000});
+   try{await page.waitForFunction(({expected,key})=>{const el=document.getElementById('esc-vb-edit-title'),sel=document.getElementById('esc-vb-edit-row');return el&&!el.disabled&&sel?.value===key&&String(el.value).trim().replace(/\s+/g,' ').toLocaleLowerCase()===expected;},{expected,key:rowId+':'+field},{timeout:18000});}catch(e){console.log('ESC_HOME_EN_FIELD_DIAGNOSTIC',JSON.stringify({table,field,expected,actual:normalize(await input.inputValue()),selected:await page.locator('#esc-vb-edit-row').inputValue()}));throw e;}
    console.log('ESC_HOME_EN_FIELD_PASS table='+table+' field='+field);
  }
  const row=frame.locator('[data-tablepress-preview="home_01_en"] [data-esc-builder-row="0"]').first();

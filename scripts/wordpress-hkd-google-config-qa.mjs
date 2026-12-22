@@ -9,17 +9,14 @@ const page=await context.newPage();
 try {
   const response=await context.request.get(origin+'/wp-json/esc-hkd/v1/map-config',{timeout:45000});
   const body=await response.json().catch(()=>null);
-  if(response.status()!==200 || body?.provider!=='google'
-      || typeof body?.googleMapsApiKey!=='string'
-      || typeof body?.googleMapId!=='string'
-      || Object.prototype.hasOwnProperty.call(body,'goongMaptilesKey')) {
-    throw Error('HKD must expose Google Maps configuration only');
+  if(response.status()!==200 || body?.provider!=='goong'
+      || typeof body?.goongMaptilesKey!=='string'
+      || Object.prototype.hasOwnProperty.call(body,'googleMapsApiKey')
+      || Object.prototype.hasOwnProperty.call(body,'googleMapId')) {
+    throw Error('HKD must expose Goong Maps configuration only');
   }
-  if(!/^[A-Za-z0-9_-]{20,200}$/.test(body.googleMapsApiKey)
-     || (body.googleMapId !== '' && !/^[A-Za-z0-9_-]{6,128}$/.test(body.googleMapId)))
-    throw Error('Google Maps API Key missing or Map ID malformed');
-  console.log('Google Maps Map ID configured: '+Boolean(body.googleMapId));
-  console.log('HKD map-config PASS; provider='+body.provider+'; keys redacted');
+  const keyValid=/^[A-Za-z0-9._-]{8,256}$/.test(body.goongMaptilesKey);
+  console.log('HKD Goong map-config PASS; provider='+body.provider+'; Maptiles configured='+keyValid+'; token redacted');
   const meta=await context.request.get(origin+'/wp-json/esc-hkd/v1/meta',{timeout:45000});
   const data=await meta.json().catch(()=>null);
   if(meta.status()!==200 || !Array.isArray(data?.provinces) || !Array.isArray(data?.industries))
@@ -45,10 +42,10 @@ try {
   }
   if(page.url().includes('wp-login.php')||await page.locator('#login_error').isVisible().catch(()=>false))
     throw Error('WP login failed');
-  await page.goto(origin+'/wp-admin/admin.php?page=esc-hkd-google',{waitUntil:'domcontentloaded',timeout:60000});
-  await page.getByRole('heading',{name:'Cấu hình bản đồ Hộ kinh doanh'}).waitFor({timeout:20000});
-  if(!await page.locator('#esc-hkd-google-key').isVisible())throw Error('Google Maps key field missing');
-  if(!await page.locator('#esc-hkd-google-map-id').isVisible())throw Error('Google Maps Map ID field missing');
-  if(await page.locator('#esc-hkd-goong-key').count())throw Error('Legacy map key field still visible');
-  console.log('HKD Google Maps WordPress Admin PASS; REST references unchanged; keys redacted');
+  await page.goto(origin+'/wp-admin/admin.php?page=esc-hkd-goong',{waitUntil:'domcontentloaded',timeout:60000});
+  await page.getByRole('heading',{name:'Cấu hình bản đồ Goong'}).waitFor({timeout:20000});
+  if(!await page.locator('#esc-hkd-goong-key').isVisible())throw Error('Goong Maptiles key field missing');
+  if(await page.locator('#esc-hkd-google-key, #esc-hkd-google-map-id').count())throw Error('Google fields still visible');
+  console.log('HKD Goong WordPress Admin PASS; REST references unchanged; token redacted');
+  if(!keyValid)throw Error('Goong Maptiles key missing. Configure GOONG_MAPTILES_KEY in WordPress before production build.');
 } finally {await browser.close();}

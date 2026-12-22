@@ -1,8 +1,6 @@
 import { chromium } from 'playwright';
 
 const site = 'https://esc.vn/ban-do-ho-kinh-doanh/';
-const expectedProvider='google';
-let restGoogleMapsKey='';
 const browser = await chromium.launch({
   headless: true, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
@@ -11,37 +9,25 @@ async function checkMapPage(width, height, mobile = false, url = site) {
   const context = await browser.newContext({ viewport: { width, height } });
   const page = await context.newPage();
   const errors = [];
-  const mapApiErrors = [];
-  const legacyMapRequests = [];
-  let googleSdkRequests=0;
-  const sdkReferrerOrigins=[];
-  const sdkKeyMatches=[];
-  page.on('pageerror', e => errors.push(String(e).slice(0, 300)));
-  page.on('console',m=>{
-    if(m.type()!=='error')return;
-    const text=m.text();
-    if(/Google Maps JavaScript API error|MapError/i.test(text)){
-      const code=text.match(/\b[A-Za-z]+MapError\b/)?.[0]||'GoogleMapsApiError';
-      mapApiErrors.push(code);
-    }
-  });
+  const goongTileErrors = [];
+  const goongRequests = [];
+  const openFreeMapRequests = [];
+  let googleRequests=0;
+  page.on('pageerror', e => errors.push(e.name || 'PageError'));
   page.on('request', r => {
-    if (/goong\.io|goong-js|openfreemap\.org/i.test(r.url())) legacyMapRequests.push('Legacy provider request');
-    if(r.url().startsWith('https://maps.googleapis.com/maps/api/js')){
-      googleSdkRequests++;
-      const referrer=r.headers()['referer']||'';
-      let origin='(missing)';
-      try{if(referrer)origin=new URL(referrer).origin+'/'}catch(e){origin='(unparseable)'}
-      sdkReferrerOrigins.push(origin);
-      sdkKeyMatches.push(new URL(r.url()).searchParams.get('key')===restGoogleMapsKey);
-    }
+    if (r.url().includes('tiles.goong.io')) goongRequests.push('tile');
+    if (/^https:\/\/(maps\.googleapis\.com|maps\.gstatic\.com)\//i.test(r.url())) googleRequests++;
+    if (r.url().includes('tiles.openfreemap.org')) openFreeMapRequests.push('tile');
+  });
+  page.on('response', r => {
+    if (r.url().includes('tiles.goong.io') && r.status() >= 400)
+      goongTileErrors.push('Goong HTTP ' + r.status());
+  });
+  page.on('requestfailed', r => {
+    if (r.url().includes('tiles.goong.io')) goongTileErrors.push('Goong request failed: ' + (r.failure()?.errorText || 'unknown'));
   });
   try {
     const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
-    const connectSrc=(response?.headers()['content-security-policy']||'').split(';').find(x=>x.trim().startsWith('connect-src'))||'';
-    const hkdCdnAllowed=connectSrc.trim().split(/\s+/).includes('https://unpkg.com');
-    console.log('MAP_REQUEST_CONTEXT '+JSON.stringify({variant:url.includes('?')?'query':'clean',viewport:width,referrerPolicy:response?.headers()['referrer-policy']||'(not set)',clustererConnectAllowed:hkdCdnAllowed}));
-    if(!hkdCdnAllowed)throw Error('HKD Content-Security-Policy connect-src blocks MarkerClusterer CDN');
     if (response?.status() !== 200) throw Error('HKD page returned HTTP ' + response?.status());
     await page.locator('#mv.mapview').waitFor({ timeout: 20000 });
     const header = page.locator('header .nav');
@@ -57,8 +43,7 @@ async function checkMapPage(width, height, mobile = false, url = site) {
 
     await page.waitForFunction(() => document.querySelector('#bbT')?.textContent?.includes('phù hợp bộ lọc'), null, { timeout: 30000 });
     try {
-      const canvasOrMap=page.locator('#map .gm-style').first();
-      await canvasOrMap.waitFor({state:'attached',timeout:15000});
+      await page.locator('#map canvas.goongjs-canvas, #map canvas.mapboxgl-canvas').first().waitFor({ state: 'attached', timeout: 20000 });
     } catch (error) {
       const info = await page.evaluate(() => ({
         note: document.querySelector('#note')?.textContent?.slice(0, 500),
@@ -66,22 +51,23 @@ async function checkMapPage(width, height, mobile = false, url = site) {
         canvasCount: document.querySelectorAll('#map canvas').length,
         mapNode: document.querySelector('#map')?.outerHTML.slice(0, 320),
         loading: document.querySelector('#busy')?.textContent,
-        googleSdkLoaded: !!window.google?.maps?.importLibrary,
+        sdkLoaded: !!window.goongjs,
+        sdkScripts: document.querySelectorAll('script[src*="goong-js"]').length,
       }));
-      throw Error('MAP_DIAGNOSTIC ' + JSON.stringify({...info,googleErrorCodes:[...new Set(mapApiErrors)],sdkReferrerOrigins:[...new Set(sdkReferrerOrigins)],sdkKeyMatches:[...new Set(sdkKeyMatches)]}) + '; ' + String(error).slice(0, 100));
+      throw Error('GOONG_DIAGNOSTIC ' + JSON.stringify(info) + '; ' + String(error).slice(0, 100));
     }
     await page.waitForFunction(() => typeof MAP !== 'undefined' && MAP && typeof MAP.bbox === 'function',
       null, { timeout: 15000 });
-    if (legacyMapRequests.length) throw Error('Legacy map SDK or tile requests observed');
-    if (!sdkKeyMatches.length || sdkKeyMatches.includes(false)) throw Error('SDK API Key differs from current WordPress config');
-    if (mapApiErrors.length) throw Error('Google Maps API errors: '+[...new Set(mapApiErrors)].join(', '));
-    if (await page.locator('#map').getAttribute('data-hkd-map-provider') !== expectedProvider)
-      throw Error('Map provider mismatch: expected '+expectedProvider);
+    if (!goongRequests.length) throw Error('Goong Maptiles network requests were not observed');
+    if(googleRequests) throw Error('Unexpected Google Maps API requests');
+    if (openFreeMapRequests.length) throw Error('Unexpected OpenFreeMap requests on Goong map');
+    if (goongTileErrors.length) throw Error('Goong tile request failures: ' + goongTileErrors.join(' | '));
+    if (await page.locator('#map').getAttribute('data-hkd-map-provider') !== 'goong'
+      || !await page.evaluate(() => Boolean(window.goongjs)))
+      throw Error('Goong SDK/provider marker missing');
     const noteText = await page.locator('#note').innerText().catch(() => '');
-    if (noteText.includes('Không tải được bản đồ')) throw Error('HKD map failure notice: '+noteText.slice(0,100));
-    if(googleSdkRequests===0 || !await page.evaluate(()=>Boolean(window.google?.maps?.importLibrary)))
-      throw Error('Google Maps JavaScript API not loaded');
-    console.log('HKD '+expectedProvider+' map provider and viewport PASS (credentials redacted)');
+    if (noteText.includes('Không tải được bản đồ')) throw Error('Goong map failure notice: '+noteText.slice(0,100));
+    console.log('HKD Goong Maptiles PASS: canvas and requests verified, no OpenFreeMap');
     const size = await page.evaluate(() => ({
       headerHeight: document.querySelector('header')?.getBoundingClientRect().height,
       mapHeight: document.querySelector('#mv')?.getBoundingClientRect().height,
@@ -121,7 +107,7 @@ async function checkMapPage(width, height, mobile = false, url = site) {
     if (errors.length) throw Error('JavaScript page error: ' + errors.join(' | '));
 
     console.log('HKD SOURCE UI ' + (mobile ? 'MOBILE' : 'DESKTOP')
-      + ' PASS: '+expectedProvider+' map, full-screen layout, floating chips/search, province-wards, industry filters, bottom drawer, no demo, width=' + width);
+      + ' PASS: Goong canvas, full-screen layout, floating chips/search, province-wards, industry filters, bottom drawer, no demo, width=' + width);
   } finally { await context.close(); }
 }
 
@@ -141,7 +127,7 @@ async function checkRegistrationForm(width, height) {
       throw Error('Registration required fields missing');
     if(!await page.locator('#hkdConsent').isVisible())throw Error('Consent checkbox missing');
     if(!await page.locator('#hkdCompanySite').count())throw Error('Anti-spam honeypot missing');
-    const canvas=page.locator('#hkd-coordinate-map .gm-style').first();
+    const canvas=page.locator('#hkd-coordinate-map canvas').first();
     await canvas.waitFor({state:'visible',timeout:30000});
     await canvas.click({position:{x:120,y:125}});
     await page.waitForFunction(()=>{
@@ -149,6 +135,8 @@ async function checkRegistrationForm(width, height) {
       const lng=document.querySelector('#hkd-lng')?.value;
       return lat && lng && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng));
     },null,{timeout:12000});
+    if(!await page.locator('#hkd-coordinate-map .goongjs-marker, #hkd-coordinate-map .mapboxgl-marker').count())
+      throw Error('Goong coordinate marker was not added after map click');
     await page.locator('#hkd-clear-location').click();
     if(await page.locator('#hkd-lat').inputValue()!=='' || await page.locator('#hkd-lng').inputValue()!=='')
       throw Error('Coordinate clear button failed');
@@ -158,7 +146,7 @@ async function checkRegistrationForm(width, height) {
     if(await page.locator('#hkd-lat').inputValue()!=='10.823100'
        || await page.locator('#hkd-lng').inputValue()!=='106.629700')
       throw Error('Manual coordinate fallback failed');
-    console.log('HKD '+expectedProvider+' coordinate picker PASS: map click, clear, manual edit; no registration POST');
+    console.log('HKD Goong coordinate picker PASS: map click, draggable marker, clear, manual edit; no registration POST');
 
     await page.locator('#pv').selectOption('79');
     await page.waitForFunction(()=>document.querySelectorAll('#dt option').length>1,null,{timeout:18000});
@@ -190,38 +178,15 @@ try {
   console.log('HKD REST metadata PASS: published business count '+meta.stats.businesses);
   const configResponse = await api.request.get('https://admin.esc.vn/wp-json/esc-hkd/v1/map-config', { timeout: 45000 });
   const config = await configResponse.json().catch(() => null);
-  const keyValid=typeof config?.googleMapsApiKey==='string' && /^[A-Za-z0-9_-]{20,200}$/.test(config.googleMapsApiKey);
-  const mapIdValid=typeof config?.googleMapId==='string' && (config.googleMapId==='' || /^[A-Za-z0-9_-]{6,128}$/.test(config.googleMapId));
-  const legacyKeyExposed=Object.prototype.hasOwnProperty.call(config||{},'goongMaptilesKey');
-  console.log('Google Maps configuration status (no values logged): '+JSON.stringify({
-    http:configResponse.status(),provider:config?.provider,keyValid,mapIdValid,mapIdConfigured:Boolean(config?.googleMapId),legacyKeyExposed
-  }));
-  if(configResponse.status()!==200||config?.provider!=='google'||legacyKeyExposed||!keyValid||!mapIdValid)
-    throw Error('Google Maps configuration incomplete or legacy key exposed');
-  console.log('HKD Google Maps map-config PASS (credentials redacted)');
-  restGoogleMapsKey=config.googleMapsApiKey;
+  if (configResponse.status() !== 200 || config?.provider !== 'goong' || !/^[A-Za-z0-9._-]{8,256}$/.test(config?.goongMaptilesKey||'') || 'googleMapsApiKey' in config || 'googleMapId' in config)
+    throw Error('Goong Maptiles key unavailable in WordPress configuration');
+  console.log('HKD Goong Maptiles config PASS (token redacted)');
   await api.close();
 
-  const linked=site+'?utm_source=chatgpt.com';
-  const scenarios=[
-    ['map-linked-desktop-1',()=>checkMapPage(1366,642,false,linked)],
-    ['map-clean-mobile',()=>checkMapPage(390,844,true)],
-    ['map-linked-mobile-1',()=>checkMapPage(390,844,true,linked)],
-    ['map-clean-desktop',()=>checkMapPage(1366,642,false)],
-    ['map-linked-desktop-2',()=>checkMapPage(1366,642,false,linked)],
-    ['map-linked-mobile-2',()=>checkMapPage(390,844,true,linked)],
-    ['coordinates-desktop',()=>checkRegistrationForm(1366,768)],
-    ['coordinates-mobile',()=>checkRegistrationForm(390,844)],
-  ];
-  const failed=[];
-  for(const [name,run] of scenarios){
-    try{
-      await run();
-      console.log('SCENARIO PASS: '+name);
-    }catch(e){
-      console.error('SCENARIO FAIL: '+name+' — '+String(e).slice(0,1800));
-      failed.push(name);
-    }
-  }
-  if(failed.length)throw Error('HKD production scenarios failed: '+failed.join(', '));
+  await checkMapPage(1366, 642, false);
+  await checkMapPage(390, 844, true);
+  await checkMapPage(1366, 642, false, site+'?utm_source=chatgpt.com');
+  await checkMapPage(390, 844, true, site+'?utm_source=chatgpt.com');
+  await checkRegistrationForm(1366, 768);
+  await checkRegistrationForm(390, 844);
 } finally { await browser.close(); }

@@ -41,6 +41,7 @@ jobs:
           test "$(git -C php rev-parse HEAD)" = "$EXPECTED_SHA"
           php -l php/wp-content/plugins/esc-hkd/goong-config.php
           php -l php/wp-content/plugins/esc-hkd/esc-hkd.php
+          php scripts/wordpress-hkd-geocode-unit.php php/wp-content/plugins/esc-hkd/goong-config.php
           node --check scripts/wordpress-hkd-google-config-qa.mjs
       - name: Deploy two HKD PHP files
         shell: bash

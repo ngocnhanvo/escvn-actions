@@ -1,5 +1,5 @@
 step=6
 scope=security_only
-deploy_run=51022244363
-astro_sha=31b073f7feee35364befaaf099981d47fdb6fe5f
-attempt=hkd-security-v1
+deploy_run=51023270201
+astro_sha=c0fafac549d33f44ffa4e8a525d91adbcc0396a6
+attempt=hkd-security-otp-feedback

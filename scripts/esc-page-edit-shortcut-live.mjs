@@ -17,6 +17,18 @@ try {
   const button=page.locator('#esc-vb-page-edit-shortcut');
   await button.waitFor({state:'visible',timeout:25000});
   assert.equal(await button.count(),1);
+  const placement=await button.evaluate(el=>{
+   const prev=el.previousElementSibling;
+   const uri=prev?.tagName==='A'?new URL(prev.href):null;
+   const a=prev?.getBoundingClientRect(),b=el.getBoundingClientRect();
+   return {adjacent:!!uri&&uri.pathname.endsWith('/post-new.php')&&uri.searchParams.get('post_type')==='page',nativeClass:el.classList.contains('page-title-action'),sameRow:!!a&&Math.abs(a.top-b.top)<4,gap:a?Math.round(b.left-a.right):null};
+  });
+  assert.equal(placement.adjacent,true,'Shortcut not directly after native Add Page');
+  assert.equal(placement.nativeClass,true,'Shortcut does not use native heading action style');
+  assert.equal(placement.sameRow,true,'Shortcut not on same line at desktop width');
+  assert.ok(placement.gap>=0&&placement.gap<=20,'Unexpected gap: '+placement.gap);
+  console.log('ESC_PAGE_EDIT_HEADER_PLACEMENT_PASS page_id='+id+' gap='+placement.gap);
+
   assert.equal((await button.innerText()).trim(),'ESC Visual Builder');
   assert.equal(await button.getAttribute('target'),'_blank');
   const expected=new URL(await button.getAttribute('href'),wp);

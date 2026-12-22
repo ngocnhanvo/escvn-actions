@@ -197,7 +197,8 @@ async function checkRegistrationForm(width, height) {
     if(lookups.length!==1||await page.locator('#hkd-lat').inputValue()!=='10.823100')throw Error('Manual coordinates were overwritten');
     await page.locator('#hkd-clear-location').click();
     await page.locator('#hkd-find-address').click();
-    await page.waitForFunction(()=>document.querySelector('#hkd-geocode-status')?.textContent.includes('phường/xã'),null,{timeout:15000});
+    await page.waitForFunction(()=>document.querySelector('#hkd-geocode-status')?.textContent.includes('Đã khoanh vùng khu vực phường/xã'),null,{timeout:15000});
+    await page.waitForFunction(()=>Math.abs(REG_MAP.getZoom()-13)<0.1,null,{timeout:12000});
     if(lookups.length!==2||await page.locator('#hkd-accept-suggestion').isVisible()||await page.locator('#hkd-lat').inputValue())throw Error('Ward-only suggestion must not be accepted as exact location');
     console.log('HKD geocode focus MOCK PASS: once after blur, center/zoom, explicit confirm, manual preservation, ward fallback, no paid request');
     await canvas.click({position:{x:120,y:125}});

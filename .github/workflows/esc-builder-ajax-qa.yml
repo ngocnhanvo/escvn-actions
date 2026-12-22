@@ -28,13 +28,17 @@ jobs:
           token: ${{secrets.SOURCE_REPO_PAT}}
           path: astro
           persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+          cache: pnpm
+          cache-dependency-path: astro/pnpm-lock.yaml
       - name: Test actual item refresh and unique source marker
         working-directory: astro
         run: |
-          corepack enable
           pnpm install --frozen-lockfile --prefer-offline
           pnpm exec vitest run src/lib/wordpress/builderSectionDrafts.test.ts src/lib/wordpress/builderMarkerContract.test.ts
           node --test tests/esc-live-runtime.test.mjs

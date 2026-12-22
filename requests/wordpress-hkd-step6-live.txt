@@ -1,4 +1,5 @@
 step=6
 scope=live_smoke
-deploy_run=43554935192
-attempt=hkd-csp-unpkg-map-auth-regression-20261114
+deploy_run=50974591516
+astro_sha=d9deee0163f64972f8ba3941cb1b5bb063476cc8
+attempt=goong-restore-20261222

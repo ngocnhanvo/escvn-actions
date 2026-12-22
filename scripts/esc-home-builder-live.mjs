@@ -52,6 +52,15 @@ try{
      const actual=(await child.locator('[data-esc-builder-cell-field="domain"]').allTextContents()).map(norm);
      assert.deepEqual(actual,expected);
      assert.equal(await child.locator('[data-esc-builder-row]').count(),expected.length);
+     if(pass===1){
+       const field=child.locator('[data-esc-builder-cell-field="domain"]').first();
+       const row=await field.getAttribute('data-esc-builder-cell-row');
+       await field.scrollIntoViewIfNeeded();
+       await field.click({timeout:12000});
+       await page.locator('#esc-vb-text-editor').waitFor({state:'visible',timeout:18000});
+       await page.waitForFunction(({label,key})=>{const el=document.getElementById('esc-vb-edit-title'),sel=document.getElementById('esc-vb-edit-row');return el&&!el.disabled&&sel?.value===key&&String(el.value).trim()===label;},{label:expected[0],key:row+':domain'},{timeout:18000});
+       console.log('ESC_BUILDER_NESTED_CHILD_EDITOR_PASS cms_writes=0');
+     }
      console.log('ESC_BUILDER_NESTED_ACTUAL_PASS pass='+pass+' child='+id+' cards='+expected.length);
    }
    await publicPage.close();

@@ -1,0 +1,33 @@
+name: ESC English Home insert dedicated promotion shortcode
+on:
+  push:
+    branches: [main]
+    paths: ['requests/esc-promotion-insert-page.txt']
+permissions:
+  contents: read
+concurrency:
+  group: esc-english-home-banner
+  cancel-in-progress: false
+jobs:
+  insert:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.55.0
+      - name: Insert exact new ESC Table wrapper without overwriting adjacent content
+        env:
+          WP_ADMIN_URL: ${{secrets.WP_ADMIN_URL}}
+          WP_ADMIN_USERNAME: ${{secrets.WP_ADMIN_USERNAME}}
+          WP_ADMIN_PASSWORD: ${{secrets.WP_ADMIN_PASSWORD}}
+        run: |
+          node --check scripts/esc-promotion-insert-page.mjs
+          node scripts/esc-promotion-insert-page.mjs

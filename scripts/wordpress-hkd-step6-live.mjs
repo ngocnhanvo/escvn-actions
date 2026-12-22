@@ -251,6 +251,21 @@ try {
   const config = await configResponse.json().catch(() => null);
   if (configResponse.status() !== 200 || config?.provider !== 'goong' || !/^[A-Za-z0-9._-]{8,256}$/.test(config?.goongMaptilesKey||'') || 'googleMapsApiKey' in config || 'googleMapId' in config)
     throw Error('Goong Maptiles key unavailable in WordPress configuration');
+  if(typeof config.geocodeEnabled!=='boolean' || 'goongRestApiKey' in config || 'restApiKey' in config)throw Error('Geocode capability missing or REST key exposed');
+  const wards=await api.request.get('https://admin.esc.vn/wp-json/esc-hkd/v1/provinces/01/wards');
+  const wardList=await wards.json();
+  const yenHoa=Array.isArray(wardList)&&wardList.find(w=>w.name.toLowerCase().includes('yên hòa'));
+  if(yenHoa){
+    const lookup=await api.request.post('https://admin.esc.vn/wp-json/esc-hkd/v1/geocode',{headers:{Origin:'https://esc.vn'},data:{address:'91 Trung Kính',province:'01',ward:yenHoa.code},timeout:25000});
+    const data=await lookup.json().catch(()=>({}));
+    if(config.geocodeEnabled){
+      if(lookup.status()!==200||!data.suggestion||!Number.isFinite(data.suggestion.lat)||!Number.isFinite(data.suggestion.lng))throw Error('Configured live geocode returned no locality match, HTTP '+lookup.status());
+      console.log('HKD real Geocode V2 API PASS: public document sample, '+data.suggestion.precision);
+    }else{
+      if(lookup.status()!==503||data.code!=='hkd_geocode_not_configured')throw Error('Missing key fallback failed, HTTP '+lookup.status());
+      console.log('HKD real Geocode V2 safely disabled: REST API Key not yet configured (no paid request)');
+    }
+  }else throw Error('Geocode QA locality Yên Hòa not found');
   configuredMaptilesKey=config.goongMaptilesKey;
   console.log('HKD Goong Maptiles config PASS (token redacted)');
   await api.close();

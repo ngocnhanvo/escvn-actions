@@ -1,5 +1,5 @@
 step=6
 scope=live_smoke
-deploy_run=50974591516
-astro_sha=d9deee0163f64972f8ba3941cb1b5bb063476cc8
-attempt=goong-403-key-diagnostic-20261222
+deploy_run=50989914838
+astro_sha=deb3f5a6a52481d02bad5a1714d59f14b4aa60d1
+attempt=hkd-address-focus-20261222

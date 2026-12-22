@@ -15,6 +15,12 @@ try {
       || Object.prototype.hasOwnProperty.call(body,'googleMapId')) {
     throw Error('HKD must expose Goong Maps configuration only');
   }
+  if(typeof body.geocodeEnabled!=='boolean'||'goongRestApiKey' in body||'restApiKey' in body) throw Error('Geocode capability must not expose REST key');
+  const denied=await context.request.post(origin+'/wp-json/esc-hkd/v1/geocode',{headers:{Origin:'https://invalid.example'},data:{address:'Trung Kinh',province:'01',ward:'00000'}});
+  if(denied.status()!==403)throw Error('Geocode origin guard failed');
+  const bad=await context.request.post(origin+'/wp-json/esc-hkd/v1/geocode',{headers:{Origin:'https://esc.vn'},data:{address:'x',province:'01',ward:'00000'}});
+  if(bad.status()!==400)throw Error('Geocode validation failed');
+  console.log('HKD geocode API guards PASS; enabled='+body.geocodeEnabled);
   const keyValid=/^[A-Za-z0-9._-]{8,256}$/.test(body.goongMaptilesKey);
   console.log('HKD Goong map-config PASS; provider='+body.provider+'; Maptiles configured='+keyValid+'; token redacted');
   const meta=await context.request.get(origin+'/wp-json/esc-hkd/v1/meta',{timeout:45000});
@@ -45,6 +51,9 @@ try {
   await page.goto(origin+'/wp-admin/admin.php?page=esc-hkd-goong',{waitUntil:'domcontentloaded',timeout:60000});
   await page.getByRole('heading',{name:'Cấu hình bản đồ Goong'}).waitFor({timeout:20000});
   if(!await page.locator('#esc-hkd-goong-key').isVisible())throw Error('Goong Maptiles key field missing');
+  if(!await page.locator('#esc-hkd-goong-rest-key').isVisible() || await page.locator('#esc-hkd-goong-rest-key').inputValue()!=='') throw Error('Goong REST key field missing or exposed');
+  if(!await page.locator('#esc-hkd-goong-rest-status').isVisible())throw Error('REST key status missing');
+  console.log('HKD Goong REST key admin field PASS (never read or saved)');
   if(await page.locator('#esc-hkd-google-key, #esc-hkd-google-map-id').count())throw Error('Google fields still visible');
   console.log('HKD Goong WordPress Admin PASS; REST references unchanged; token redacted');
   if(!keyValid)throw Error('Goong Maptiles key missing. Configure GOONG_MAPTILES_KEY in WordPress before production build.');

@@ -33,7 +33,14 @@ try{
  const normalize=x=>String(x||'').trim().replace(/\s+/g,' ').toLocaleLowerCase();
  for(const [table,field] of [['home_00_en','title1'],['home_00_en','title2'],['home_00_en','subtitle'],['home_00_en','btn'],['home_02_en','button']]){
    const root=frame.locator('[data-tablepress-preview="'+table+'"]');assert.equal(await root.count(),1);
-   const el=root.locator('[data-esc-builder-cell-field="'+field+'"]').first();
+   const fields=root.locator('[data-esc-builder-cell-field="'+field+'"]');
+   const el=fields.filter({visible:true}).first();
+   if(!await el.count()){
+     const raw=await fields.allTextContents();
+     assert.ok((rules[table].text||[]).includes(field),'Missing authorized field '+field);
+     assert.ok(raw.length===0||raw.every(t=>!t.trim()),'Nonempty field hidden unexpectedly '+field);
+     console.log('ESC_HOME_EN_EMPTY_FIELD_AUTHORIZED table='+table+' field='+field);continue;
+   }
    await el.waitFor({state:'visible',timeout:10000});
    const expected=normalize(await el.textContent());
    const rowId=await el.getAttribute('data-esc-builder-cell-row');
@@ -53,5 +60,5 @@ try{
  assert.ok(await page.locator('[data-esc-item-field="name"]').inputValue());
  await page.locator('#esc-vb-item-dismiss').click();
  assert.deepEqual(violations,[]);
- console.log('ESC_HOME_EN_VISUAL_BUILDER_PASS fields=5 item_editor=1 cms_writes=0');
+ console.log('ESC_HOME_EN_VISUAL_BUILDER_PASS visible_fields_and_empty_permissions=1 item_editor=1 cms_writes=0');
 }finally{await browser.close();}

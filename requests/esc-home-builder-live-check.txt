@@ -1,1 +1,1 @@
-Verify actual row/field key and compare normalized underlying text, not CSS uppercase rendering
+Verify all visible real English fields, and exact permissions for intentionally empty title2; no write

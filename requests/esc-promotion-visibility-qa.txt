@@ -1,0 +1,1 @@
+Verify newly restored banner exact location; test global hide, page hide, show, restore visible; no price or content changes

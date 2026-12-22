@@ -72,13 +72,14 @@ try{
     editTitle:r.querySelector('.esc-hkd-edit').getAttribute('aria-label'),
     deleteTitle:r.querySelector('.esc-hkd-delete')?.getAttribute('aria-label'),
     editIcon:!!r.querySelector('.esc-hkd-edit .dashicons-edit'),deleteIcon:!!r.querySelector('.esc-hkd-delete .dashicons-trash'),
+    unframed:[...r.querySelectorAll('.esc-hkd-action')].every(a=>{const css=getComputedStyle(a);return !a.classList.contains('button')&&css.borderTopWidth==='0px'&&css.borderRightWidth==='0px'&&css.backgroundColor==='rgba(0, 0, 0, 0)'&&css.boxShadow==='none';}),
     status:r.querySelector('.esc-hkd-list-status')?.dataset.status,
     badgeColor:getComputedStyle(r.querySelector('.esc-hkd-list-status')).backgroundColor,
   })));
   const rows=await getRows();
   const wardsCache=new Map();
   for(const r of rows){
-    if(r.cells.length!==6||!r.editIcon||!r.deleteIcon||r.cells[5]!==''||!r.editTitle||!r.deleteTitle||!r.del)throw Error('Icon-only accessible action controls incomplete');
+    if(r.cells.length!==6||!r.editIcon||!r.deleteIcon||!r.unframed||r.cells[5]!==''||!r.editTitle||!r.deleteTitle||!r.del)throw Error('Icon-only accessible action controls incomplete');
     const editUrl=new URL(r.edit),delUrl=new URL(r.del);
     const id=editUrl.searchParams.get('id');
     if(!id||delUrl.searchParams.get('id')!==id||delUrl.searchParams.get('confirm_delete')!=='1'||editUrl.origin!==origin||delUrl.origin!==origin)throw Error('Action URLs not scoped to row');
@@ -96,7 +97,7 @@ try{
     }else throw Error('Unknown business status');
   }
   if(before.stats?.businesses>0 && rows.length===0)throw Error('Published businesses exist but list empty');
-  console.log('HKD list columns, Vietnamese taxonomy, status badges and accessible edit/delete icons PASS; visible rows='+rows.length);
+  console.log('HKD list columns, Vietnamese taxonomy, status badges and borderless accessible edit/delete icons PASS; visible rows='+rows.length);
 
   if(rows.length){
     // Inspect a real edit link and confirmation page, but never submit an actual business deletion.

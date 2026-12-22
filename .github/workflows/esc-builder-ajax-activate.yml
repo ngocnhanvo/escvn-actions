@@ -1,0 +1,82 @@
+name: ESC Builder AJAX scoped activate and actual browser QA
+on:
+  push:
+    branches: [main]
+    paths: ['requests/esc-builder-ajax-activate.json']
+permissions:
+  contents: read
+concurrency:
+  group: escvn-visual-builder-php-v2
+  cancel-in-progress: false
+jobs:
+  activate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: pin
+        run: |
+          python3 - <<'PY'
+          import json,re,os
+          p=json.load(open('requests/esc-builder-ajax-activate.json'))
+          assert all(re.fullmatch('[a-f0-9]{40}',p[x]) for x in ('astro','php','predecessor'))
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
+            for k in ('php','predecessor'):print(k+'='+p[k],file=f)
+          PY
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-php
+          ref: ${{steps.pin.outputs.php}}
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          path: backend
+          persist-credentials: false
+          sparse-checkout: |
+            wp-content/plugins/esc-visual-builder
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-php
+          ref: ${{steps.pin.outputs.predecessor}}
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          path: predecessor
+          persist-credentials: false
+          sparse-checkout: |
+            wp-content/plugins/esc-visual-builder/includes/item-section-ui.php
+          sparse-checkout-cone-mode: false
+      - name: Scoped PHP source validation and verified byte deployment
+        env:
+          ENV_FILE: ${{secrets.ENV_FILE}}
+          SOURCE_REPO_PAT: ${{secrets.SOURCE_REPO_PAT}}
+          FTP_SERVER: ${{secrets.FTP_SERVER}}
+          FTP_USERNAME: ${{secrets.FTP_USERNAME}}
+          FTP_PASSWORD: ${{secrets.FTP_PASSWORD}}
+          ESC_FTPS_CA_PEM: ${{secrets.ESC_FTPS_CA_PEM}}
+          ASTRO_FTP_TARGET: /domains/esc.vn/public_html/
+        run: |
+          php -l backend/wp-content/plugins/esc-visual-builder/includes/item-section-ui.php
+          python3 scripts/esc-builder-ajax-activate.py
+  acceptance:
+    needs: activate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.55.0
+      - name: Verify live preview DOM from real SSR and no CMS changes
+        env:
+          WP_ADMIN_URL: ${{secrets.WP_ADMIN_URL}}
+          WP_ADMIN_USERNAME: ${{secrets.WP_ADMIN_USERNAME}}
+          WP_ADMIN_PASSWORD: ${{secrets.WP_ADMIN_PASSWORD}}
+        run: |
+          node --check scripts/esc-builder-ajax-live.mjs
+          node scripts/esc-builder-ajax-live.mjs

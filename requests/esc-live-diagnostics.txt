@@ -1,0 +1,1 @@
+read-only signed status and worker diagnostic after enable

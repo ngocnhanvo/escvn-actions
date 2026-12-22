@@ -1,0 +1,76 @@
+name: ESC Builder AJAX source QA (NO DEPLOY)
+on:
+  push:
+    branches: [main]
+    paths: ['requests/esc-builder-ajax-qa.json']
+permissions:
+  contents: read
+jobs:
+  astro:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: pin
+        run: |
+          python3 - <<'PY'
+          import json,re,os
+          p=json.load(open('requests/esc-builder-ajax-qa.json'))
+          assert re.fullmatch('[a-f0-9]{40}',p['astro'])
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:print('sha='+p['astro'],file=f)
+          PY
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-astro
+          ref: ${{steps.pin.outputs.sha}}
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          path: astro
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test actual item refresh and unique source marker
+        working-directory: astro
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile --prefer-offline
+          pnpm exec vitest run src/lib/wordpress/builderSectionDrafts.test.ts src/lib/wordpress/builderMarkerContract.test.ts
+          node --test tests/esc-live-runtime.test.mjs
+  php:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: pin
+        run: |
+          node -e 'const p=require("./requests/esc-builder-ajax-qa.json");if(!/^[a-f0-9]{40}$/.test(p.php))process.exit(1);require("fs").appendFileSync(process.env.GITHUB_OUTPUT,"sha="+p.php+"\n")'
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-php
+          ref: ${{steps.pin.outputs.sha}}
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          path: php-source
+          persist-credentials: false
+          sparse-checkout: |
+            wp-content/plugins/esc-visual-builder
+          sparse-checkout-cone-mode: false
+      - name: Install PHP and browser driver
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq php-cli
+          npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.55.0
+      - name: Real rendered PHP item editor fixture and AJAX ACK
+        run: |
+          p=php-source/wp-content/plugins/esc-visual-builder
+          php -l "$p/includes/item-section-ui.php"
+          php "$p/tests/panel-render.test.php" > /tmp/esc-vb.html
+          PLAYWRIGHT_PACKAGE="$PWD/node_modules/playwright" node "$p/tests/item-ajax.browser.cjs" /tmp/esc-vb.html
+          php "$p/tests/key-value-content.php"
+          php "$p/tests/seasonal-settings-batch.php"

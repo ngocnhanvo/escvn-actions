@@ -54,6 +54,50 @@ try {
   if(!await page.locator('#esc-hkd-goong-rest-key').isVisible() || await page.locator('#esc-hkd-goong-rest-key').inputValue()!=='') throw Error('Goong REST key field missing or exposed');
   if(!await page.locator('#esc-hkd-goong-rest-status').isVisible())throw Error('REST key status missing');
   console.log('HKD Goong REST key admin field PASS (never read or saved)');
+  await page.locator('#esc-hkd-goong-cost-heading').waitFor({state:'visible'});
+  const form=page.locator('#esc-hkd-goong-cost-form');
+  const before=await form.evaluate(f=>({
+    enabled:f.querySelector('#esc-hkd-goong-cost-enabled').checked,
+    daily:f.querySelector('#esc-hkd-goong-cost-daily').value,
+    ip:f.querySelector('#esc-hkd-goong-cost-ip').value,
+    cache:f.querySelector('#esc-hkd-goong-cost-cache').value,
+    locked:f.querySelector('#esc-hkd-goong-cost-daily').readOnly
+  }));
+  if(!Number.isInteger(+before.daily)||+before.daily<0||+before.daily>10000||
+    !Number.isInteger(+before.ip)||+before.ip<1||+before.ip>1000||
+    !Number.isInteger(+before.cache)||+before.cache<0||+before.cache>1440)throw Error('Invalid cost settings on admin');
+  const readStats=async()=>{
+    const [used,limit,left]=await Promise.all(['used','limit','remaining'].map(id=>page.locator('#esc-hkd-goong-cost-'+id).getAttribute('data-count')));
+    if(used===''||left===''||!Number.isInteger(+used)||+used<0||+limit!==+before.daily||+left!==Math.max(0,+limit- +used))throw Error('Cost counter inconsistent');
+    return {used:+used,limit:+limit,left:+left};
+  };
+  await readStats();
+  // Re-save the current values only; do not temporarily disable production or change real quotas.
+  await Promise.all([page.waitForURL(u=>u.searchParams.get('hkd_goong_cost_saved')==='1',{timeout:30000}),form.getByRole('button',{name:'Lưu cấu hình kiểm soát chi phí'}).click()]);
+  await page.locator('#esc-hkd-goong-cost-saved').waitFor({state:'visible'});
+  const after=await form.evaluate(f=>({
+    enabled:f.querySelector('#esc-hkd-goong-cost-enabled').checked,
+    daily:f.querySelector('#esc-hkd-goong-cost-daily').value,
+    ip:f.querySelector('#esc-hkd-goong-cost-ip').value,
+    cache:f.querySelector('#esc-hkd-goong-cost-cache').value,
+    locked:f.querySelector('#esc-hkd-goong-cost-daily').readOnly
+  }));
+  if(JSON.stringify(before)!==JSON.stringify(after))throw Error('Cost save changed effective settings unexpectedly');
+  const stats=await readStats();
+  // Invalid request must be rejected without changing saved data. Nonce extracted only within authenticated admin session.
+  const invalid=await form.evaluate(f=>{
+    const params=new URLSearchParams(new FormData(f));
+    params.set('cost_ip_limit','0');
+    return params.toString();
+  });
+  const invalidResult=await context.request.post(origin+'/wp-admin/admin-post.php',{headers:{'Content-Type':'application/x-www-form-urlencoded'},data:invalid});
+  if(invalidResult.status()!==400)throw Error('Invalid cost settings not rejected');
+  await page.reload({waitUntil:'domcontentloaded'});
+  if(await form.locator('#esc-hkd-goong-cost-ip').inputValue()!==before.ip)throw Error('Invalid save changed settings');
+  const configAfter=await context.request.get(origin+'/wp-json/esc-hkd/v1/map-config');
+  const bodyAfter=await configAfter.json();
+  if(bodyAfter.goongMaptilesKey!==body.goongMaptilesKey||bodyAfter.geocodeEnabled!==body.geocodeEnabled)throw Error('Cost save disturbed Goong configuration');
+  console.log('HKD cost admin PASS: save/reload current values, invalid rejected, stats='+stats.used+'/'+stats.limit+', remaining='+stats.left+', enabled='+after.enabled+', ip='+after.ip+', cache='+after.cache+', REST availability='+bodyAfter.geocodeEnabled+'; no paid requests');
   if(await page.locator('#esc-hkd-google-key, #esc-hkd-google-map-id').count())throw Error('Google fields still visible');
   console.log('HKD Goong WordPress Admin PASS; REST references unchanged; token redacted');
   if(!keyValid)throw Error('Goong Maptiles key missing. Configure GOONG_MAPTILES_KEY in WordPress before production build.');

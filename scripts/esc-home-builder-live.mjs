@@ -1,5 +1,6 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 const origin=new URL(process.env.WP_ADMIN_URL.startsWith('http')?process.env.WP_ADMIN_URL:'https://'+process.env.WP_ADMIN_URL).origin;assert.equal(origin,'https://admin.esc.vn');
 const browser=await chromium.launch({headless:true});
 const page=await browser.newPage({viewport:{width:1440,height:900}});
@@ -19,6 +20,43 @@ try{
    if(await page.locator('#loginform input[type="number"],#loginform input[name*="captcha" i],#loginform input[id*="captcha" i],#loginform input[name*="math" i]').count())throw Error('Login challenge requires owner permission');
    await Promise.all([page.waitForURL(u=>u.origin===origin&&u.pathname.startsWith('/wp-admin/'),{timeout:60000}),page.locator('#wp-submit').click()]);
  }
+
+ // Nested mode: read public cards independently, then demand matching Builder
+ // DOM and distinct source ownership on both cold navigation and F5.
+ const request=JSON.parse(readFileSync('requests/esc-builder-localized-activate.json','utf8'));
+ if(request.scope==='nested'){
+   const publicPage=await browser.newPage({viewport:{width:1440,height:900}});
+   const norm=t=>String(t||'').trim().replace(/\s+/g,' ');
+   const publicRoot=await publicPage.goto('https://esc.vn/',{waitUntil:'domcontentloaded',timeout:60000});
+   assert.equal(publicRoot.status(),200);
+   const publicHero=publicPage.locator('[data-tablepress-preview="home_00"]').first();
+   const publicChild=publicHero.locator('[data-tablepress-preview]').first();
+   await publicChild.waitFor({state:'visible',timeout:20000});
+   const id=await publicChild.getAttribute('data-tablepress-preview');
+   assert.ok(id&&id.toLowerCase().startsWith('tool_listdomain_00'));
+   const expected=(await publicChild.locator('span.text-primary.font-bold.text-lg').allTextContents()).map(norm);
+   assert.ok(expected.length>0,'Public nested domain cards missing');
+   await page.goto(origin+'/wp-admin/edit.php?post_type=page&page=esc-visual-builder&esc_vb_page=248',{waitUntil:'domcontentloaded',timeout:60000});
+   for(let pass=0;pass<2;pass++){
+     if(pass===1) await page.reload({waitUntil:'domcontentloaded',timeout:60000});
+     const frameEl=page.locator('#esc-vb-frame');
+     await frameEl.waitFor({state:'visible',timeout:30000});
+     const frame=await (await frameEl.elementHandle()).contentFrame();
+     await frame.waitForURL(u=>u.origin==='https://esc.vn'&&u.pathname==='/esc-builder/preview/248',{timeout:60000});
+     const root=frame.locator('[data-tablepress-preview="home_00"]');
+     const child=root.locator('[data-tablepress-preview="'+id+'"]');
+     await child.waitFor({state:'visible',timeout:30000});
+     assert.equal(await root.count(),1);
+     assert.equal(await child.count(),1);
+     await child.locator('[data-esc-builder-row]').first().waitFor({state:'visible',timeout:15000});
+     const actual=(await child.locator('[data-esc-builder-cell-field="domain"]').allTextContents()).map(norm);
+     assert.deepEqual(actual,expected);
+     assert.equal(await child.locator('[data-esc-builder-row]').count(),expected.length);
+     console.log('ESC_BUILDER_NESTED_ACTUAL_PASS pass='+pass+' child='+id+' cards='+expected.length);
+   }
+   await publicPage.close();
+ }
+
  await page.goto(origin+'/wp-admin/edit.php?post_type=page&page=esc-visual-builder&esc_vb_page=257',{waitUntil:'domcontentloaded',timeout:60000});
  const frameEl=page.locator('#esc-vb-frame');
  await frameEl.waitFor({state:'visible',timeout:30000});

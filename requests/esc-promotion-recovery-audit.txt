@@ -1,0 +1,1 @@
+Locate accidentally removed English Home promotion image, compare published snapshot, current CMS and revisions; no writes

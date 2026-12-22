@@ -85,6 +85,37 @@ try{
   await update.waitFor({state:'visible'});
   await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded',timeout:60000}),update.click()]);
   prior=await waitPublication(prior,'esc_live_groups',group);
+  if(spec.verifyPost){
+    const career=manifest.mounts['/esc-careers']?.find(m=>m.table==='tuyendung_00');
+    assert.ok(career,'Published careers mount missing');
+    const raw=await get(origin+'/wp-json/tablepress/v1/table/tuyendung_00');
+    let ids=[...(career.posts||[]),...(raw.items||[]).map(r=>Number(r['api-key']))].filter(i=>Number.isSafeInteger(i)&&i>0);
+    if(!ids.length&&career.postAll){
+      const api=new URL(raw.meta.api,origin);
+      assert.equal(api.origin,origin);
+      assert.ok(/\\/wp-json\\/(wp\\/v2\\/posts|astro\\/v1\\/get-posts)/.test(api.pathname),'Unsupported Post query for QA');
+      const result=await get(api.href);
+      const posts=Array.isArray(result)?result:result.items||result.data||[];
+      ids=posts.map(row=>Number(row.id)).filter(i=>Number.isSafeInteger(i)&&i>0);
+    }
+    assert.ok(ids.length,'No actual published Post documented in careers source');
+    const postId=ids[0];
+    const publicPost=await get(origin+'/wp-json/wp/v2/posts/'+postId+'?_fields=id,status');
+    assert.equal(publicPost.status,'publish');
+    prior=receipt();
+    await page.goto(origin+'/wp-admin/post.php?post='+postId+'&action=edit',{waitUntil:'domcontentloaded',timeout:60000});
+    if(await page.locator('#publish').count()){
+      assert.equal(await page.locator('#post_ID').inputValue(),String(postId));
+      assert.equal(await page.locator('#original_post_status').inputValue(),'publish');
+      await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded',timeout:60000}),page.locator('#publish').click()]);
+    }else{
+      const save=page.locator('.editor-post-publish-button').first();
+      await save.waitFor({state:'visible',timeout:20000});
+      assert.ok(await save.isEnabled(),'Unchanged Post Gutenberg save is disabled');
+      await save.click();
+    }
+    prior=await waitPublication(prior,'esc_live_posts',postId);
+  }
   for(const route of ['/','/dich-vu-luu-tru-enextcloud','/enextcloud-storage-service']){
     const response=await fetch(frontend+route+'?esc_live_qa='+Date.now(),{headers:{'Cache-Control':'no-cache'}});
     assert.ok(response.ok,'Production route failed '+route);

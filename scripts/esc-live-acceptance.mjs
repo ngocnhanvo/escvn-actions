@@ -50,6 +50,8 @@ try{
       await page.waitForTimeout(1500);
       let now;
       try{now=receipt()}catch{continue;}
+      const diagnostic=now.esc_live_diagnostics;
+      if(diagnostic?.last_error?.at>=Math.floor(started/1000)&&diagnostic.last_result==='exception')throw Error('Live worker rejected '+key+': '+JSON.stringify(diagnostic.last_error));
       if(now.esc_live_epoch&&now.esc_live_epoch!==previous.esc_live_epoch&&(now[key]||[]).map(String).includes(String(expected))){
         console.log('ESC_LIVE_ACTUAL_EVENT_PASS '+key+' id='+expected+' elapsed_ms='+(Date.now()-started));
         return now;
@@ -57,9 +59,11 @@ try{
     }
     throw Error('No signed publication for '+key+' '+expected);
   }
+  let prior=receipt();
+  if(spec.only!=='product'){
   const tableId='home_00';
   assert.ok(manifest.mounts['/'].some(m=>m.dependencies.includes(tableId)),'Homepage table not indexed');
-  let prior=receipt();
+  prior=receipt();
   await page.goto(origin+'/wp-admin/admin.php?page=tablepress&action=edit&table_id='+tableId,{waitUntil:'domcontentloaded',timeout:60000});
   const save=page.getByRole('button',{name:'Save Changes'}).first();
   await save.waitFor({state:'visible',timeout:30000});
@@ -67,6 +71,7 @@ try{
   await save.click();const result=await responsePromise;assert.ok(result.ok(),'ESC Table save failed');
   const saved=await result.json();assert.notEqual(saved.success,false,'ESC Table returned failure');
   prior=await waitPublication(prior,'esc_live_tables',tableId);
+  }
   // Pick the exact bilingual, existing group from the freshly published mount.
   const vi=manifest.mounts['/dich-vu-luu-tru-enextcloud'].find(m=>m.table.startsWith('enextcloud_00'));
   const en=manifest.mounts['/enextcloud-storage-service'].find(m=>m.table.startsWith('enextcloud_00'));
@@ -87,5 +92,5 @@ try{
     assert.ok(html.includes('<!--esc-live:'),'Missing live mount '+route);
   }
   assert.equal((await get(frontend+'/esc-live-release.json?qa='+Date.now())).release_id,published.release_id,'Unexpected Full Build during Live save');
-  console.log('ESC_LIVE_ACTUAL_TABLE_PRODUCT_NO_FULL_PASS');
+  console.log('ESC_LIVE_ACTUAL_SAVES_NO_FULL_PASS');
 }finally{await browser.close();}

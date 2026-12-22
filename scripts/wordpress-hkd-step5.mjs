@@ -189,6 +189,18 @@ try{
   await page.goto(path('/wp-admin/admin.php?page=esc-hkd-registrations'),{waitUntil:'domcontentloaded',timeout:60000});
   await page.getByRole('heading',{name:'Đơn đăng ký hộ kinh doanh'}).waitFor();
   if(!await page.getByRole('link',{name:'Chờ duyệt'}).isVisible())throw Error('Registration list regression');
+  const regHeaders=await page.locator('#esc-hkd-registration-list thead th').allTextContents();
+  for(const h of ['Email','Rủi ro','Thao tác'])if(!regHeaders.includes(h))throw Error('Registration security column missing');
+  await page.getByRole('link',{name:'Nghi ngờ',exact:true}).click();
+  await page.locator('#esc-hkd-registration-list').waitFor({state:'visible'});
+  if(new URL(page.url()).searchParams.get('risk')!=='flagged')throw Error('Flagged filter navigation failed');
+  await page.goto(path('/wp-admin/admin.php?page=esc-hkd-security'),{waitUntil:'domcontentloaded',timeout:60000});
+  await page.getByRole('heading',{name:'Bảo mật & Xác thực hộ kinh doanh'}).waitFor();
+  const publicCfg=await fetchApi('registrations/security');
+  if((await page.locator('input[name=turnstile]').isChecked())!==publicCfg.turnstile||(await page.locator('input[name=otp]').isChecked())!==publicCfg.emailOtp)throw Error('Admin toggles inconsistent with runtime REST config');
+  if(await page.locator('input[name=secret]').inputValue()!==''||await page.locator('input[name=secret]').getAttribute('type')!=='password')throw Error('Secret exposed in admin markup');
+  if(!await page.getByRole('button',{name:'Gửi email kiểm tra'}).isVisible()||!await page.locator('input[name=duplicates]').count())throw Error('Security settings missing');
+  console.log('HKD security admin settings/registration risk columns/flagged filter PASS; no settings or mail changed');
   const after=await fetchApi('meta');
   if(after.stats?.businesses!==before.stats?.businesses||after.provinces?.length!==before.provinces?.length||after.industries?.length!==before.industries?.length)throw Error('REST baseline changed');
   console.log('HKD Step5 production PASS: list UI, guards, non-destructive confirmation, public REST and registrations unchanged');

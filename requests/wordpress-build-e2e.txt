@@ -1,4 +1,4 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=HKD independent OTP feedback
-astro_sha=c0fafac549d33f44ffa4e8a525d91adbcc0396a6
+reason=Nested ESC Table Visual Builder fix, source QA verified
+astro_sha=afac213c6cc1c4ad16c63463bf8ff6e5518d607b
 force=1

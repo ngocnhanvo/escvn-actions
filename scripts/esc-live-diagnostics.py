@@ -24,3 +24,11 @@ try:
             for line in relevant[-15:]:print('ESC_LIVE_ERROR',p.rsplit('/',1)[-1],line)
         except ftplib.error_perm:continue
 finally:ftp.close()
+
+# Existing public Astro log API, scope readback to the tested product.
+import urllib.request,time
+url='https://admin.esc.vn/wp-json/astro/v1/get-product-logs?qa='+str(int(time.time()))
+with urllib.request.urlopen(urllib.request.Request(url,headers={'Cache-Control':'no-cache'}),timeout=45) as response:
+    logs=json.load(response)
+rows=[r for r in logs if str(r.get('id'))=='1340' or str(r.get('group_id'))=='1340']
+print('ESC_LIVE_PRODUCT_QUEUE',json.dumps({'total':len(logs),'tested':[{'id':r.get('id'),'type':r.get('type'),'action':r.get('action'),'group_id':r.get('group_id'),'live_eligible':r.get('live_eligible'),'has_revision':bool(r.get('revision')),'has_product':bool(r.get('product'))} for r in rows]}))

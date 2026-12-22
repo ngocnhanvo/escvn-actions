@@ -1,1 +1,1 @@
-read-only signed status and worker diagnostic after enable
+Inspect tested Product 1340's existing event queue only; no CMS mutations

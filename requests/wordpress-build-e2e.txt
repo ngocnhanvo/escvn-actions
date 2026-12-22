@@ -1,4 +1,4 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=HKD registration protection
-astro_sha=31b073f7feee35364befaaf099981d47fdb6fe5f
+reason=HKD independent OTP feedback
+astro_sha=c0fafac549d33f44ffa4e8a525d91adbcc0396a6
 force=1

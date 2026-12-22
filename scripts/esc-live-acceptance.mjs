@@ -93,7 +93,7 @@ try{
     if(!ids.length&&career.postAll){
       const api=new URL(raw.meta.api,origin);
       assert.equal(api.origin,origin);
-      assert.ok(/\\/wp-json\\/(wp\\/v2\\/posts|astro\\/v1\\/get-posts)/.test(api.pathname),'Unsupported Post query for QA');
+      assert.ok(['/wp-json/wp/v2/posts','/wp-json/astro/v1/get-posts'].includes(api.pathname.replace(/\/$/,'')),'Unsupported Post query for QA');
       const result=await get(api.href);
       const posts=Array.isArray(result)?result:result.items||result.data||[];
       ids=posts.map(row=>Number(row.id)).filter(i=>Number.isSafeInteger(i)&&i>0);

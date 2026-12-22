@@ -18,7 +18,24 @@ try {
  // No autosave, form submit, REST mutation, or AJAX write can leave this browser.
  // GET navigation and image reads only; the inserted code is an unsaved local probe.
  let blocked=0;
- await context.route('**/*', route=>{if(!['GET','HEAD','OPTIONS'].includes(route.request().method())){blocked++;return route.abort();}return route.continue();});
+ await context.route('**/*', async route=>{
+  const req=route.request(),url=new URL(req.url());
+  if(!['GET','HEAD','OPTIONS'].includes(req.method())){blocked++;return route.abort();}
+  if(url.origin===wp&&url.pathname==='/wp-admin/post.php'&&url.searchParams.get('action')==='edit'){
+    const response=await route.fetch();const original=await response.text();
+    const needle='var original_send_to_editor = window.send_to_editor;';
+    assert.equal(original.split(needle).length,2,'Live insert adapter not found exactly once');
+    // Instrument only the output sink of the real Insert Code adapter in the browser.
+    // The actual generator is unchanged; no editor DOM, content or server is modified.
+    const body=original.replace(needle,'var original_send_to_editor = function(html) { window.__escAuditGenerated = html; };');
+    return route.fulfill({response,body});
+  }
+  if(url.origin===wp&&url.pathname==='/wp-json/api/image/tablepress'){
+    // Deterministic image to exercise the onload code. Only dimensions are synthetic.
+    return route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jP1sAAAAASUVORK5CYII=','base64')});
+  }
+  return route.continue();
+ });
  for(const [id,table] of [[248,'home_00'],[257,'home_00_en']]){
   await page.goto(wp+'/wp-admin/post.php?post='+id+'&action=edit',{waitUntil:'domcontentloaded',timeout:60000});
   await page.waitForFunction(()=>typeof window.send_to_editor==='function'&&window.send_to_editor.toString().includes('buildEscTablePreview'),null,{timeout:30000});
@@ -41,19 +58,11 @@ try {
    });
   },read.html);
   console.log('ESC_STORED_WRAPPERS',JSON.stringify({pageId:id,source:read.source,status:read.status,byteLength:Buffer.byteLength(read.html),count:summary.length,styleBytes:summary.reduce((n,x)=>n+x.styleBytes,0),wrappers:summary}));
-  // Use the live visual editor, after TinyMCE has completed startup. No saved writes.
-  await page.waitForFunction(()=>window.tinymce?.get('content')?.initialized===true,null,{timeout:30000});
-  const original=await page.evaluate(()=>window.tinymce.get('content').getContent({format:'raw'}));
-  const priorCount=await page.evaluate(table=>[...window.tinymce.get('content').getBody().querySelectorAll('.tablepress-preview-wrap')].filter(e=>e.dataset.tableId===table).length,table);
-  await page.evaluate(table=>{
-   const ed=window.tinymce.get('content');
-   window.wpActiveEditor='content';ed.focus();ed.selection.select(ed.getBody(),true);ed.selection.collapse(false);
-   window.send_to_editor('[table id='+table+' /]');
-  },table);
-  await page.waitForFunction(({table,n})=>[...window.tinymce.get('content').getBody().querySelectorAll('.tablepress-preview-wrap')].filter(e=>e.dataset.tableId===table).length===n+1,{table,n:priorCount},{timeout:45000});
-  const newCode=await page.evaluate(table=>[...window.tinymce.get('content').getBody().querySelectorAll('.tablepress-preview-wrap')].filter(e=>e.dataset.tableId===table).at(-1).outerHTML,table);
-  console.log('ESC_ACTUAL_NEW_INSERT_CODE',JSON.stringify({pageId:id,table,code:newCode}));
-  await page.evaluate(s=>window.tinymce.get('content').setContent(s,{format:'raw'}),original);
+  await page.evaluate(table=>{window.__escAuditGenerated=null;window.send_to_editor('[table id='+table+' /]');},table);
+  await page.waitForFunction(()=>typeof window.__escAuditGenerated==='string',null,{timeout:15000});
+  const result=await page.evaluate(()=>window.__escAuditGenerated);
+  assert.ok(result.includes('data-table-id="'+table+'"'));
+  console.log('ESC_ACTUAL_NEW_INSERT_CODE',JSON.stringify({pageId:id,table,code:result,fixtureDimensions:true}));
   console.log('ESC_READONLY_INSERT_PROBE_PASS page_id='+id);
  }
  console.log('ESC_STYLE_AUDIT_NO_WRITES blocked='+blocked);

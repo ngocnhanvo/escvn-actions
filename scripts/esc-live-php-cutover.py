@@ -55,6 +55,7 @@ def main():
         receipt=signed.post(config,{"action":"check",**common})
         assert receipt.get("esc_live_epoch_version")==1 and receipt.get("esc_live_enabled") is False and receipt.get("legacy_mini_enabled") is False, "Unexpected signed receiver state"
         wake=signed.post(config,{"action":"live_worker_wake",**common})
+        assert wake.get('status')=='off', 'New worker not disabled'
         print("ESC_LIVE_PHP_CUTOVER_PASS files="+str(len(ordered))+" signed_epoch=1 live=off legacy=off backup="+run,flush=True)
     except BaseException:
         for p in reversed(installed):

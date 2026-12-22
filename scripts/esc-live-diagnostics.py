@@ -32,3 +32,21 @@ with urllib.request.urlopen(urllib.request.Request(url,headers={'Cache-Control':
     logs=json.load(response)
 rows=[r for r in logs if str(r.get('id'))=='1340' or str(r.get('group_id'))=='1340']
 print('ESC_LIVE_PRODUCT_QUEUE',json.dumps({'total':len(logs),'tested':[{'id':r.get('id'),'type':r.get('type'),'action':r.get('action'),'group_id':r.get('group_id'),'live_eligible':r.get('live_eligible'),'has_revision':bool(r.get('revision')),'has_product':bool(r.get('product'))} for r in rows]}))
+
+# Compare published dependency index against exact, currently published raw tables.
+def get_json(url):
+    with urllib.request.urlopen(urllib.request.Request(url,headers={'Cache-Control':'no-cache'}),timeout=40) as response:return json.load(response)
+manifest=get_json('https://esc.vn/data/esc-live-mounts.json?qa='+str(int(time.time())))
+all_tables={}
+for page in range(1,21):
+    page_rows=get_json('https://admin.esc.vn/wp-json/tablepress/v1/tables/prefix/all?per_page=100&page='+str(page))
+    if not isinstance(page_rows,list) or not page_rows:break
+    before=len(all_tables)
+    all_tables.update({str(t.get('id','')).lower():t for t in page_rows if t.get('id')})
+    if len(all_tables)==before or len(page_rows)<100:break
+print('ESC_LIVE_TABLE_INVENTORY',len(all_tables))
+for route,mounts in manifest.get('mounts',{}).items():
+    for m in mounts:
+        if 1340 not in m.get('products',[]) and not m.get('productAll'):continue
+        missing=[d for d in m.get('dependencies',[]) if d not in all_tables]
+        print('ESC_LIVE_AFFECTED_MOUNT',json.dumps({'route':route,'mount':m.get('mount'),'productAll':m.get('productAll'),'specific1340':1340 in m.get('products',[]),'missing':missing,'dependency_count':len(m.get('dependencies',[]))},separators=(',',':')))

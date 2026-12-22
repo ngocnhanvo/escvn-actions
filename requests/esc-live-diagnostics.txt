@@ -1,1 +1,1 @@
-Inspect tested Product 1340's existing event queue only; no CMS mutations
+Identify unavailable existing Product-dependent mount from published manifest; read only

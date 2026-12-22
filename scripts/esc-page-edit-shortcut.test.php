@@ -23,6 +23,7 @@ function render($hook,$p){ob_start();foreach($GLOBALS['actions'][$hook]??[] as $
 $p=new WP_Post(257);
 $html=render('edit_form_after_title',$p);
 check(substr_count($html,'id="esc-vb-page-edit-shortcut"')===1,'Missing unique classic Page button');
+check(str_contains($html,'esc-vb-place-next-to-add-page'),'Missing header placement adapter');
 check(str_contains($html,'ESC Visual Builder')&&str_contains($html,'esc_vb_page=257')&&str_contains($html,'target="_blank"')&&str_contains($html,'noopener noreferrer'),'Wrong classic link or tab behavior');
 check(str_contains(render('edit_form_after_title',new WP_Post(248,'page','draft')),'esc_vb_page=248'),'Saved draft not supported');
 foreach([new WP_Post(0),new WP_Post(2,'post'),new WP_Post(3,'page','trash'),new WP_Post(4,'page','auto-draft')] as $bad){check(render('edit_form_after_title',$bad)==='','Unexpected button for invalid page');}

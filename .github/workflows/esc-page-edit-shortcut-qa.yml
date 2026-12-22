@@ -1,0 +1,33 @@
+name: ESC Page edit shortcut source QA
+on:
+  push:
+    branches: [main]
+    paths: ['requests/esc-page-edit-shortcut-qa.txt']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: pin
+        run: |
+          sha=$(cat requests/esc-page-edit-shortcut-qa.txt)
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-php
+          ref: ${{steps.pin.outputs.sha}}
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          path: backend
+          persist-credentials: false
+          sparse-checkout: |
+            wp-content/plugins/esc-visual-builder
+          sparse-checkout-cone-mode: false
+      - run: |
+          php -l backend/wp-content/plugins/esc-visual-builder/esc-visual-builder.php
+          php scripts/esc-page-edit-shortcut.test.php

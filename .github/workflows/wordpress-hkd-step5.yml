@@ -53,6 +53,7 @@ jobs:
           php -l source/wp-content/plugins/esc-hkd/esc-hkd.php
           php -l source/wp-content/plugins/esc-hkd/admin-pages.php
           php -l source/wp-content/plugins/esc-hkd/admin-transactions.php
+          php control/scripts/wordpress-hkd-delete-unit.php source/wp-content/plugins/esc-hkd/admin-transactions.php
           node --check control/scripts/wordpress-hkd-step5.mjs
       - name: Deploy only HKD back-office code
         shell: bash

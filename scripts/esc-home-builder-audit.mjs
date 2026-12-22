@@ -47,7 +47,26 @@ try{
      markers:[...document.querySelectorAll('[data-tablepress-preview]')].map(e=>({id:e.getAttribute('data-tablepress-preview'),rows:e.querySelectorAll('[data-esc-builder-row]').length})),
      refresh:document.querySelector('[data-esc-builder-refresh-status]')?.textContent||null
    }));
-   const rules=await page.evaluate(()=>Object.keys(window.escVBEditableRules||{}));
+   const ruleMap=await page.evaluate(()=>window.escVBEditableRules||{});
+   const rules=Object.keys(ruleMap);
+   console.log('HOME_RULE_FIELDS',JSON.stringify({id,rules:Object.fromEntries(Object.entries(ruleMap).filter(([k])=>k.startsWith('home_')).map(([k,v])=>[k,{text:v.text,images:v.images,section_title:v.section_title,editor_mode:v.editor_mode}]))}));
+   const ticket=new URL(frame.url()).searchParams.get('ticket');
+   const stateRes=await fetch(origin+'/wp-json/esc-builder/v1/page-state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({page_id:id,ticket,include_rules:true})});
+   if(stateRes.ok){const state=await stateRes.json();console.log('HOME_TABLE_STATE',JSON.stringify({id,tableIds:state.tables.map(t=>({id:t.id,exists:t.exists})),rules:state.editable}));}
+   await page.evaluate(()=>{window.__homeSelection=[];window.addEventListener('message',e=>{if(e.data?.type==='esc-vb-section'||e.data?.type==='esc-vb-image-selected'){const s=e.data.section||e.data;window.__homeSelection.push({type:e.data.type,tableId:s.tableId,row:s.row,field:s.field});}});});
+   const suffix=id===en.id?'_en':'';
+   const checks=[{table:'home_00'+suffix,selector:'[data-esc-builder-field="title1"]'},{table:'home_00'+suffix,selector:'[data-esc-builder-image-row]'},{table:'home_01'+suffix,selector:'[data-esc-builder-row="0"] [data-esc-builder-cell-field="name"]'},{table:'home_02'+suffix,selector:'[data-esc-builder-field]'},{table:'home_06'+suffix,selector:'[data-esc-builder-row]'}];
+   for(const c of checks){
+     const obj=frame.locator('[data-tablepress-preview="'+c.table+'"] '+c.selector).first();
+     if(!await obj.count()){console.log('HOME_PICK_UNAVAILABLE',id,c.table,c.selector);continue;}
+     await page.evaluate(()=>{window.__homeSelection=[]});
+     await obj.scrollIntoViewIfNeeded().catch(()=>{});
+     // Trigger ordinary actual event without changing any CMS data.
+     await obj.click({timeout:7000}).catch(()=>{});
+     await page.waitForTimeout(1700);
+     const ui=await page.evaluate(()=>({picked:window.__homeSelection, itemContext:document.getElementById('esc-vb-item-context')?.textContent,itemStatus:document.getElementById('esc-vb-item-status')?.textContent,itemEdit:!!document.getElementById('esc-vb-item-edit')?.getClientRects().length&&!document.getElementById('esc-vb-item-edit').disabled,textVisible:!!document.getElementById('esc-vb-text-editor')?.getClientRects().length,imageVisible:!!document.getElementById('esc-vb-image-editor')?.getClientRects().length}));
+     console.log('HOME_PICK_RESULT',JSON.stringify({pageId:id,selected:c.table,selector:c.selector,ui}));
+   }
    console.log('HOME_REAL_BUILDER',JSON.stringify({id,network,info,ruleIds:rules,errors}));
    // Inspect raw text using WP core REST context with nonce from existing wpApiSettings where exposed.
    const raw=await page.evaluate(async id=>{

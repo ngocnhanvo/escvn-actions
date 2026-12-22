@@ -1,0 +1,36 @@
+name: ESC Table wrapper shared CSS source QA
+on:
+  push:
+    branches: [main]
+    paths: ['requests/esc-wrapper-css-qa.txt']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: pin
+        run: |
+          sha=$(cat requests/esc-wrapper-css-qa.txt)
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-php
+          ref: ${{steps.pin.outputs.sha}}
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          path: backend
+          persist-credentials: false
+          sparse-checkout: |
+            wp-content/themes/vibe-code-theme/mce.css
+            wp-content/themes/vibe-code-theme/inc/tablepress/html.php
+            wp-content/themes/vibe-code-theme/inc/tablepress/wysiwyg.php
+          sparse-checkout-cone-mode: false
+      - run: |
+          php -l backend/wp-content/themes/vibe-code-theme/inc/tablepress/html.php
+          php -l backend/wp-content/themes/vibe-code-theme/inc/tablepress/wysiwyg.php
+          node scripts/esc-wrapper-css.test.mjs

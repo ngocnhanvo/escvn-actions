@@ -21,9 +21,9 @@ jobs:
           python3 - <<'PY'
           import json,re,os
           p=json.load(open('requests/esc-page-language-activate.json'))
-          assert all(re.fullmatch('[a-f0-9]{40}',p[x]) for x in ('php','predecessor'))
+          assert all(re.fullmatch('[a-f0-9]{40}',p[x]) for x in ('php','predecessor','multilingual_predecessor'))
           with open(os.environ['GITHUB_OUTPUT'],'a') as f:
-            for k in ('php','predecessor'):print(k+'='+p[k],file=f)
+            for k in ('php','predecessor','multilingual_predecessor'):print(k+'='+p[k],file=f)
           PY
       - uses: actions/checkout@v4
         with:
@@ -47,6 +47,16 @@ jobs:
             wp-content/mu-plugins/esc-multilingual-admin.php
             wp-content/plugins/esc-visual-builder/esc-visual-builder.php
           sparse-checkout-cone-mode: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-php
+          ref: ${{steps.pin.outputs.multilingual_predecessor}}
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          path: multilingual-predecessor
+          persist-credentials: false
+          sparse-checkout: |
+            wp-content/mu-plugins/esc-multilingual-admin.php
+          sparse-checkout-cone-mode: false
       - name: Source QA and verified scoped release
         env:
           ENV_FILE: ${{secrets.ENV_FILE}}
@@ -57,6 +67,7 @@ jobs:
           ESC_FTPS_CA_PEM: ${{secrets.ESC_FTPS_CA_PEM}}
           ASTRO_FTP_TARGET: /domains/esc.vn/public_html/
         run: |
+          cp multilingual-predecessor/wp-content/mu-plugins/esc-multilingual-admin.php predecessor/wp-content/mu-plugins/esc-multilingual-admin.php
           php -l backend/wp-content/mu-plugins/esc-multilingual-admin.php
           php -l backend/wp-content/plugins/esc-visual-builder/esc-visual-builder.php
           php scripts/esc-page-language-switcher.test.php

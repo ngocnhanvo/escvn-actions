@@ -1,0 +1,36 @@
+name: ESC promotion visibility actual production acceptance
+on:
+  push:
+    branches: [main]
+    paths: ['requests/esc-promotion-visibility-qa.txt']
+permissions:
+  contents: read
+concurrency:
+  group: esc-english-home-banner
+  cancel-in-progress: false
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.55.0
+      - name: Verify actual new source and both UI scope toggles, restoring visible banner
+        env:
+          WP_ADMIN_URL: ${{secrets.WP_ADMIN_URL}}
+          WP_ADMIN_USERNAME: ${{secrets.WP_ADMIN_USERNAME}}
+          WP_ADMIN_PASSWORD: ${{secrets.WP_ADMIN_PASSWORD}}
+          ENV_FILE: ${{secrets.ENV_FILE}}
+          SOURCE_REPO_PAT: ${{secrets.SOURCE_REPO_PAT}}
+          ASTRO_FTP_TARGET: /domains/esc.vn/public_html/
+        run: |
+          node --check scripts/esc-promotion-visibility-live.mjs
+          node scripts/esc-promotion-visibility-live.mjs

@@ -24,6 +24,13 @@ async function post(payload,origin) {
 
 try {
   const initial=await getMeta();
+  const cfg=await request.get(base+'registrations/security',{headers:{Origin:'https://esc.vn'},timeout:45000});
+  const settings=await cfg.json();
+  if(cfg.status()!==200||typeof settings.turnstile!=='boolean'||typeof settings.emailOtp!=='boolean'||typeof settings.siteKey!=='string'||'secret' in settings||settings.otpTtl!==300)throw Error('Security public contract invalid');
+  const blockedOtp=await request.post(base+'registrations/otp',{headers:{Origin:'https://invalid.example'},data:{email:'qa@example.invalid'},timeout:30000});
+  if(blockedOtp.status()!==403)throw Error('OTP route did not reject untrusted origin');
+  console.log('HKD security configuration and OTP origin guard PASS (no OTP sent)');
+
   const startedAt=Date.now()-5000;
   const empty={company_site:'',startedAt};
   const badOrigin=await post(empty,'https://example.invalid');

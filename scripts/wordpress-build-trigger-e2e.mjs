@@ -10,6 +10,7 @@ if (!ADMIN_URL || !USERNAME || !PASSWORD) {
 }
 
 const origin = new URL(ADMIN_URL).origin;
+if(origin!=='https://admin.esc.vn')throw new Error('Unexpected production WordPress origin');
 let expectedSourceSha='';
 try {
   const request=readFileSync('requests/wordpress-build-e2e.txt','utf8');
@@ -106,12 +107,8 @@ async function login() {
   await userInput.fill(USERNAME);
   await page.locator('#user_pass').fill(PASSWORD);
 
-  const answer = solveArithmetic(await page.locator('body').innerText());
-  if (answer !== null) {
-    const captchaInput = await findCaptchaInput();
-    if (!captchaInput) throw new Error('Arithmetic CAPTCHA detected but input was not found.');
-    await captchaInput.fill(String(answer));
-  }
+  const captchaInput = await findCaptchaInput();
+  if (captchaInput) throw new Error('Login challenge requires owner permission; build not requested.');
 
   await Promise.all([
     page.waitForLoadState('domcontentloaded'),

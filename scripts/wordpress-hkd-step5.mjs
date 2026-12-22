@@ -99,6 +99,62 @@ try{
   if(before.stats?.businesses>0 && rows.length===0)throw Error('Published businesses exist but list empty');
   console.log('HKD list columns, Vietnamese taxonomy, status badges and borderless accessible edit/delete icons PASS; visible rows='+rows.length);
 
+
+  const filters=page.locator('#esc-hkd-business-filters');
+  const filterQ=filters.locator('#esc-hkd-filter-hkd_q');
+  const filterIndustry=filters.locator('#esc-hkd-filter-hkd_industry');
+  const filterProvince=filters.locator('#esc-hkd-filter-hkd_province');
+  const filterWard=filters.locator('#esc-hkd-filter-hkd_ward');
+  const filterStatus=filters.locator('#esc-hkd-filter-hkd_status');
+  const filterCount=filters.locator('#esc-hkd-filter-count');
+  const reset=async()=>{
+    await Promise.all([page.waitForURL(u=>!u.searchParams.has('hkd_q')&&!u.searchParams.has('hkd_industry')&&!u.searchParams.has('hkd_province')&&!u.searchParams.has('hkd_ward')&&!u.searchParams.has('hkd_status'),{timeout:30000}),filters.locator('#esc-hkd-filter-reset').click()]);
+    await table.waitFor({state:'visible'});
+  };
+  const submit=async predicate=>{
+    await Promise.all([page.waitForURL(predicate,{timeout:30000}),filters.getByRole('button',{name:'Tìm kiếm',exact:true}).click()]);
+    await table.waitFor({state:'visible'});
+  };
+  const baselineCount=Number(await filterCount.getAttribute('data-count'));
+  if(!Number.isInteger(baselineCount)||baselineCount<rows.length||!(await filterWard.isDisabled()))throw Error('Filter count or initial ward state incorrect');
+  if(rows.length){
+    const target=rows.find(r=>r.status==='published')||rows[0];
+    const targetId=new URL(target.edit).searchParams.get('id');
+    const includesTarget=result=>result.some(r=>new URL(r.edit).searchParams.get('id')===targetId);
+    const keyword=target.cells[0].normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D');
+    await filterQ.fill(keyword);
+    await submit(u=>u.searchParams.get('hkd_q')===keyword);
+    const searched=await getRows();
+    if(!includesTarget(searched)||await filterQ.inputValue()!==keyword||Number(await filterCount.getAttribute('data-count'))<searched.length)throw Error('Vietnamese keyword search or count incorrect');
+    console.log('HKD keyword search (without accents) PASS');
+    await reset();
+
+    const industry=before.industries.find(x=>x.name===target.cells[1]);
+    const province=before.provinces.find(x=>x.name===target.cells[2]);
+    const ward=wardsCache.get(province.code).find(x=>x.name===target.cells[3]);
+    const industryCode=String(industry.code),provinceCode=String(province.code),wardCode=String(ward.code);
+    await filterIndustry.selectOption(industryCode);
+    await filterProvince.selectOption(provinceCode);
+    if(await filterWard.isDisabled()||!(await filterWard.locator('option[value="'+wardCode+'"]').count()))throw Error('Dependent ward options missing');
+    await filterWard.selectOption(wardCode);
+    await filterStatus.selectOption(target.status);
+    await submit(u=>u.searchParams.get('hkd_industry')===industryCode&&u.searchParams.get('hkd_province')===provinceCode&&u.searchParams.get('hkd_ward')===wardCode&&u.searchParams.get('hkd_status')===target.status);
+    const result=await getRows();
+    if(!includesTarget(result)||result.some(r=>r.cells[1]!==target.cells[1]||r.cells[2]!==target.cells[2]||r.cells[3]!==target.cells[3]||r.status!==target.status))throw Error('Combined filters incorrect');
+    if(await filterIndustry.inputValue()!==industryCode||await filterProvince.inputValue()!==provinceCode||await filterWard.inputValue()!==wardCode||await filterStatus.inputValue()!==target.status)throw Error('Filter selection not persisted');
+    await filterProvince.selectOption('');
+    if(await filterWard.inputValue()!==''||!(await filterWard.isDisabled()))throw Error('Ward selection was not cleared on province change');
+    console.log('HKD combined industry/province/ward/status and dependent selection PASS');
+    await reset();
+  }
+  const missing='hkd-qa-no-match-filters-20261222';
+  await filterQ.fill(missing);
+  await submit(u=>u.searchParams.get('hkd_q')===missing);
+  if(await filterCount.getAttribute('data-count')!=='0'||await getRows().then(r=>r.length)!==0||!await table.getByText('Không tìm thấy hộ kinh doanh phù hợp.',{exact:true}).isVisible())throw Error('Filter empty state incorrect');
+  await reset();
+  if(Number(await filterCount.getAttribute('data-count'))!==baselineCount||JSON.stringify(await getRows())!==JSON.stringify(rows))throw Error('Filter reset failed or live business data changed');
+  console.log('HKD filter zero results, result count and reset PASS; no data mutation');
+
   if(rows.length){
     // Inspect a real edit link and confirmation page, but never submit an actual business deletion.
     await page.goto(rows[0].edit,{waitUntil:'domcontentloaded',timeout:60000});

@@ -22,6 +22,8 @@ jobs:
           import json,re,os
           p=json.load(open('requests/esc-builder-localized-activate.json'))
           assert all(re.fullmatch('[a-f0-9]{40}',p[x]) for x in ('php','predecessor'))
+          assert p.get('scope','localized') in ('localized','nested')
+          if p.get('scope')=='nested': assert re.fullmatch('[a-f0-9]{40}',p['astro'])
           with open(os.environ['GITHUB_OUTPUT'],'a') as f:
             for k in ('php','predecessor'):print(k+'='+p[k],file=f)
           PY
@@ -43,7 +45,7 @@ jobs:
           path: predecessor
           persist-credentials: false
           sparse-checkout: |
-            wp-content/plugins/esc-visual-builder/includes/site-config.php
+            wp-content/plugins/esc-visual-builder/includes
           sparse-checkout-cone-mode: false
       - name: Scoped PHP source validation and verified byte deployment
         env:
@@ -55,7 +57,7 @@ jobs:
           ESC_FTPS_CA_PEM: ${{secrets.ESC_FTPS_CA_PEM}}
           ASTRO_FTP_TARGET: /domains/esc.vn/public_html/
         run: |
-          php -l backend/wp-content/plugins/esc-visual-builder/includes/site-config.php
+          for name in site-config change-index text-editor; do php -l backend/wp-content/plugins/esc-visual-builder/includes/$name.php; done
           php backend/wp-content/plugins/esc-visual-builder/tests/auto-discovery.test.php
           php backend/wp-content/plugins/esc-visual-builder/tests/site-config.test.php
           python3 scripts/esc-builder-localized-activate.py

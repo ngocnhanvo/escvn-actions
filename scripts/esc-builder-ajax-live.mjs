@@ -36,14 +36,15 @@ try{
  await input.waitFor({state:'visible',timeout:20000});
  const existingPrice=await input.inputValue();
  assert.match(existingPrice,/^[0-9]+$/);
- const beforeUrl=frame.url();
+ const stableUrl=value=>{const u=new URL(value);u.searchParams.delete('ticket');return u.href;};
+ const beforeUrl=stableUrl(frame.url());
  const frameToken=await frame.evaluate(()=>{window.__escQAFrameToken=crypto.randomUUID();return window.__escQAFrameToken});
  const rowToken=await row.evaluate(el=>{el.__escQARowToken=crypto.randomUUID();return el.__escQARowToken;});
  // Alter only the local preview DOM to reproduce stale UI. Never modify price or any real CMS value.
  await price.evaluate(el=>{const text=[...el.childNodes].find(n=>n.nodeType===Node.TEXT_NODE&&n.textContent.trim());if(!text)throw Error('Price text node missing');text.textContent='ESC-QA-STALE-PREVIEW';});
  const scroll=await frame.evaluate(()=>scrollY);
- let tested=0,ajaxResponse=null,frameNavs=0;
- page.on('framenavigated',f=>{if(f===frame)frameNavs++;});
+ let tested=0,ajaxResponse=null,documentRequests=0;
+ page.on('request',req=>{if(req.isNavigationRequest()&&req.frame()===frame)documentRequests++;});
  await page.route('**/wp-json/esc-builder/v1/update-item*',async route=>{
    const req=route.request(),p=JSON.parse(req.postData()||'{}');
    assert.equal(p.table_id,'home_01');assert.equal(String(p.row),actual);
@@ -69,8 +70,8 @@ try{
  assert.equal(await roots.count(),1);
  assert.equal(await frame.evaluate(()=>window.__escQAFrameToken),frameToken,'Iframe reloaded');
  assert.equal(await row.evaluate(el=>el.__escQARowToken),rowToken,'Selected row was replaced');
- assert.equal(frame.url(),beforeUrl);
- assert.equal(frameNavs,0);
+ assert.equal(stableUrl(frame.url()),beforeUrl,'Preview route changed apart from ticket renewal');
+ assert.equal(documentRequests,0,'Iframe document navigation occurred');
  assert.ok(Math.abs((await frame.evaluate(()=>scrollY))-scroll)<=2,'Scroll moved');
  console.log('ESC_BUILDER_REAL_PREVIEW_AJAX_PASS table=home_01 currentPrice='+existingPrice+' markers=1 navigation=0 cms_changes=0');
 }finally{await browser.close();}

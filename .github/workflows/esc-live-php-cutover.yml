@@ -1,0 +1,66 @@
+name: ESC Live Build scoped PHP activation
+on:
+  push:
+    branches: [main]
+    paths: ['requests/esc-live-php-cutover.json']
+permissions:
+  contents: read
+concurrency:
+  group: esc-live-php-cutover
+  cancel-in-progress: false
+jobs:
+  activate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: pin
+        run: |
+          python3 - <<'PY'
+          import json,re,os
+          p=json.load(open('requests/esc-live-php-cutover.json'))
+          assert p['confirm']=='esc.vn scoped live build replacement' and re.fullmatch('[0-9a-f]{40}',p['php'])
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:print('php='+p['php'],file=f)
+          PY
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-php
+          ref: ${{steps.pin.outputs.php}}
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          path: backend
+          persist-credentials: false
+          sparse-checkout: |
+            wp-content/plugins/github-trigger
+            wp-content/mu-plugins/esc-mini-build.php
+            unzip-v2.php
+            esc-delta.php
+            tests
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-php
+          ref: ff698d3de20a1e4432a442917bffed3a442bf1ad
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          path: predecessor
+          persist-credentials: false
+          sparse-checkout: |
+            wp-content/plugins/github-trigger
+            wp-content/mu-plugins/esc-mini-build.php
+            unzip-v2.php
+            esc-delta.php
+          sparse-checkout-cone-mode: false
+      - name: Validate immutable release, then activate off
+        env:
+          ENV_FILE: ${{secrets.ENV_FILE}}
+          SOURCE_REPO_PAT: ${{secrets.SOURCE_REPO_PAT}}
+          FTP_SERVER: ${{secrets.FTP_SERVER}}
+          FTP_USERNAME: ${{secrets.FTP_USERNAME}}
+          FTP_PASSWORD: ${{secrets.FTP_PASSWORD}}
+          ESC_FTPS_CA_PEM: ${{secrets.ESC_FTPS_CA_PEM}}
+          ASTRO_FTP_TARGET: /domains/esc.vn/public_html/
+        run: |
+          set -euo pipefail
+          (cd backend; php tests/esc-live-port-test.php; php tests/esc-delta-regression.php; for f in wp-content/plugins/github-trigger/esc-live-*.php wp-content/plugins/github-trigger/vcs-{hook,mini-events,build-trigger}.php wp-content/mu-plugins/esc-mini-build.php unzip-v2.php esc-delta.php; do php -l "$f"; done)
+          python3 scripts/esc-live-php-cutover.py

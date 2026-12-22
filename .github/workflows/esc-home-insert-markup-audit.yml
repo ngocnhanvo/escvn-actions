@@ -1,0 +1,32 @@
+name: ESC Table homepage insert markup read-only audit
+on:
+  push:
+    branches: [main]
+    paths: ['requests/esc-home-insert-markup-audit.txt']
+permissions:
+  contents: read
+concurrency:
+  group: esc-home-insert-markup-audit
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.55.0
+      - name: Read saved markup and probe current Insert Code without saving
+        env:
+          WP_ADMIN_USERNAME: ${{secrets.WP_ADMIN_USERNAME}}
+          WP_ADMIN_PASSWORD: ${{secrets.WP_ADMIN_PASSWORD}}
+        run: |
+          node --check scripts/esc-home-insert-markup-audit.mjs
+          node scripts/esc-home-insert-markup-audit.mjs

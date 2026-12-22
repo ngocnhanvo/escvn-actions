@@ -1,1 +1,1 @@
-Read signed publication state after canonical case fix and real Product save
+Final independent read-only verification after actual Product and Post saves passed

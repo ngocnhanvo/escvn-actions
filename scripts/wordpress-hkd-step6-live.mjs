@@ -13,6 +13,12 @@ async function checkMapPage(width, height, mobile = false, url = site) {
   const goongRequests = [];
   const openFreeMapRequests = [];
   let googleRequests=0;
+  const diagnostics=[];
+  const safeUrl=u=>{try{const p=new URL(u);return p.origin;}catch{return 'opaque';}};
+  const safeMessage=m=>String(m).replace(/https?:\/\/[^\s"'<>]+/g, u=>safeUrl(u)).replace(/[A-Za-z0-9._-]{24,}/g,'[redacted]').slice(0,400);
+  page.on('console', msg=>{if(['error','warning'].includes(msg.type())&&diagnostics.length<35)diagnostics.push(msg.type()+': '+safeMessage(msg.text()));});
+  page.on('response', r=>{if(/goong\.io|cdn\.jsdelivr\.net/.test(r.url())&&diagnostics.length<35)diagnostics.push('HTTP '+r.status()+' '+safeUrl(r.url())+' '+r.request().resourceType());});
+  page.on('requestfailed', r=>{if(/goong\.io|cdn\.jsdelivr\.net/.test(r.url())&&diagnostics.length<35)diagnostics.push('FAIL '+safeUrl(r.url())+' '+r.resourceType()+' '+r.failure()?.errorText);});
   page.on('pageerror', e => errors.push(e.name || 'PageError'));
   page.on('request', r => {
     if (r.url().includes('tiles.goong.io')) goongRequests.push('tile');
@@ -56,8 +62,21 @@ async function checkMapPage(width, height, mobile = false, url = site) {
       }));
       throw Error('GOONG_DIAGNOSTIC ' + JSON.stringify(info) + '; ' + String(error).slice(0, 100));
     }
-    await page.waitForFunction(() => typeof MAP !== 'undefined' && MAP && typeof MAP.bbox === 'function',
-      null, { timeout: 15000 });
+    try{
+      await page.waitForFunction(() => typeof MAP !== 'undefined' && MAP && typeof MAP.bbox === 'function', null, {timeout: 15000});
+    }catch(e){
+      const info=await page.evaluate(()=>({
+        note:document.querySelector('#note')?.textContent?.slice(0,300),
+        provider:document.querySelector('#map')?.dataset.hkdMapProvider,
+        sdkLoaded:!!window.goongjs,
+        adapter:typeof MAP !== 'undefined' && !!MAP,
+        canvasCount:document.querySelectorAll('#map canvas').length,
+        styles:document.querySelectorAll('link[data-hkd-goong]').length
+      }));
+      const csp=response?.headers()['content-security-policy']||'';
+      console.log('GOONG_INIT_DIAGNOSTIC '+JSON.stringify({info,diagnostics,tileErrors:goongTileErrors,csp:{script:csp.split(';').find(x=>x.trim().startsWith('script-src')),connect:csp.split(';').find(x=>x.trim().startsWith('connect-src')),style:csp.split(';').find(x=>x.trim().startsWith('style-src')),worker:csp.split(';').find(x=>x.trim().startsWith('worker-src'))}}));
+      throw Error('Goong adapter not ready after canvas appeared');
+    }
     if (!goongRequests.length) throw Error('Goong Maptiles network requests were not observed');
     if(googleRequests) throw Error('Unexpected Google Maps API requests');
     if (openFreeMapRequests.length) throw Error('Unexpected OpenFreeMap requests on Goong map');

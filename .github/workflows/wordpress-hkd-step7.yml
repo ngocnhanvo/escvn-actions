@@ -51,8 +51,12 @@ jobs:
           php -l php/wp-content/plugins/esc-hkd/esc-hkd.php
           php -l php/wp-content/plugins/esc-hkd/registrations.php
           php -l php/wp-content/plugins/esc-hkd/admin-transactions.php
+          php -l php/wp-content/plugins/esc-hkd/security.php
+          php -l php/wp-content/plugins/esc-hkd/admin-pages.php
+          php control/scripts/wordpress-hkd-security-unit.php php/wp-content/plugins/esc-hkd/security.php
+          node --check control/scripts/wordpress-hkd-step5.mjs
           node --check control/scripts/wordpress-hkd-step7-qa.mjs
-      - name: Deploy two HKD plugin files via secure FTP
+      - name: Deploy HKD registration and security files via secure FTP
         shell: bash
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
@@ -70,15 +74,21 @@ jobs:
           set net:timeout 20
           set ftp:ssl-force yes
           set ssl:verify-certificate yes
+          put "php/wp-content/plugins/esc-hkd/security.php" -o "$root/security.php"
           put "php/wp-content/plugins/esc-hkd/registrations.php" -o "$root/registrations.php"
+          put "php/wp-content/plugins/esc-hkd/admin-pages.php" -o "$root/admin-pages.php"
           put "php/wp-content/plugins/esc-hkd/esc-hkd.php" -o "$root/esc-hkd.php"
+          get "$root/security.php" -o /tmp/esc-hkd-step7-security.php
+          get "$root/admin-pages.php" -o /tmp/esc-hkd-step7-admin.php
           get "$root/registrations.php" -o /tmp/esc-hkd-step7-reg.php
           get "$root/esc-hkd.php" -o /tmp/esc-hkd-step7-bootstrap.php
           bye
           LFTP
+          cmp php/wp-content/plugins/esc-hkd/security.php /tmp/esc-hkd-step7-security.php
+          cmp php/wp-content/plugins/esc-hkd/admin-pages.php /tmp/esc-hkd-step7-admin.php
           cmp php/wp-content/plugins/esc-hkd/registrations.php /tmp/esc-hkd-step7-reg.php
           cmp php/wp-content/plugins/esc-hkd/esc-hkd.php /tmp/esc-hkd-step7-bootstrap.php
-          rm -f /tmp/esc-hkd-step7-reg.php /tmp/esc-hkd-step7-bootstrap.php
+          rm -f /tmp/esc-hkd-step7-security.php /tmp/esc-hkd-step7-admin.php /tmp/esc-hkd-step7-reg.php /tmp/esc-hkd-step7-bootstrap.php
           echo 'HKD Step7 PHP deploy PASS'
   qa:
     needs: deploy
@@ -94,3 +104,10 @@ jobs:
         run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0
       - name: Verify public API rejects invalid submissions without any data writes
         run: node scripts/wordpress-hkd-step7-qa.mjs
+
+      - name: Verify admin security settings and registration risk list
+        env:
+          WP_ADMIN_URL: ${{ secrets.WP_ADMIN_URL }}
+          WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
+          WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+        run: node scripts/wordpress-hkd-step5.mjs

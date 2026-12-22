@@ -40,8 +40,15 @@ jobs:
         working-directory: astro
         run: |
           pnpm install --frozen-lockfile --prefer-offline
-          pnpm exec vitest run src/lib/wordpress/builderSectionDrafts.test.ts src/lib/wordpress/builderMarkerContract.test.ts
+          pnpm exec vitest run src/lib/wordpress/builderSectionDrafts.test.ts src/lib/wordpress/builderMarkerContract.test.ts src/lib/wordpress/builderLivePage.test.ts src/lib/wordpress/builderHeaderNavLock.test.ts
           node --test tests/esc-live-runtime.test.mjs
+      - name: Compile and run real AJAX renderer in Chromium
+        working-directory: astro
+        run: |
+          pnpm exec tsc --target ES2022 --module ES2022 --lib ES2022,DOM,DOM.Iterable --skipLibCheck --outDir "$RUNNER_TEMP/esc-builder-ajax" src/lib/wordpress/builderItemAjax.ts
+          npm install --prefix "$RUNNER_TEMP/esc-builder-browser" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/esc-builder-browser/node_modules/.bin/playwright" install chromium
+          PLAYWRIGHT_PACKAGE="$RUNNER_TEMP/esc-builder-browser/node_modules/playwright" node scripts/esc-builder-item-ajax.browser.mjs "$RUNNER_TEMP/esc-builder-ajax/builderItemAjax.js"
   php:
     runs-on: ubuntu-24.04
     timeout-minutes: 6

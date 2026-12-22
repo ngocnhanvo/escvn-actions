@@ -3,7 +3,7 @@ Cập nhật: 22/12/2026 (Asia/Ho_Chi_Minh)
 Project: Hộ kinh doanh / ESC.vn
 Repository: ngocnhanvo/escvn-actions
 Branch: main
-Task status: DONE — Danh sách HKD WordPress: bộ lọc tìm kiếm, triển khai và QA thành công
+Task status: PARTIAL — Bảo mật & xác thực HKD: PHP QA PASS; Astro production đang build
 
 Đã cập nhật [WordPress → Hộ kinh doanh → Danh sách](https://admin.esc.vn/wp-admin/admin.php?page=esc-hkd-businesses):
 - Ẩn cột Mã (ID giữ nội bộ), bảng còn Hộ kinh doanh | Ngành nghề | Tỉnh/thành phố | Phường/xã | Trạng thái | Thao tác. Tên ngành, địa giới dùng JOIN dữ liệu thật, phường phải khớp tỉnh; không hardcode. Chỉ hiển thị hồ sơ non-demo.
@@ -17,6 +17,8 @@ Cập nhật tiếp: bỏ class button và toàn bộ viền/nền/bóng của i
 
 Cập nhật tiếp: bộ lọc tìm kiếm trên Danh sách HKD (WordPress): từ khóa tên/địa chỉ/mã số thuế và tìm không dấu qua search_text, ngành nghề, tỉnh/thành phố, phường/xã phụ thuộc tỉnh (chỉ hiện phường/xã có hồ sơ non-demo), trạng thái Công khai/Ẩn. Dùng GET và truy vấn chuẩn bị tham số, lọc toàn bộ danh sách trước phân trang, có số kết quả, xóa bộ lọc, thông báo không có kết quả, giữ bộ lọc khi phân trang/quay lại từ xác nhận xóa hoặc sửa. Không gọi API Goong, không đổi schema/dữ liệu, không build Astro. PHP master ff698d3de20a1e4432a442917bffed3a442bf1ad, [Deploy và Playwright PASS](https://github.com/ngocnhanvo/escvn-actions/actions/runs/51007624439): tìm không dấu, kết hợp 4 dropdown và phụ thuộc phường, không kết quả, số lượng và reset PASS; 2 hồ sơ nguyên vẹn; 6 cột/icon không khung/guard xóa/REST và đơn đăng ký PASS.
 
+Bảo mật & xác thực đăng ký HKD: PHP master 3727963196c15c9eaa43e5276e30d937cd1097b3, [Step7 deploy + QA PASS](https://github.com/ngocnhanvo/escvn-actions/actions/runs/51021861409). security.php gồm cấu hình WP (default Turnstile OFF, OTP OFF, duplicate ON, 10 đơn/IP/giờ, OTP 10/IP/giờ, 3/email/giờ, 200/ngày, cooldown 60s, 5 lần thử và 300s TTL; không gửi email thực trong QA); token verify server hostname esc.vn/action hkd_registration, lock/cap/replay guards, OTP hash+binding+consume, cảnh báo MST/email/phone/name+addr/update/coord, metadata qua WP options autoload false, không migration; admin menu Bảo mật & Xác thực, OTP test, statistics, list risk/flagged, detail manual lookup, note & confirm review. Unit fixture OTP/CAPTCHA PASS; production API/origin/invalid/cors, admin menus/filters, existing 2 business rows unchanged PASS. No real registration, email or deletion. Astro master 31b073f7feee35364befaaf099981d47fdb6fe5f includes lazy Turnstile/OTP, config fetch, consent, revalidation. Existing CSP already permits Cloudflare; local node JS/CSP PASS. Build [run 51022244363](https://github.com/ngocnhanvo/escvn-actions/actions/runs/51022244363) in progress. Next: verify exact SHA build status, trigger existing Step6 live QA with scope=security_only, check mock provider end-to-end. User must enter actual Turnstile keys in WordPress and confirm real test mailbox delivery before turning protection on; no secrets in repo/chat. Coarse bounds only, official tax lookup manual. No Goong calls from security backend.
+
 Chế độ code: auto-build
 Cổng ghi source: bypass
-Trạng thái: DONE — hoàn tất
+Trạng thái: PARTIAL — chưa hoàn tất

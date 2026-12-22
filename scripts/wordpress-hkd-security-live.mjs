@@ -63,7 +63,7 @@ try{
  await page.locator('#rf button[type=submit]').click();
  if(registrationPosts.length)throw Error('Form sent without required OTP');
  await page.locator('#hkd-otp-send').click();
- await page.waitForFunction(()=>document.querySelector('#hkd-security-status').textContent.includes('mã')&&!document.querySelector('#hkd-otp-send').disabled,{timeout:30000});
+ await page.waitForFunction(()=>document.querySelector('#hkd-otp-status').textContent.includes('Đã yêu cầu gửi mã')&&!document.querySelector('#hkd-otp-send').disabled,{timeout:30000});
  if(otpPosts.length!==1||otpPosts[0].email!=='qa@example.invalid'||!otpPosts[0].turnstileToken)throw Error('OTP endpoint contract invalid');
  await page.locator('#hkd-otp-code').fill('123456');
  await page.locator('#m').fill('changed@example.invalid');

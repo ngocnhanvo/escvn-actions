@@ -1,0 +1,71 @@
+name: ESC Live Build source QA (NO DEPLOY)
+on:
+  push:
+    branches: [main]
+    paths: ['requests/esc-live-port-qa.json']
+permissions:
+  contents: read
+jobs:
+  php:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: pin
+        run: |
+          python3 - <<'PY'
+          import os,json,re
+          p=json.load(open('requests/esc-live-port-qa.json'))
+          assert re.fullmatch('[a-f0-9]{40}',p['php'])
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:print('sha='+p['php'],file=f)
+          PY
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-php
+          ref: ${{steps.pin.outputs.sha}}
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          path: backend
+          persist-credentials: false
+          sparse-checkout: |
+            wp-content/plugins/github-trigger
+            wp-content/mu-plugins/esc-mini-build.php
+            tests
+            unzip-v2.php
+            esc-delta.php
+          sparse-checkout-cone-mode: false
+      - name: Verify Live Build scope, event CAS and epoch fence
+        run: |
+          set -euo pipefail
+          cd backend
+          php tests/esc-live-port-test.php
+          for f in wp-content/plugins/github-trigger/esc-live-*.php wp-content/plugins/github-trigger/vcs-{hook,mini-events,build-trigger}.php wp-content/mu-plugins/esc-mini-build.php unzip-v2.php esc-delta.php; do php -l "$f"; done
+          php tests/esc-delta-regression.php
+  astro:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: pin
+        run: |
+          python3 - <<'PY'
+          import json,os,re
+          p=json.load(open('requests/esc-live-port-qa.json'))
+          assert re.fullmatch('[a-f0-9]{40}',p['astro'])
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:print('sha='+p['astro'],file=f)
+          PY
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-astro
+          ref: ${{steps.pin.outputs.sha}}
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          path: astro
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - working-directory: astro
+        run: node --test tests/esc-live-runtime.test.mjs

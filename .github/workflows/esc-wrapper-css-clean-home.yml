@@ -1,0 +1,32 @@
+name: ESC Table cleanup shared wrapper styles on two home pages
+on:
+  push:
+    branches: [main]
+    paths: ['requests/esc-wrapper-css-clean-home.txt']
+permissions:
+  contents: read
+concurrency:
+  group: esc-home-wrapper-cleanup
+  cancel-in-progress: false
+jobs:
+  cleanup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.55.0
+      - name: Update only confirmed common wrapper CSS, leaving images and shortcode data byte-identical
+        env:
+          WP_ADMIN_USERNAME: ${{secrets.WP_ADMIN_USERNAME}}
+          WP_ADMIN_PASSWORD: ${{secrets.WP_ADMIN_PASSWORD}}
+        run: |
+          node --check scripts/esc-wrapper-css-clean-home.mjs
+          node scripts/esc-wrapper-css-clean-home.mjs

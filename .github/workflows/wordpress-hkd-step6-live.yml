@@ -22,4 +22,9 @@ jobs:
       - name: Install matching Playwright
         run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0
       - name: Test ESC HKD desktop and mobile
-        run: node scripts/wordpress-hkd-step6-live.mjs
+        run: |
+          if grep -Fqx 'scope=security_only' requests/wordpress-hkd-step6-live.txt; then
+            node scripts/wordpress-hkd-security-live.mjs
+          else
+            node scripts/wordpress-hkd-step6-live.mjs
+          fi

@@ -1,4 +1,4 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=HKD map performance optimization; regression simulation passed
-astro_sha=571df7f15b227348301b3caf79fcf249cfd75e1c
+reason=Prefetch completed initial HKD points after live timing
+astro_sha=f58c12e064694c964c2d1c3470c0ec68c81def3f
 force=1

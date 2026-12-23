@@ -56,7 +56,7 @@ try{
   $xml='<worksheet><sheetData><row r="1">';
   foreach($headers as $n=>$h){$col=chr(65+$n);$xml.='<c r="'.$col.'1" t="inlineStr"><is><t>'.$h.'</t></is></c>';}
   $xml.='</row><row r="2">';
-  foreach($values as $n=>$v){if($v==='')continue;$col=chr(65+$n);$xml.=$n===2?'<c r="C2" t="s"><v>0</v></c>':'<c r="'.$col.'2" t="inlineStr"><is><t>'.$v.'</t></is></c>';}
+  foreach($values as $n=>$cellValue){if($cellValue==='')continue;$col=chr(65+$n);$xml.=$n===2?'<c r="C2" t="s"><v>0</v></c>':'<c r="'.$col.'2" t="inlineStr"><is><t>'.$cellValue.'</t></is></c>';}
   $xml.='</row><row r="3"><c r="A3"><f>1+2</f><v>3</v></c></row></sheetData></worksheet>';
   $zip->addFromString('xl/worksheets/sheet2.xml',$xml);$zip->close();
   $parsed=ESC_HKD_Admin_Import::map_rows(ESC_HKD_Admin_Import::read_xlsx($file));

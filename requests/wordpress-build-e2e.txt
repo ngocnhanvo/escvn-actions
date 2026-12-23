@@ -1,4 +1,4 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Nested ESC Table Visual Builder fix, source QA verified
-astro_sha=afac213c6cc1c4ad16c63463bf8ff6e5518d607b
+reason=Public chatbot branding dynamic source QA passed
+astro_sha=6c30f0a877a7a812496d53d33193fcfcd598084a
 force=1

@@ -20,7 +20,7 @@ try{
    await page.route('**/api/agent/public-config',async r=>{hits++;if(intercept)return r.fulfill({json:{...live,branding:config}});return r.continue();});
    // API-only fixture: no messages, account actions, or actual LLM activity.
    await page.route('**/api/agent/chat*',r=>r.abort());
-   await page.goto(base+(locale==='en'?'/en/':'/')+'?brandingqa='+Date.now(),{waitUntil:'domcontentloaded',timeout:45000});
+   await page.goto(base+(locale==='en'?'/home':'/')+'?brandingqa='+Date.now(),{waitUntil:'domcontentloaded',timeout:45000});
    const panel=page.locator('#ai-chat-box');
    assert(await panel.getAttribute('data-language')===locale,'Wrong language page '+locale);
    await page.locator('#widget-toggle').waitFor({state:'visible'});

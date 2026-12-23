@@ -191,6 +191,40 @@ try{
   if(!await page.getByRole('link',{name:'Chờ duyệt'}).isVisible())throw Error('Registration list regression');
   const regHeaders=await page.locator('#esc-hkd-registration-list thead th').allTextContents();
   for(const h of ['Email','Rủi ro','Thao tác'])if(!regHeaders.includes(h))throw Error('Registration security column missing');
+  const importPanel=page.locator('#esc-hkd-excel-import');
+  await importPanel.locator('summary').click();
+  const importForm=page.locator('#esc-hkd-import-form');
+  if(!await importForm.isVisible()||!await importForm.locator('input[type=file]').count())throw Error('Excel import UI missing');
+  const template=await importForm.getByRole('link',{name:'Tải file mẫu',exact:false}).getAttribute('href');
+  const csv=await ctx.request.get(new URL(template,origin).href,{timeout:30000});
+  if(csv.status()!==200||!csv.headers()['content-disposition']?.includes('hkd-import-template.csv'))throw Error('Import template download failed');
+  const csvBody=await csv.text();
+  for(const col of ['Tên hộ kinh doanh','Người liên hệ','Điện thoại','Tỉnh/thành phố','Phường/xã','Ngành nghề','Vĩ độ','Kinh độ'])if(!csvBody.includes(col))throw Error('Missing template column');
+  const bulk=page.locator('#esc-hkd-bulk-review');
+  const boxes=bulk.locator('.esc-hkd-select-row');
+  const totalBoxes=await boxes.count();
+  const selected=bulk.locator('#esc-hkd-selected-count');
+  const approve=bulk.locator('#esc-hkd-bulk-submit');
+  if(!await approve.isDisabled()||!(await selected.innerText()).includes('0'))throw Error('Bulk initial state wrong');
+  if(totalBoxes){
+    await bulk.locator('#esc-hkd-select-page').check();
+    if(await bulk.locator('.esc-hkd-select-row:checked').count()!==totalBoxes||await approve.isDisabled())throw Error('Select all failed');
+    await boxes.first().uncheck();
+    if(await bulk.locator('.esc-hkd-select-row:checked').count()!==totalBoxes-1)throw Error('Deselect row failed');
+    if(totalBoxes>1)await bulk.locator('#esc-hkd-select-page').click();
+    if(await bulk.locator('.esc-hkd-select-row:checked').count())await bulk.locator('#esc-hkd-select-page').uncheck();
+    if(!await approve.isDisabled())throw Error('Bulk clear failed');
+  }else if(!await bulk.locator('#esc-hkd-select-page').isDisabled())throw Error('Select all should be disabled on empty list');
+  if(!await bulk.locator('input[name=manual_confirm]').count()||!await bulk.locator('input[name=_wpnonce]').inputValue())throw Error('Bulk lacks confirmation/nonce');
+  for(const action of ['esc_hkd_import','esc_hkd_bulk_approve']){
+    const rejected=await ctx.request.post(path('/wp-admin/admin-post.php'),{form:{action,_wpnonce:'invalid'},maxRedirects:0,timeout:30000});
+    if(![400,403].includes(rejected.status()))throw Error('HKD admin write did not reject invalid nonce: '+action);
+  }
+  // Malformed file fails before any database insert; no actual business registration is created.
+  await importForm.locator('input[type=file]').setInputFiles({name:'invalid.csv',mimeType:'text/csv',buffer:Buffer.from('unknown\ninvalid\n')});
+  await Promise.all([page.waitForURL(u=>u.searchParams.get('status')==='pending',{timeout:30000}),importForm.getByRole('button',{name:'Nhập vào đơn chờ duyệt'}).click()]);
+  if(!await page.getByText('Cột không nhận diện được.',{exact:false}).isVisible())throw Error('Malformed CSV not rejected');
+  console.log('HKD import template, malformed CSV validation, safe multiselect and nonce guards PASS; no registrations created or approved');
   await page.getByRole('link',{name:'Nghi ngờ',exact:true}).click();
   await page.locator('#esc-hkd-registration-list').waitFor({state:'visible'});
   if(new URL(page.url()).searchParams.get('risk')!=='flagged')throw Error('Flagged filter navigation failed');

@@ -77,3 +77,7 @@ try{ESC_HKD_Admin_Transactions::delete_business('hkd-other');expect(false,'must 
 expect($wpdb->businesses===$before,'commit error rollback');
 expect($wpdb->registrations===$history,'registrations unchanged after all fixtures');
 echo "HKD delete transaction fixtures PASS: target only, pending/demo/missing denied, errors rolled back, historical registrations preserved\n";
+
+// Keep the existing Step 5 pre-deploy QA entrypoint; run new fixtures in a separate PHP process.
+passthru(escapeshellarg(PHP_BINARY).' '.escapeshellarg(__DIR__.'/wordpress-hkd-import-unit.php').' '.escapeshellarg($argv[1]),$status);
+if ($status!==0) exit($status);

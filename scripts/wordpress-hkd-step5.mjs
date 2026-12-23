@@ -55,9 +55,15 @@ try{
   console.log('HKD Step5 WordPress admin authentication PASS');
 
   const fetchApi=async url=>{
-    const r=await ctx.request.get(path('/wp-json/esc-hkd/v1/'+url),{timeout:45000});
-    if(r.status()!==200)throw Error('Public REST unexpected HTTP '+r.status());
-    return r.json();
+    for(let attempt=1;attempt<=2;attempt++){
+      const r=await ctx.request.get(path('/wp-json/esc-hkd/v1/'+url),{timeout:45000});
+      if(r.status()===200)return r.json();
+      const payload=await r.json().catch(()=>null);
+      const code=typeof payload?.code==='string'&&/^[a-z0-9_-]{1,80}$/i.test(payload.code)?payload.code:'unavailable';
+      console.warn('HKD admin REST read attempt='+attempt+' path='+url.split('/')[0]+' HTTP='+r.status()+' code='+code);
+      if(r.status()!==503||attempt===2)throw Error('Public REST unexpected HTTP '+r.status()+' code='+code);
+      await new Promise(resolve=>setTimeout(resolve,2000));
+    }
   };
   const before=await fetchApi('meta');
   if(!Array.isArray(before.provinces)||!Array.isArray(before.industries)||before.demo!==false)throw Error('Meta invalid');
@@ -162,8 +168,12 @@ try{
     if(!await page.locator('form input[name="action"][value="esc_hkd_save"]').count())throw Error('Edit icon not linked to edit form');
     let tested=false;
     for(const r of rows){
-      await page.goto(r.del,{waitUntil:'domcontentloaded',timeout:60000});
-      await page.getByRole('heading',{name:'Xác nhận xóa hộ kinh doanh'}).waitFor({timeout:15000});
+      const confirmResponse=await page.goto(r.del,{waitUntil:'domcontentloaded',timeout:60000});
+      try{await page.getByRole('heading',{name:'Xác nhận xóa hộ kinh doanh'}).waitFor({timeout:15000});}
+      catch(e){
+        const info=await page.evaluate(()=>({confirmParam:new URL(location.href).searchParams.has('confirm_delete'),login:!!document.querySelector('#loginform'),wpDie:!!document.querySelector('.wp-die-message'),list:!!document.querySelector('#esc-hkd-business-list'),confirm:!!document.querySelector('#esc-hkd-delete-confirmation'),hasHeading:!![...document.querySelectorAll('h1,h2')].find(x=>x.textContent.includes('Xác nhận xóa hộ kinh doanh'))})).catch(()=>({state:'unavailable'}));
+        console.error('HKD_DELETE_CONFIRMATION_DIAGNOSTIC '+JSON.stringify({http:confirmResponse?.status(),...info}));throw e;
+      }
       const form=page.locator('#esc-hkd-delete-confirmation');
       if(await form.count()){
         const id=new URL(r.del).searchParams.get('id');

@@ -1,3 +1,3 @@
-source_sha=f0524652b8ba2846f9a3b298196af040120114e0
-mode=public_prompts
-reason=Release independent public chatbot system prompts on ESC.vn
+source_sha=d6e7b5323e700489560b1b6d6b58162895b3d6a2
+mode=prompts_qa
+reason=Verify chatbot branding regression before implementation

@@ -30,6 +30,7 @@ jobs:
       - name: Install matching Playwright driver
         run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0
       - id: mode
+        shell: bash
         run: |
           mode=$(sed -n 's/^mode=//p' requests/esc-chatbox-promotion-qa.txt | tail -1)
           [[ -z "$mode" || "$mode" == branding ]]

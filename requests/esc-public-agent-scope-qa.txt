@@ -1,3 +1,3 @@
-source_sha=8340aac298f18799aec830242fbdf3f463570cff
+source_sha=2f18cd0204bc002a21cf7c82cf8ed81d71cff6c8
 mode=branding
-reason=Verify arbitrary Page product_lang regression
+reason=Verify exact configured language through public branding

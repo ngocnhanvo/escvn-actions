@@ -54,7 +54,10 @@ jobs:
           php -l source/wp-content/plugins/esc-hkd/admin-pages.php
           php -l source/wp-content/plugins/esc-hkd/admin-transactions.php
           php control/scripts/wordpress-hkd-delete-unit.php source/wp-content/plugins/esc-hkd/admin-transactions.php
+          php control/scripts/wordpress-hkd-performance-unit.php source/wp-content/plugins/esc-hkd/esc-hkd.php
           node --check control/scripts/wordpress-hkd-step5.mjs
+      - name: Measure live HKD API before deployment
+        run: node control/scripts/wordpress-hkd-performance-live.mjs baseline
       - name: Deploy only HKD back-office code
         shell: bash
         env:
@@ -86,6 +89,8 @@ jobs:
           cmp source/wp-content/plugins/esc-hkd/esc-hkd.php /tmp/esc-hkd.php
           rm -f /tmp/esc-hkd-admin-transactions.php /tmp/esc-hkd-admin-pages.php /tmp/esc-hkd.php
           echo "HKD Step5 PHP deployment PASS"
+      - name: Verify live HKD API cache and response compatibility
+        run: node control/scripts/wordpress-hkd-performance-live.mjs verify
   qa:
     needs: deploy
     runs-on: ubuntu-24.04

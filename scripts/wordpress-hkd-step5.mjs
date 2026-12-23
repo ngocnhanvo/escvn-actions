@@ -1,4 +1,5 @@
 import { chromium } from 'playwright';
+import { inflateRawSync } from 'node:zlib';
 
 const raw=process.env.WP_ADMIN_URL;
 const user=process.env.WP_ADMIN_USERNAME;
@@ -195,9 +196,43 @@ try{
   await importPanel.locator('summary').click();
   const importForm=page.locator('#esc-hkd-import-form');
   if(!await importForm.isVisible()||!await importForm.locator('input[type=file]').count())throw Error('Excel import UI missing');
-  const template=await importForm.getByRole('link',{name:'Tải file mẫu',exact:false}).getAttribute('href');
-  const csv=await ctx.request.get(new URL(template,origin).href,{timeout:30000});
-  if(csv.status()!==200||!csv.headers()['content-disposition']?.includes('hkd-import-template.csv'))throw Error('Import template download failed');
+  const template=await importForm.getByRole('link',{name:'Tải file mẫu Excel (.xlsx)',exact:false}).getAttribute('href');
+  const workbook=await ctx.request.get(new URL(template,origin).href,{timeout:30000});
+  if(workbook.status()!==200||!workbook.headers()['content-disposition']?.includes('hkd-import-template.xlsx'))throw Error('Native XLSX template download failed: HTTP '+workbook.status());
+  // Read the actual ZIP central directory with Node's built-in inflater; no new package or production write.
+  const zip=await workbook.body();
+  const end=zip.lastIndexOf(Buffer.from([0x50,0x4b,0x05,0x06]));
+  if(end<0)throw Error('Template is not a ZIP workbook');
+  const countEntries=zip.readUInt16LE(end+10),parts=new Map();
+  let off=zip.readUInt32LE(end+16);
+  for(let idx=0;idx<countEntries;idx++){
+    if(zip.readUInt32LE(off)!==0x02014b50)throw Error('Template ZIP directory invalid');
+    const method=zip.readUInt16LE(off+10),size=zip.readUInt32LE(off+20),nameLen=zip.readUInt16LE(off+28),
+      extra=zip.readUInt16LE(off+30),comment=zip.readUInt16LE(off+32),local=zip.readUInt32LE(off+42);
+    const name=zip.toString('utf8',off+46,off+46+nameLen);
+    const dataStart=local+30+zip.readUInt16LE(local+26)+zip.readUInt16LE(local+28);
+    const raw=zip.subarray(dataStart,dataStart+size);
+    parts.set(name,(method===8?inflateRawSync(raw):raw).toString('utf8'));
+    off+=46+nameLen+extra+comment;
+  }
+  const mainSheet=parts.get('xl/worksheets/sheet1.xml')||'';
+  const book=parts.get('xl/workbook.xml')||'';
+  const dict=parts.get('xl/worksheets/sheet3.xml')||'';
+  for(const token of ['H2:H251','I2:I251','J2:J251','L2:L251','M2:M251','VLOOKUP($H2,HKD_Province_Map,2,FALSE)'])
+    if(!mainSheet.includes(token))throw Error('Native template validation missing: '+token);
+  if(!book.includes('HKD_Provinces')||!book.includes('HKD_Industries')||!book.includes('HKD_Province_Map')||!book.includes('state="hidden"'))throw Error('Template dictionary references missing');
+  const xmlEsc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+  for(const prov of before.provinces)if(!dict.includes(xmlEsc(prov.name)))throw Error('Template missing active province from REST');
+  for(const ind of before.industries)if(!dict.includes(xmlEsc(ind.name)))throw Error('Template missing active industry from REST');
+  // Check an independent real ward list and its named range.
+  const sample=before.provinces.find(p=>book.includes('name="HKD_W_'+p.code+'"'));
+  if(!sample)throw Error('No province-specific ward range in workbook');
+  const realWards=await fetchApi('provinces/'+encodeURIComponent(sample.code)+'/wards');
+  if(!realWards.length||!realWards.every(w=>dict.includes(xmlEsc(w.name))))throw Error('Real ward dictionary differs from REST');
+  console.log('HKD native XLSX download, real taxonomy and five validation ranges PASS');
+  const csvTemplate=await importForm.getByRole('link',{name:'Tải CSV',exact:true}).getAttribute('href');
+  const csv=await ctx.request.get(new URL(csvTemplate,origin).href,{timeout:30000});
+  if(csv.status()!==200||!csv.headers()['content-disposition']?.includes('hkd-import-template.csv'))throw Error('CSV template fallback download failed');
   const csvBody=await csv.text();
   for(const col of ['Tên hộ kinh doanh','Người liên hệ','Điện thoại','Tỉnh/thành phố','Phường/xã','Ngành nghề','Vĩ độ','Kinh độ'])if(!csvBody.includes(col))throw Error('Missing template column');
   const bulk=page.locator('#esc-hkd-bulk-review');

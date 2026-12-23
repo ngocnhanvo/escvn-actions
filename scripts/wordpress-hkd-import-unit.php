@@ -63,6 +63,70 @@ try{
   expect(count($parsed)===2&&$parsed[0]['data']['phone']==='0901234567'&&$parsed[1]['invalid'],'XLSX first actual sheet, shared/inline cells, formula guard');
 }finally{unlink($file);}
 
+// The generated workbook, not an unrelated handcrafted fixture, is tested as a ZIP package.
+$template=tempnam(sys_get_temp_dir(),'hkd-template-');
+$provs=array(array('code'=>'01','name'=>'Province A'),array('code'=>'02','name'=>'Province B'));
+$wards=array(
+    array('code'=>'00001','name'=>'Ward A','province_code'=>'01'),
+    array('code'=>'00002','name'=>'Same ward','province_code'=>'01'),
+    array('code'=>'00003','name'=>'Same ward','province_code'=>'01'),
+    array('code'=>'00004','name'=>'Ward B','province_code'=>'02')
+);
+$inds=array(array('code'=>'retail','name'=>'Retail'),array('code'=>'food','name'=>'Food'));
+function xdoc($zip,$part) {
+    $xml=$zip->getFromName($part);expect(is_string($xml),'template contains '.$part);
+    $doc=new DOMDocument();expect($doc->loadXML($xml,LIBXML_NONET),'well-formed '.$part);
+    return $doc;
+}
+try {
+    ESC_HKD_Admin_Import::template_xlsx($template,$provs,$wards,$inds);
+    $z=new ZipArchive();expect($z->open($template)===true,'generated XLSX opens');
+    try {
+        foreach(array('[Content_Types].xml','_rels/.rels','xl/_rels/workbook.xml.rels','xl/styles.xml','xl/worksheets/sheet2.xml') as $part) xdoc($z,$part);
+        $book=new DOMXPath(xdoc($z,'xl/workbook.xml'));
+        expect($book->query('//*[local-name()="sheet"]')->item(0)->getAttribute('name')==='Import','import sheet first');
+        expect($book->query('//*[local-name()="sheet" and @name="DanhMuc"]')->item(0)->getAttribute('state')==='hidden','reference list hidden');
+        $named=array();
+        foreach($book->query('//*[local-name()="definedName"]') as $n)$named[$n->getAttribute('name')]=$n->textContent;
+        expect($named['HKD_Provinces']==='DanhMuc!$A$1:$A$2'&&$named['HKD_Province_Map']==='DanhMuc!$A$1:$B$2','province ranges');
+        expect($named['HKD_W_01']==='DanhMuc!$D$1:$D$3'&&$named['HKD_W_02']==='DanhMuc!$D$4:$D$4','separate ward ranges per province');
+        $sheetDoc=xdoc($z,'xl/worksheets/sheet1.xml');$sx=new DOMXPath($sheetDoc);
+        $valid=array();
+        foreach($sx->query('//*[local-name()="dataValidation"]') as $n){
+            $t=$n->getAttribute('sqref');$valid[$t]=$n;
+            expect($n->getAttribute('showErrorMessage')==='1','validation blocks incorrect values');
+        }
+        $last=ESC_HKD_Admin_Import::MAX_ROWS+1;
+        expect(count($valid)===5&&isset($valid["H2:H$last"],$valid["I2:I$last"],$valid["J2:J$last"],$valid["L2:L$last"],$valid["M2:M$last"]),'all rows have appropriate validation');
+        expect($valid["H2:H$last"]->textContent==='HKD_Provinces'&&$valid["J2:J$last"]->textContent==='HKD_Industries','province and industry drop-down');
+        expect(strpos($valid["I2:I$last"]->textContent,'VLOOKUP($H2,HKD_Province_Map,2,FALSE)')!==false,'dependent ward list refers to province on same row');
+        expect($valid["L2:L$last"]->getAttribute('allowBlank')==='1'&&$valid["M2:M$last"]->getAttribute('allowBlank')==='1','coordinates optional');
+        expect($sx->query('//*[local-name()="c" and @r="C2"]')->item(0)->getAttribute('s')==='2','phone formatted as text');
+        $styles=new DOMXPath(xdoc($z,'xl/styles.xml'));
+        expect($styles->query('//*[local-name()="cellXfs"]/*[local-name()="xf"]')->item(2)->getAttribute('numFmtId')==='49','text format preserves leading zero');
+        $dict=new DOMXPath(xdoc($z,'xl/worksheets/sheet3.xml'));
+        expect($dict->query('//*[local-name()="c" and @r="B1"]')->item(0)->textContent==='HKD_W_01','province label maps to first ward range');
+        expect($dict->query('//*[local-name()="c" and @r="B2"]')->item(0)->textContent==='HKD_W_02','province label maps to second ward range');
+        expect($dict->query('//*[local-name()="c" and @r="D1"]')->item(0)->textContent==='Same ward (00002)'&&$dict->query('//*[local-name()="c" and @r="D2"]')->item(0)->textContent==='Same ward (00003)','duplicate names disambiguated by code');
+        $testValues=array('Shop','Contact','0901234567','','0123456789','','Address','Province A','Same ward (00003)','Retail','','','');
+        foreach($testValues as $n=>$value) {
+            if($value==='')continue;
+            $cell=$sx->query('//*[local-name()="c" and @r="'.chr(65+$n).'2"]')->item(0);
+            $cell->setAttribute('t','inlineStr');
+            $is=$sheetDoc->createElementNS('http://schemas.openxmlformats.org/spreadsheetml/2006/main','is');
+            $t=$sheetDoc->createElementNS('http://schemas.openxmlformats.org/spreadsheetml/2006/main','t');
+            $t->appendChild($sheetDoc->createTextNode($value));$is->appendChild($t);$cell->appendChild($is);
+        }
+        expect($z->addFromString('xl/worksheets/sheet1.xml',$sheetDoc->saveXML()),'simulate populated native workbook');
+    } finally {$z->close();}
+    $mapped=ESC_HKD_Admin_Import::map_rows(ESC_HKD_Admin_Import::read_xlsx($template));
+    expect(count($mapped)===1,'empty styled template rows are ignored');
+    $final=ESC_HKD_Admin_Import::normalize_row($mapped[0]['data'],$provs,$wards,$inds);
+    expect($final['province_code']==='01'&&$final['ward_code']==='00003'&&$final['industry_code']==='retail'&&$final['lat']===null&&$final['lng']===null&&$final['phone']==='0901234567','generated workbook round trip with optional coordinates');
+    rejects(function()use($mapped,$provs,$wards,$inds){ESC_HKD_Admin_Import::normalize_row(array_merge($mapped[0]['data'],array('province_code'=>'Province B')),$provs,$wards,$inds);},'ward from different province still rejected after paste/change');
+} finally {unlink($template);}
+echo "HKD native XLSX template, cascading validations, optional coordinates and round-trip PASS\n";
+
 class Hkd_Bulk_Fixture_DB {
     public $prefix='wp_',$last_error='',$registrations=array(),$businesses=array(),$snapshot=null;
     private $args=array();

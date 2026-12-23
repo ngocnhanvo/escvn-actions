@@ -23,8 +23,23 @@ jobs:
         run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0
       - name: Test ESC HKD desktop and mobile
         run: |
-          if grep -Fqx 'scope=security_only' requests/wordpress-hkd-step6-live.txt; then
+          if grep -Fqx 'scope=performance_only' requests/wordpress-hkd-step6-live.txt; then
+            node scripts/wordpress-hkd-map-performance-qa.mjs
+          elif grep -Fqx 'scope=security_only' requests/wordpress-hkd-step6-live.txt; then
             node scripts/wordpress-hkd-security-live.mjs
           else
             node scripts/wordpress-hkd-step6-live.mjs
           fi
+      - name: Record Lighthouse map scores (desktop and mobile)
+        run: |
+          if ! grep -Fqx 'scope=performance_only' requests/wordpress-hkd-step6-live.txt; then exit 0; fi
+          npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0 lighthouse@12.8.2
+          export CHROME_PATH="$(node -e "const {chromium}=require('playwright');process.stdout.write(chromium.executablePath())")"
+          mkdir -p lighthouse
+          for form in desktop mobile; do
+            flags=()
+            if [ "$form" = desktop ]; then flags+=(--preset=desktop); fi
+            ./node_modules/.bin/lighthouse https://esc.vn/ban-do-ho-kinh-doanh/ --output=json --output-path="lighthouse/hkd-$form.json" --only-categories=performance --quiet --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader" "${flags[@]}"
+            node -e "const j=require('./lighthouse/hkd-$form.json');console.log('HKD_LIGHTHOUSE $form '+JSON.stringify({score:j.categories.performance.score*100,lcp:j.audits['largest-contentful-paint'].numericValue,tbt:j.audits['total-blocking-time'].numericValue,cls:j.audits['cumulative-layout-shift'].numericValue}))"
+          done
+        shell: bash

@@ -1,0 +1,22 @@
+name: ESC VI home alias promotion regression
+on:
+  push:
+    branches: ['qa/live-promotion-static-banner-20261223']
+    paths: ['.github/workflows/esc-vi-home-alias-regression.yml']
+permissions:
+  contents: read
+jobs:
+  qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-astro
+          ref: 70dfce72b893937cb42dd4369a09179c29d50873
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tests/esc-live-promotion-alias.test.mjs tests/esc-live-runtime.test.mjs

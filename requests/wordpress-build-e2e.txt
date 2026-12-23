@@ -1,4 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Share direct HKD location links
-astro_sha=5aa9b0e953c9ee5e75de029c2b12d8be76a267d1
+reason=Deploy exact Vietnamese home alias promotion dependency fix
+astro_sha=4b9ce8a2860442351c55a0daf35bd647da38b7f2
+source_qa=51341863093
 force=1

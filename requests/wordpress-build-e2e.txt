@@ -1,4 +1,4 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Public chatbot branding dynamic source QA passed
-astro_sha=6c30f0a877a7a812496d53d33193fcfcd598084a
+reason=Exact Page ACF branding locale source tests passed
+astro_sha=2f18cd0204bc002a21cf7c82cf8ed81d71cff6c8
 force=1

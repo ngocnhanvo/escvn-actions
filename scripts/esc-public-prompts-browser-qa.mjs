@@ -3,7 +3,8 @@ const base='https://admin.esc.vn';
 const assert=(x,msg)=>{if(!x)throw new Error(msg)};
 const browser=await chromium.launch({headless:true});
 try {
- const page=await browser.newPage();
+ const context=await browser.newContext();
+ const page=await context.newPage();
  const username=process.env.WP_ADMIN_USERNAME,password=process.env.WP_ADMIN_PASSWORD;
  assert(username&&password,'Missing authorized QA login');
  await page.goto(base+'/wp-login.php',{waitUntil:'domcontentloaded'});

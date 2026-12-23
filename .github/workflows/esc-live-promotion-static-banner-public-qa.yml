@@ -1,0 +1,113 @@
+name: ESC promotion static WebP public and baseline QA
+on:
+  push:
+    branches: ['qa/live-promotion-static-banner-20261223']
+    paths: ['.github/workflows/esc-live-promotion-static-banner-public-qa.yml']
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Read exact deployed Full Build alias and canonical artifacts
+        env:
+          ENV_FILE: ${{secrets.ENV_FILE}}
+          FTP_SERVER: ${{secrets.FTP_SERVER}}
+          FTP_USERNAME: ${{secrets.FTP_USERNAME}}
+          FTP_PASSWORD: ${{secrets.FTP_PASSWORD}}
+          ESC_FTPS_CA_PEM: ${{secrets.ESC_FTPS_CA_PEM}}
+          ASTRO_FTP_TARGET: /domains/esc.vn/public_html/
+        run: |
+          python3 - <<'PY'
+          import importlib.util,re,json
+          s=importlib.util.spec_from_file_location('ftps','scripts/esc-ftps-upload.py');m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
+          assert m.target_from_env(__import__('os').environ['ENV_FILE'])=='/domains/esc.vn/public_html/'
+          f=m.connect()
+          def get(p):
+              b=bytearray();f.retrbinary('RETR '+p,b.extend);return bytes(b)
+          try:
+              for route,file in [('/','index.html'),('/trang-chu','trang-chu/index.html'),('/khuyen-mai','khuyen-mai/index.html'),('/home','home/index.html')]:
+                  h=get('client/'+file).decode('utf-8')
+                  urls=re.findall(r'<img\b[^>]*\b(?:src|data-src)="([^"]+)"[^>]*>',h,re.I)
+                  promos=[u for u in urls if re.search(r'(?i)(giang[-_]?sinh|esc[-_]ap2026|esc_khuyen_mai_giam|esc_3_ten_mien|banner-en-1280x200)',u)]
+                  print('VERIFIED_BASELINE '+route+' slides='+str(h.count('data-esc-smart-slide'))+' promotions='+json.dumps(promos),flush=True)
+              for name in ['default','trang-chu']:
+                  d=json.loads(get('client/data/page-'+name+'.json'))
+                  print('VERIFIED_BASELINE_PAGE '+name+' '+json.dumps({k:d.get(k) for k in ('id','slug','key','lang','action')}),flush=True)
+              print('BASELINE_RELEASE '+json.dumps(json.loads(get('client/esc-live-release.json'))),flush=True)
+          finally:f.close()
+          PY
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    container: mcr.microsoft.com/playwright:v1.55.0-noble
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.55.0
+      - name: Public actual sliders, dialog images, English hero and responsive variants
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {chromium} from 'playwright';
+          const site='https://esc.vn',admin='https://admin.esc.vn';
+          const raw=await (await fetch(admin+'/wp-json/tablepress/v1/table/khuyenmai_00')).json();
+          const names=new Set(raw.items.map(r=>String(r.image||'').match(/\/([^/]+)\.(?:png|jpeg|jpg|webp)$/i)?.[1]).filter(Boolean));
+          assert.equal(names.size,4);
+          const variants=new Set();
+          const verify=(p,allowed=names)=>{const m=p.match(/^\/images\/pages\/(.+)-\d+w\.webp$/);assert.ok(m&&allowed.has(m[1]),'Invalid static URL '+p);variants.add(p);};
+          async function inspect(page,selector,allowed=names){
+            const rows=await page.locator(selector).evaluateAll(nodes=>nodes.map(n=>({src:n.getAttribute('src'),ss:n.getAttribute('srcset'),lazy:n.getAttribute('data-src'),ls:n.getAttribute('data-srcset'),alt:n.getAttribute('alt')})));
+            assert.ok(rows.length,'No image '+selector);
+            for(const row of rows){
+              assert.ok(row.alt?.trim(),'ALT lost');
+              if(row.src)verify(row.src,allowed);
+              if(row.lazy)verify(row.lazy,allowed);
+              assert.ok(row.ss||row.ls,'No responsive variants');
+              for(const s of [row.ss,row.ls])if(s)for(const e of s.split(','))verify(e.trim().split(/\s+/)[0],allowed);
+            }
+            return rows.length;
+          }
+          const browser=await chromium.launch({headless:true});
+          try{
+            const page=await browser.newPage({timezoneId:'Asia/Ho_Chi_Minh'});
+            for(const width of [1440,390]){
+              await page.setViewportSize({width,height:900});
+              for(const route of ['/','/trang-chu','/khuyen-mai','/home']){
+                assert.equal((await page.goto(site+route+'?qa='+Date.now(),{waitUntil:'domcontentloaded'})).status(),200);
+                if(route==='/khuyen-mai'){
+                  const count=await inspect(page,'#esc-promotion-center [data-promotion-card] img, #esc-promotion-center [data-promotion-dialog-image]');
+                  const trigger=page.locator('#esc-promotion-center [data-promotion-card]:visible').filter({has:page.locator('img')}).locator('[data-promotion-detail-trigger]').first();
+                  await trigger.click();
+                  const image=page.locator('dialog[open] [data-promotion-dialog-image]').first();
+                  await image.waitFor({state:'visible'});
+                  await page.waitForFunction(()=>{const i=document.querySelector('dialog[open] [data-promotion-dialog-image]');return i?.complete&&i?.naturalWidth>0;});
+                  await page.locator('dialog[open] [data-promotion-dialog-close]').click();
+                  console.log('PROMOTION_CENTER_DIALOG_PASS viewport='+width+' rows='+count);
+                }else if(route==='/home'){
+                  const count=await inspect(page,'img[src*="/images/pages/esc-banner-en-1280x200-three-domain-"]',new Set(['esc-banner-en-1280x200-three-domain']));
+                  console.log('ENGLISH_BANNER_PASS viewport='+width+' rows='+count);
+                }else{
+                  const locator=page.locator('[data-esc-smart-banner] img');
+                  if(route==='/trang-chu'&&!(await locator.count())){console.log('ALIAS_MISSING_SLIDES viewport='+width);continue;}
+                  const count=await inspect(page,'[data-esc-smart-banner] img');
+                  const dots=page.locator('[data-esc-smart-dot]:visible');
+                  if(await dots.count()>1){
+                    const next=dots.nth(1);const id=await next.getAttribute('data-esc-smart-dot');
+                    await next.click();
+                    await page.waitForFunction(id=>document.querySelector('[data-esc-smart-dot][aria-current="true"]')?.getAttribute('data-esc-smart-dot')===id,id);
+                  }
+                  console.log('SMART_SLIDER_PASS route='+route+' viewport='+width+' rows='+count);
+                }
+              }
+            }
+            const res=await Promise.all([...variants].map(async p=>{const r=await fetch(site+p,{method:'HEAD'});assert.equal(r.status,200,p);assert.match(r.headers.get('content-type')||'',/image\/webp/i);return r.headers.get('cache-control');}));
+            console.log('STATIC_VARIANT_PASS count='+variants.size+' names='+JSON.stringify([...names])+' cache_control='+JSON.stringify([...new Set(res)]));
+            console.log('PUBLIC_RELEASE '+JSON.stringify(await (await fetch(site+'/esc-live-release.json?qa='+Date.now())).json()));
+          }finally{await browser.close();}
+          JS

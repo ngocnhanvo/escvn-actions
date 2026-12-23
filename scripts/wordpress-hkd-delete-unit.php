@@ -5,6 +5,14 @@ define('ARRAY_A', 'ARRAY_A');
 function esc_html($value) { return (string) $value; }
 function wp_die($message, $title = '', $args = array()) { throw new RuntimeException($message); }
 function expect($cond,$label) { if (!$cond) { fwrite(STDERR,"FAIL $label\n"); exit(1); } }
+class ESC_HKD_API {
+    public static $invalidations=0;
+    public static function invalidate_public_cache() {
+        global $wpdb;
+        expect(end($wpdb->log)==='COMMIT','invalidate only after commit');
+        self::$invalidations++;
+    }
+}
 class Hkd_Fixture_DB {
     public $prefix='wp_';
     public $last_error='';
@@ -76,6 +84,7 @@ $wpdb->simulate_error=false; $wpdb->simulate_commit_error=true;
 try{ESC_HKD_Admin_Transactions::delete_business('hkd-other');expect(false,'must reject commit error');}catch(RuntimeException $e){}
 expect($wpdb->businesses===$before,'commit error rollback');
 expect($wpdb->registrations===$history,'registrations unchanged after all fixtures');
+expect(ESC_HKD_API::$invalidations===1,'exactly one invalidation for successful delete; none after rollback');
 echo "HKD delete transaction fixtures PASS: target only, pending/demo/missing denied, errors rolled back, historical registrations preserved\n";
 
 // Keep the existing Step 5 pre-deploy QA entrypoint; run new fixtures in a separate PHP process.

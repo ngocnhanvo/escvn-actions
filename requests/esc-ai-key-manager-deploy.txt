@@ -1,2 +1,3 @@
-source_sha=82bd8f8bbda2892500efc5beabfc786ae14519a1
-reason=Enforce configured ESC Agent reception and response providers without legacy fallback
+source_sha=207150858cbb2916c5d98bb637e98f81bd5dcb9e
+mode=prompts_qa
+reason=Verify prompt regression before implementation

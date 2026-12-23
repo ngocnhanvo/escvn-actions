@@ -7,9 +7,20 @@ try{
  const marker=await initial.request.get(base+'/esc-release.json',{headers:{'cache-control':'no-cache'}});
  assert(marker.ok()&&(await marker.json()).commit===sha,'Production source mismatch');
  const wp=await initial.request.get('https://admin.esc.vn/wp-json/esc-agent/v1/public-branding',{headers:{'cache-control':'no-cache'}});
- const api=await initial.request.get(base+'/api/agent/public-config',{headers:{'cache-control':'no-cache'}});
- assert(wp.ok()&&api.ok(),'Public branding API failed');
- const live=await api.json(),source=await wp.json();
+ assert(wp.ok(),'WordPress branding endpoint HTTP '+wp.status());
+ const source=await wp.json();
+ await initial.goto(base+'/?branding-readback='+Date.now(),{waitUntil:'domcontentloaded',timeout:45000});
+ const result=await initial.evaluate(async()=>{
+   let error='';
+   for(let attempt=0;attempt<3;attempt++){
+     try{const r=await fetch('/api/agent/public-config',{cache:'no-store'});return {status:r.status,data:await r.json()};}
+     catch(e){error=String(e);await new Promise(r=>setTimeout(r,500));}
+   }
+   return {error};
+ });
+ assert(result.status===200,'Public config browser fetch failed: '+JSON.stringify(result));
+ const live=result.data;
+ console.log('BRANDING_PUBLIC_REST_READBACK status='+result.status+' has_branding='+Boolean(live.branding));
  assert(JSON.stringify(live.branding)===JSON.stringify(source),'Public Astro configuration differs from WordPress');
  const custom={avatar:base+'/tool/avatar-agent.webp?branding-qa=1',vi:{title:'QA Agent tiếng Việt',launcher:'QA Mở trò chuyện',greeting:'Xin chào QA!'},en:{title:'QA Agent English',launcher:'QA Open chat',greeting:'Hello QA!'}};
  async function native(locale,config,intercept){

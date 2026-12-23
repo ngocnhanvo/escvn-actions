@@ -12,13 +12,13 @@ async function verify(width,height){
   const response=await page.goto(site,{waitUntil:'domcontentloaded',timeout:45000});
   assert.equal(response?.status(),200);
   await page.locator('#mv').waitFor({state:'visible',timeout:25000});
-  assert(await page.evaluate(()=>typeof readOnce==='function'&&typeof loadGoongSdk==='function'&&typeof sharedPoints==='function'),'optimized source marker not live');
+  assert(await page.evaluate(()=>typeof readOnce==='function'&&typeof loadGoongSdk==='function'&&typeof sharedPoints==='function'&&typeof prepareInitialPoints==='function'),'optimized source marker not live');
   await page.waitForFunction(()=>typeof MAP!=='undefined'&&MAP&&document.querySelector('#map')?.dataset.hkdMapProvider==='goong',null,{timeout:30000});
   await page.waitForFunction(()=>typeof S!=='undefined'&&S.ext&&document.querySelector('#busy')?.hidden&&performance.getEntriesByType('resource').some(r=>r.name.includes('/esc-hkd/v1/map/points')),null,{timeout:30000});
   const metrics=await page.evaluate(()=>{
    const first=performance.getEntriesByType('navigation')[0];
    const names=['meta','map-config','map/extent','map/points','businesses'];
-   const req=performance.getEntriesByType('resource').filter(r=>r.name.includes('/esc-hkd/v1/')).map(r=>({endpoint:new URL(r.name).pathname.split('/esc-hkd/v1/')[1],start:Math.round(r.startTime),end:Math.round(r.responseEnd),duration:Math.round(r.duration)})).filter(r=>names.includes(r.endpoint));
+   const req=performance.getEntriesByType('resource').filter(r=>r.name.includes('/esc-hkd/v1/')).map(r=>({endpoint:new URL(r.name).pathname.split('/esc-hkd/v1/')[1],start:Math.round(r.startTime),end:Math.round(r.responseEnd),duration:Math.round(r.duration),bounded:new URL(r.name).searchParams.has('bbox')})).filter(r=>names.includes(r.endpoint));
    return{readyMs:Math.round(performance.now()),ttfbMs:Math.round(first.responseStart),domMs:Math.round(first.domContentLoadedEventEnd),requests:req,pointCount:S.pts.length,total:S.vp.total,overflow:document.documentElement.scrollWidth>innerWidth+4,mapHeight:document.querySelector('#mv').getBoundingClientRect().height,viewport:innerHeight}
   });
   assert(metrics.mapHeight>height*.65&&!metrics.overflow,'responsive map layout');

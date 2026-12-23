@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-php
-          ref: c5831bb63ec7ebef55cd284af143844d26175da0
+          ref: beceef98d0f1b7c5ca1e100c6b06c658ce2626e0
           token: ${{ secrets.SOURCE_REPO_PAT }}
           persist-credentials: false
       - name: Verify promotion markup and scoped live build

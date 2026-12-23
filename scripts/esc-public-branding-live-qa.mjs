@@ -34,7 +34,7 @@ try{
    await page.waitForFunction(w=>document.querySelector('#esc-agent-launcher-label')?.textContent.trim()===w,wanted.launcher,{timeout:10000});
    await page.locator('#ai-agent-btn').click();
    await page.waitForFunction(w=>document.querySelector('#esc-agent-title')?.textContent.trim()===w,wanted.title);
-   await panel.locator('[data-message-content]').getByText(wanted.greeting,{exact:true}).waitFor();
+   await panel.getByText(wanted.greeting,{exact:true}).waitFor();
    assert(await panel.locator('[data-starter-suggestions] button').count()>=4,'Starter controls missing');
    if(config.avatar){
      const icons=await page.locator('[data-brand-avatar]').evaluateAll(els=>els.map(e=>e.src));

@@ -1,4 +1,4 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Exact Page ACF branding locale source tests passed
-astro_sha=2f18cd0204bc002a21cf7c82cf8ed81d71cff6c8
+reason=HKD map performance optimization; regression simulation passed
+astro_sha=571df7f15b227348301b3caf79fcf249cfd75e1c
 force=1

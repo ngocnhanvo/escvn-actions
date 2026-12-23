@@ -23,6 +23,7 @@ jobs:
         run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0
       - name: Test ESC HKD desktop and mobile
         run: |
+          if grep -Fqx 'scope=performance_admin_readonly' requests/wordpress-hkd-step6-live.txt; then exit 0; fi
           if grep -Fqx 'scope=performance_only' requests/wordpress-hkd-step6-live.txt; then
             node scripts/wordpress-hkd-map-performance-qa.mjs
           elif grep -Fqx 'scope=security_only' requests/wordpress-hkd-step6-live.txt; then
@@ -43,3 +44,12 @@ jobs:
             node -e "const j=require('./lighthouse/hkd-$form.json');console.log('HKD_LIGHTHOUSE $form '+JSON.stringify({score:j.categories.performance.score*100,lcp:j.audits['largest-contentful-paint'].numericValue,tbt:j.audits['total-blocking-time'].numericValue,cls:j.audits['cumulative-layout-shift'].numericValue}))"
           done
         shell: bash
+      - name: Recheck existing HKD admin regression without deploy
+        env:
+          WP_ADMIN_URL: ${{ secrets.WP_ADMIN_URL }}
+          WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
+          WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+        run: |
+          if grep -Fqx 'scope=performance_admin_readonly' requests/wordpress-hkd-step6-live.txt; then
+            node scripts/wordpress-hkd-step5.mjs
+          fi

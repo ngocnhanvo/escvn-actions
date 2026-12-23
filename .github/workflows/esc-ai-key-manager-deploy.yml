@@ -11,6 +11,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
+    outputs:
+      mode: ${{ steps.request.outputs.mode }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -38,11 +40,16 @@ jobs:
           sha=$(sed -n 's/^source_sha=//p' control/requests/esc-ai-key-manager-deploy.txt | tail -1 | tr -d '\r')
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
           echo "source_sha=$sha" >> "$GITHUB_OUTPUT"
+          mode=$(sed -n 's/^mode=//p' control/requests/esc-ai-key-manager-deploy.txt | tail -1 | tr -d '\r')
+          mode=${mode:-default}
+          [[ "$mode" == default || "$mode" == prompts_qa || "$mode" == public_prompts ]]
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
       - name: Checkout WordPress source
         uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-php
-          ref: master
+          ref: ${{ steps.request.outputs.mode == 'default' && 'master' || steps.request.outputs.source_sha }}
+          fetch-depth: 2
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: source
           persist-credentials: false
@@ -64,6 +71,7 @@ jobs:
           php wp-content/mu-plugins/tests/esc-llm-regression.php
           php wp-content/mu-plugins/tests/esc-ai-admin-agent-regression.php wp-content/mu-plugins/esc-ai-admin-agent.php
       - name: Publish ESC AI Admin Agent, Key Manager and LLM Profiles by authenticated FTPS and verify remote SHA-256
+        if: steps.request.outputs.mode == 'default'
         shell: bash
         env:
           WP_ADMIN_URL: ${{ secrets.WP_ADMIN_URL }}
@@ -194,7 +202,79 @@ jobs:
               try: ftp.quit()
               except ftplib.all_errors: ftp.close()
           PY
+      - name: Publish only public prompt manager with exact predecessor and rollback
+        if: steps.request.outputs.mode == 'public_prompts'
+        shell: bash
+        env:
+          WP_ADMIN_URL: ${{ secrets.WP_ADMIN_URL }}
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          ESC_FTPS_CA_PEM: ${{ secrets.ESC_FTPS_CA_PEM }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import ftplib, hashlib, os, re, ssl, subprocess, io, http.client
+          from pathlib import Path
+          from urllib.parse import urlsplit
+          admin = urlsplit(os.environ['WP_ADMIN_URL'])
+          assert admin.scheme=='https' and admin.hostname=='admin.esc.vn' and not admin.username and not admin.password and admin.port in (None,443)
+          server=os.environ['FTP_SERVER'].strip()
+          assert re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.-]*',server)
+          name='esc-zz-agent-llm-manager.php'
+          path='wp-content/mu-plugins/'+name
+          changed=subprocess.check_output(['git','-C','source','diff','--name-only','HEAD^','HEAD'],text=True).splitlines()
+          assert changed==[path], 'Unexpected source scope'
+          previous=subprocess.check_output(['git','-C','source','show','HEAD^:'+path])
+          target=Path('source',path).read_bytes()
+          def sha(data): return hashlib.sha256(data).hexdigest()
+          ctx=ssl.create_default_context()
+          ctx.minimum_version=ssl.TLSVersion.TLSv1_2
+          if os.environ.get('ESC_FTPS_CA_PEM'): ctx.load_verify_locations(cadata=os.environ['ESC_FTPS_CA_PEM'])
+          stage='.esc-public-prompts-'+os.environ['GITHUB_RUN_ID']+'.pending'
+          backup=stage+'.previous'
+          ftp=ftplib.FTP_TLS(context=ctx,timeout=25)
+          def remote(n):
+              h=hashlib.sha256()
+              ftp.retrbinary('RETR '+n,h.update,blocksize=262144)
+              return h.hexdigest()
+          def health():
+              c=http.client.HTTPSConnection('admin.esc.vn',timeout=15)
+              try:
+                  c.request('GET','/wp-admin/',headers={'Cache-Control':'no-cache'})
+                  assert c.getresponse().status in (200,301,302,303), 'WordPress health failed'
+              finally: c.close()
+          moved=False
+          try:
+              health()
+              ftp.connect(server,21);ftp.login(os.environ['FTP_USERNAME'],os.environ['FTP_PASSWORD']);ftp.prot_p();ftp.set_pasv(True)
+              ftp.cwd('/domains/admin.esc.vn/public_html/wp-content/mu-plugins');ftp.voidcmd('TYPE I')
+              current=remote(name)
+              assert current in (sha(previous),sha(target)), 'Live manager differs from approved predecessor'
+              if current!=sha(target):
+                  ftp.storbinary('STOR '+stage,io.BytesIO(target))
+                  assert remote(stage)==sha(target), 'Staging checksum mismatch'
+                  ftp.rename(name,backup);moved=True
+                  ftp.rename(stage,name)
+              assert remote(name)==sha(target),'Production checksum mismatch'
+              health()
+              if moved: ftp.delete(backup);moved=False
+              print('ESC_PUBLIC_PROMPTS_FTPS_PASS files=1 sha_prefix='+sha(target)[:12])
+          except Exception:
+              if moved:
+                  try: ftp.delete(name)
+                  except ftplib.error_perm: pass
+                  ftp.rename(backup,name)
+                  assert remote(name)==sha(previous),'Rollback checksum mismatch'
+              raise
+          finally:
+              try: ftp.delete(stage)
+              except ftplib.all_errors: pass
+              try: ftp.quit()
+              except ftplib.all_errors: ftp.close()
+          PY
       - name: Verify admin responds without a PHP fatal error
+        if: steps.request.outputs.mode != 'prompts_qa'
         shell: bash
         run: |
           set -euo pipefail
@@ -206,6 +286,7 @@ jobs:
 
   qa:
     needs: deploy
+    if: needs.deploy.outputs.mode == 'default'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     container:
@@ -230,3 +311,25 @@ jobs:
           test -n "$WP_ADMIN_USERNAME"
           test -n "$WP_ADMIN_PASSWORD"
           node scripts/wordpress-ai-admin-agent-qa.mjs
+
+  prompt_browser:
+    needs: deploy
+    if: needs.deploy.outputs.mode == 'public_prompts'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0
+      - name: Verify actual public prompts form and unchanged save
+        env:
+          WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
+          WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+        run: node scripts/esc-public-prompts-browser-qa.mjs

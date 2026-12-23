@@ -24,7 +24,9 @@ jobs:
       - name: Test ESC HKD desktop and mobile
         run: |
           if grep -Fqx 'scope=performance_admin_readonly' requests/wordpress-hkd-step6-live.txt; then exit 0; fi
-          if grep -Fqx 'scope=performance_only' requests/wordpress-hkd-step6-live.txt; then
+          if grep -Fqx 'scope=share_only' requests/wordpress-hkd-step6-live.txt; then
+            HKD_SHARE_QA=1 node scripts/wordpress-hkd-map-performance-qa.mjs
+          elif grep -Fqx 'scope=performance_only' requests/wordpress-hkd-step6-live.txt; then
             node scripts/wordpress-hkd-map-performance-qa.mjs
           elif grep -Fqx 'scope=security_only' requests/wordpress-hkd-step6-live.txt; then
             node scripts/wordpress-hkd-security-live.mjs

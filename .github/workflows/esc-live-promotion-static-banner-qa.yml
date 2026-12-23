@@ -1,0 +1,26 @@
+name: ESC promotion static banner regression
+on:
+  push:
+    branches: ['qa/live-promotion-static-banner-20261223']
+    paths: ['.github/workflows/esc-live-promotion-static-banner-qa.yml']
+permissions:
+  contents: read
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-php
+          ref: c5831bb63ec7ebef55cd284af143844d26175da0
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          persist-credentials: false
+      - name: Verify promotion markup and scoped live build
+        run: |
+          php -r 'exit(function_exists("imagewebp")?0:1);'
+          php -l wp-content/plugins/github-trigger/esc-live-publish.php
+          php -l wp-content/plugins/github-trigger/esc-live-worker.php
+          php wp-content/plugins/github-trigger/tests/esc-live-banner-regression.php
+          php tests/esc-live-port-test.php
+          php tests/esc-delta-regression.php

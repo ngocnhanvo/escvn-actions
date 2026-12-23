@@ -1,5 +1,5 @@
 step=6
-scope=performance_only
-deploy_run=51285769809
-astro_sha=f58c12e064694c964c2d1c3470c0ec68c81def3f
-attempt=hkd-performance-prefetch-v2-20261223
+scope=share_only
+deploy_run=51294750621
+astro_sha=5aa9b0e953c9ee5e75de029c2b12d8be76a267d1
+attempt=hkd-share-location-20261223

@@ -1,4 +1,4 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Prefetch completed initial HKD points after live timing
-astro_sha=f58c12e064694c964c2d1c3470c0ec68c81def3f
+reason=Share direct HKD location links
+astro_sha=5aa9b0e953c9ee5e75de029c2b12d8be76a267d1
 force=1

@@ -80,6 +80,7 @@ try{
     deleteTitle:r.querySelector('.esc-hkd-delete')?.getAttribute('aria-label'),
     editIcon:!!r.querySelector('.esc-hkd-edit .dashicons-edit'),deleteIcon:!!r.querySelector('.esc-hkd-delete .dashicons-trash'),
     unframed:[...r.querySelectorAll('.esc-hkd-action')].every(a=>{const css=getComputedStyle(a);return !a.classList.contains('button')&&css.borderTopWidth==='0px'&&css.borderRightWidth==='0px'&&css.backgroundColor==='rgba(0, 0, 0, 0)'&&css.boxShadow==='none';}),
+    shareUrl:r.querySelector('.esc-hkd-copy')?.dataset.hkdShareUrl,shareDisabled:r.querySelector('.esc-hkd-copy')?.disabled,shareIcon:!!r.querySelector('.esc-hkd-copy .dashicons-admin-links'),shareLabel:r.querySelector('.esc-hkd-copy')?.getAttribute('aria-label'),
     status:r.querySelector('.esc-hkd-list-status')?.dataset.status,
     badgeColor:getComputedStyle(r.querySelector('.esc-hkd-list-status')).backgroundColor,
   })));
@@ -89,6 +90,10 @@ try{
     if(r.cells.length!==6||!r.editIcon||!r.deleteIcon||!r.unframed||r.cells[5]!==''||!r.editTitle||!r.deleteTitle||!r.del)throw Error('Icon-only accessible action controls incomplete');
     const editUrl=new URL(r.edit),delUrl=new URL(r.del);
     const id=editUrl.searchParams.get('id');
+    if(!r.shareIcon||!r.shareLabel)throw Error('Accessible HKD copy link icon missing');
+    const expectedShare='https://esc.vn/ban-do-ho-kinh-doanh/#map-hkd-'+encodeURIComponent(id);
+    if(r.status==='published'&&(r.shareDisabled||r.shareUrl!==expectedShare))throw Error('Public share URL incorrect');
+    if(r.status!=='published'&&(!r.shareDisabled||r.shareUrl!==''))throw Error('Non-public share action exposed');
     if(!id||delUrl.searchParams.get('id')!==id||delUrl.searchParams.get('confirm_delete')!=='1'||editUrl.origin!==origin||delUrl.origin!==origin)throw Error('Action URLs not scoped to row');
     const province=before.provinces.find(p=>p.name===r.cells[2]);
     const industry=before.industries.find(p=>p.name===r.cells[1]);
@@ -107,6 +112,15 @@ try{
   console.log('HKD list columns, Vietnamese taxonomy, status badges and borderless accessible edit/delete icons PASS; visible rows='+rows.length);
 
 
+  const shareRow=rows.find(r=>r.status==='published');
+  if(shareRow){
+    await ctx.grantPermissions(['clipboard-read','clipboard-write'],{origin:new URL(page.url()).origin});
+    const copy=table.locator('button.esc-hkd-copy:not([disabled])').first();
+    await copy.click();
+    await page.waitForFunction(()=>document.querySelector('#esc-hkd-copy-status')?.textContent.includes('Đã sao chép'),null,{timeout:8000});
+    if(await page.evaluate(()=>navigator.clipboard.readText())!==shareRow.shareUrl)throw Error('Admin clipboard URL mismatch');
+    console.log('HKD_ADMIN_SHARE_LINK_PASS published icons, exact ID clipboard and hidden guard');
+  }
   const filters=page.locator('#esc-hkd-business-filters');
   const filterQ=filters.locator('#esc-hkd-filter-hkd_q');
   const filterIndustry=filters.locator('#esc-hkd-filter-hkd_industry');

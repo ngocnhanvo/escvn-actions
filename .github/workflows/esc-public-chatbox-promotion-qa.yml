@@ -29,6 +29,11 @@ jobs:
           node-version: '24'
       - name: Install matching Playwright driver
         run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0
+      - id: mode
+        run: |
+          mode=$(sed -n 's/^mode=//p' requests/esc-chatbox-promotion-qa.txt | tail -1)
+          [[ -z "$mode" || "$mode" == branding ]]
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
       - name: Read expected production source SHA
         shell: bash
         run: |
@@ -37,6 +42,12 @@ jobs:
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
           echo "ESC_EXPECTED_SHA=$sha" >> "$GITHUB_ENV"
       - name: Verify production chatbox promotion CTA
+        if: steps.mode.outputs.mode != 'branding'
         run: node scripts/esc-public-chatbox-promotion-qa.mjs
+        env:
+          ESC_EXPECTED_SHA: ${{ env.ESC_EXPECTED_SHA }}
+      - name: Verify production chatbot identity and both locales
+        if: steps.mode.outputs.mode == 'branding'
+        run: node scripts/esc-public-branding-live-qa.mjs
         env:
           ESC_EXPECTED_SHA: ${{ env.ESC_EXPECTED_SHA }}

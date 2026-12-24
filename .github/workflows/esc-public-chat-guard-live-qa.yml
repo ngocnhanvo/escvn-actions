@@ -1,0 +1,127 @@
+name: ESC public chat guard production QA
+on:
+  push:
+    branches: [main]
+    paths: [requests/esc-public-chat-guard-live-qa.txt]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-astro
+          ref: 1d3830ba7b8b54ec751869d469cf25fef89a9be4
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          path: astro
+          persist-credentials: false
+          sparse-checkout: public/agent/chat-runtime.js
+          sparse-checkout-cone-mode: false
+      - name: Verify immutable runtime and public REST/SSE guards without model calls
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib,json,urllib.request,urllib.error,uuid
+          from pathlib import Path
+          base='https://esc.vn/'
+          def get(path):
+              with urllib.request.urlopen(base+path,timeout=20) as r:return r.read()
+          release=json.loads(get('esc-release.json'))
+          assert release['commit']=='1d3830ba7b8b54ec751869d469cf25fef89a9be4', 'live source marker mismatch'
+          assert hashlib.sha256(get('agent/chat-runtime.js?guardqa=1d3830ba7b8b54ec751869d469cf25fef89a9be4')).digest()==hashlib.sha256(Path('astro/public/agent/chat-runtime.js').read_bytes()).digest()
+          print('ESC_GUARD_RUNTIME_SHA=PASS')
+          def post(path, payload):
+              req=urllib.request.Request(base+path,data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'})
+              try:
+                  with urllib.request.urlopen(req,timeout=25) as r:return r.status,r.read().decode('utf-8')
+              except urllib.error.HTTPError as e:return e.code,e.read().decode('utf-8')
+          data={'message':'viết code '+'z'*40,'sessionId':'qa_guard_'+uuid.uuid4().hex,'locale':'vi'}
+          status,answer=post('api/agent/chat',data)
+          assert status==200 and 'Tin nhắn không phù hợp' in json.loads(answer)['reply']
+          data['turnId']='qa_guard_stream'
+          status,answer=post('api/agent/chat-stream',data)
+          assert status==200 and 'event: done' in answer and 'Tin nhắn không phù hợp' in answer
+          status,_=post('api/agent/chat',{'message':{'bad':'type'},'sessionId':'qa_guard_invalid'})
+          assert status==400
+          print('ESC_GUARD_REST_SSE_SPAM_AND_VALIDATION=PASS no_model_inference')
+          PY
+      - name: Read only aggregate guard metrics in WordPress admin
+        env:
+          WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
+          WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os,re
+          from http.cookiejar import CookieJar
+          from urllib.parse import urlencode
+          from urllib.request import build_opener,HTTPCookieProcessor,Request
+          base='https://admin.esc.vn'
+          login=base+'/wp-login.php'
+          page=base+'/wp-admin/tools.php?page=esc-agent-conversations'
+          opener=build_opener(HTTPCookieProcessor(CookieJar()))
+          headers={'User-Agent':'ESC-QA-ReadOnly/1.0'}
+          with opener.open(Request(login,headers=headers),timeout=20) as r:r.read(100000)
+          body=urlencode({'log':os.environ['WP_ADMIN_USERNAME'],'pwd':os.environ['WP_ADMIN_PASSWORD'],'wp-submit':'Log In','redirect_to':page,'testcookie':'1'}).encode()
+          with opener.open(Request(login,data=body,headers={**headers,'Content-Type':'application/x-www-form-urlencoded'}),timeout=20) as r:r.read(1024)
+          with opener.open(Request(page,headers=headers),timeout=20) as r:
+              assert r.url.split('/')[2]=='admin.esc.vn'
+              text=r.read(2000000).decode('utf-8','replace')
+          assert 'Hội thoại AI ESC' in text and 'Hôm nay (UTC):' in text and 'Chưa có số liệu Guard.' not in text
+          for label in ['Cache HIT','Cache MISS','Spam','Rate Limit','Quota Guard','Lượt gọi model','Lượt gọi tiết kiệm (ước tính)']:
+              m=re.search(re.escape(label)+r': (\d+)',text)
+              assert m,label
+              print('GUARD_METRIC '+label+'='+m.group(1))
+          print('ESC_GUARD_ADMIN_METRICS=PASS aggregate_only')
+          PY
+  browser:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.56.1-noble
+    timeout-minutes: 6
+    steps:
+      - run: npm install --no-audit --no-fund playwright@1.56.1
+      - name: Test both real widget shells with mocked challenge and no actual chat calls
+        run: |
+          node <<'JS'
+          const assert=require('node:assert/strict');
+          const {chromium}=require('playwright');
+          (async()=>{
+            const browser=await chromium.launch({headless:true});
+            try {
+              for(const native of [true,false]){
+                const page=await browser.newPage();
+                await page.addInitScript(()=>{
+                  window.turnstile={render(target,opts){
+                    const b=document.createElement('button');b.type='button';b.textContent='QA verify';b.onclick=()=>opts.callback('fake-qa-token');target.appendChild(b);return 'qa-widget';
+                  },remove(){}};
+                });
+                let calls=[];
+                const cors={'access-control-allow-origin':'https://member.esc.vn','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'content-type,accept'};
+                await page.route('**/api/agent/chat-stream',async route=>{
+                  if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
+                  const payload=route.request().postDataJSON();calls.push(payload);
+                  const result=calls.length===1?{reply:'Vui lòng xác minh',guardChallenge:true,actions:[],suggestions:[]}:{reply:'QA response confirmed',actions:[],suggestions:[]};
+                  return route.fulfill({status:200,headers:{...cors,'content-type':'text/event-stream'},body:'event: done\ndata: '+JSON.stringify(result)+'\n\n'});
+                });
+                await page.route('**/api/agent/chat',route=>route.abort());
+                await page.route('**/api/agent/progress?*',route=>route.fulfill({status:200,headers:{...cors,'content-type':'application/json'},body:'{}'}));
+                await page.route('**/api/agent/history?*',route=>route.fulfill({status:200,headers:{...cors,'content-type':'application/json'},body:'[]'}));
+                if(!native)await page.route('https://member.esc.vn/__esc_widget_public_probe__',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset=utf-8><body><script src="https://esc.vn/agent/embed.js?guardqa=1" data-state="chat"></script></body>'}));
+                await page.goto(native?'https://esc.vn/?guardqa=1':'https://member.esc.vn/__esc_widget_public_probe__',{waitUntil:'domcontentloaded',timeout:30000});
+                if(native){await page.locator('#widget-toggle').click({timeout:20000});await page.locator('#ai-agent-btn').click();}
+                const root=page.locator(native?'#ai-chat-box':'#esc-agent-embed');
+                const input=root.locator(native?'#chat-input':'.esc-input');
+                await input.fill('can you help me?',{timeout:20000});
+                await input.press('Enter');
+                await root.getByRole('button',{name:'QA verify',exact:true}).click({timeout:15000});
+                await root.getByText('QA response confirmed',{exact:true}).waitFor({timeout:15000});
+                assert.equal(calls.length,2);assert.equal(calls[1].guardCaptcha,'fake-qa-token');assert.equal(calls[0].sessionId,calls[1].sessionId);assert.equal(calls[0].message,calls[1].message);
+                console.log(native?'ESC_GUARD_NATIVE_CHALLENGE_UI=PASS':'ESC_GUARD_MEMBER_CHALLENGE_UI=PASS');
+                await page.close();
+              }
+            } finally {await browser.close();}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS

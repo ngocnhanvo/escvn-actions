@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-php
-          ref: ec30689848a3d61a5d7c7dfb1495a851dc608e71
+          ref: d1e6235ae5e4d29348e62ad131068d8f74f77aca
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: php
           persist-credentials: false
@@ -45,7 +45,7 @@ jobs:
         working-directory: php
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "ec30689848a3d61a5d7c7dfb1495a851dc608e71"
+          test "$(git rev-parse HEAD)" = "d1e6235ae5e4d29348e62ad131068d8f74f77aca"
           php -m
           for file in wp-content/mu-plugins/esc-agent.php wp-content/mu-plugins/esc-zz-agent-{llm-manager,conversations}.php wp-content/mu-plugins/esc-agent/src/Core/{Agent,ConversationAudit,PublicChatGuard}.php wp-content/mu-plugins/tests/esc-public-chat-guard-regression.php; do php -l "$file"; done
           for name in esc-agent-conversation-admin-regression esc-domain-agent-regression esc-rag-regression esc-agent-contextual-suggestions-regression esc-product-spec-extractor-regression esc-product-detail-lookup-regression esc-promotion-skill-regression esc-rag-tablepress-addon-regression esc-llm-regression esc-public-chat-guard-regression; do php "wp-content/mu-plugins/tests/$name.php"; done
@@ -86,7 +86,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-php
-          ref: 9dac48460cc09c861dcdc998c8fb91c9fe93b191
+          ref: ec30689848a3d61a5d7c7dfb1495a851dc608e71
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: baseline
           persist-credentials: false
@@ -94,6 +94,7 @@ jobs:
             wp-content/mu-plugins/esc-agent.php
             wp-content/mu-plugins/esc-agent/src/Core/Agent.php
             wp-content/mu-plugins/esc-agent/src/Core/ConversationAudit.php
+            wp-content/mu-plugins/esc-agent/src/Core/PublicChatGuard.php
             wp-content/mu-plugins/esc-zz-agent-llm-manager.php
             wp-content/mu-plugins/esc-zz-agent-conversations.php
           sparse-checkout-cone-mode: false

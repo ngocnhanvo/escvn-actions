@@ -12,13 +12,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-astro
-          ref: 8270a04989188d823671318b5aecf1a503aed4d9
+          ref: 8e14609461e9785ad518f5dc85e7977aa2f329ad
           token: ${{secrets.SOURCE_REPO_PAT}}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node --test tests/esc-page-live-edits.test.mjs tests/esc-live-runtime.test.mjs
+      - run: |
+          node --check scripts/esc-live-integration.mjs
+          node --test tests/esc-page-live-edits.test.mjs tests/esc-live-runtime.test.mjs
   php:
     runs-on: ubuntu-24.04
     steps:

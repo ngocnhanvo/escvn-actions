@@ -59,5 +59,7 @@ jobs:
               assert isinstance(rows,list),'Unexpected Page logs response'
               matching=[p for p in rows if int(p.get('id',0))==id and p.get('action')=='modify' and isinstance(p.get('page'),dict)]
               assert len(matching)==1,'Applied Page handoff absent'
+              assert matching[0].get('date')=='' and not matching[0].get('revision'),'Page journal revision not acknowledged'
+              print('PAGE_EVENT_ACK_PASS synthetic_handoff_only',flush=True)
               print('PAGE_FULL_BUILD_HANDOFF_PASS format='+('combined' if isinstance(result,dict) else 'legacy'),flush=True)
           PY

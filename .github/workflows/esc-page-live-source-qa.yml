@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-astro
-          ref: a04eeb943fa1f0b3cb6cbd93eb5a86373ee7be02
+          ref: 8270a04989188d823671318b5aecf1a503aed4d9
           token: ${{secrets.SOURCE_REPO_PAT}}
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -25,7 +25,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-php
-          ref: 35db98bec715c6cc2e76e8e9e8a4fa53842384fe
+          ref: 96b2ed265900f7eef20dcce1e7b7ca58d9715391
           token: ${{secrets.SOURCE_REPO_PAT}}
           persist-credentials: false
-      - run: php tests/esc-page-live-edit-test.php
+      - run: |
+          php -l wp-content/plugins/github-trigger/esc-live-worker.php
+          php -l wp-content/plugins/github-trigger/esc-live-publish.php
+          php -l wp-content/plugins/github-trigger/esc-live-spool.php
+          php -l wp-content/plugins/github-trigger/pages/endpoint.php
+          php tests/esc-page-live-edit-test.php
+          php tests/esc-live-port-test.php
+          php tests/esc-delta-regression.php
+          php wp-content/plugins/github-trigger/tests/esc-live-banner-regression.php

@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Publish verified native promotion table split 4 featured and 5 regular; rebuild direct mount manifest
-astro_sha=abd546e0757ccb6580c456fdf8a31f376987ff51
-source_qa=51500431436
+reason=Publish verified Visual Builder delete-target red preview without changing sort or CMS writes
+astro_sha=44f4ce2007a5dae9f4f49a4cf3e12c3ae5ecca9b
+source_qa=51615422894
 force=1

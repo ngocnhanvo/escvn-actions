@@ -31,7 +31,7 @@ jobs:
           scope=$(sed -n 's/^scope=//p' requests/esc-agent-rag-deploy.txt | tail -1 | tr -d '\r')
           [[ -z "$scope" || "$scope" == "agent-pr1" || "$scope" == "agent-chat-guard" || "$scope" == "agent-chat-guard-fix" || "$scope" == "agent-chat-guard-storage-fix" ]]
           base=$(sed -n 's/^base_sha=//p' requests/esc-agent-rag-deploy.txt | tail -1 | tr -d '\r')
-          if [[ "$scope" == "agent-chat-guard" || "$scope" == "agent-chat-guard-fix" ]]; then [[ "$base" =~ ^[a-f0-9]{40}$ ]]; fi
+          if [[ "$scope" == "agent-chat-guard" || "$scope" == "agent-chat-guard-fix" || "$scope" == "agent-chat-guard-storage-fix" ]]; then [[ "$base" =~ ^[a-f0-9]{40}$ ]]; fi
           echo "base=$base" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "scope=$scope" >> "$GITHUB_OUTPUT"

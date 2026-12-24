@@ -1,0 +1,47 @@
+name: ESC split promotion tables regression
+on:
+  push:
+    branches: [qa/split-promotion-tables-20261224]
+    paths: ['.github/workflows/esc-split-promotion-qa.yml']
+permissions:
+  contents: read
+jobs:
+  astro:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-astro
+          ref: fb84103f53f2718c061dcdc51055ae4a227b1183
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tests/esc-live-promotion-split.test.mjs
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm exec vitest run src/lib/promotions
+      - run: node --test tests/esc-live-runtime.test.mjs tests/esc-live-promotion-alias.test.mjs
+  php:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-php
+          ref: f5e8e367429bea5971496cee970f6fb8b4a3b39c
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          persist-credentials: false
+          sparse-checkout: |
+            wp-content/plugins/github-trigger
+            wp-content/plugins/esc-visual-builder
+            wp-includes
+          sparse-checkout-cone-mode: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: gd
+      - run: php wp-content/plugins/github-trigger/tests/esc-live-banner-regression.php
+      - run: php wp-content/plugins/esc-visual-builder/tests/site-config.test.php

@@ -120,8 +120,9 @@ class Hkd_Reg_Fixture_DB {
     }
     public function delete($table,$where,$format){
         expect($table==='wp_hkd_registrations'&&count($where)===2&&isset($where['id'],$where['status']),'only exact registration and status');
-        if($this->fail_delete){$this->last_error='delete failure';return false;}
-        $id=$where['id'];if(($this->registrations[$id]['status']??'')!==$where['status'])return 0;
+        $id=$where['id'];
+        if($this->fail_delete===true||$this->fail_delete===$id){$this->last_error='delete failure';return false;}
+        if(($this->registrations[$id]['status']??'')!==$where['status'])return 0;
         unset($this->registrations[$id]);return 1;
     }
 }
@@ -150,6 +151,33 @@ foreach(array('fail_delete','fail_commit') as $flag){
 }
 expect($wpdb->businesses===$businesses&&ESC_HKD_API::$invalidations===$invalidations,'no public effect');
 echo "HKD registration delete fixtures PASS: all statuses, stale/missing guards, rollback, exact metadata and no business writes\n";
+
+// Isolated batch fixtures: failure after one delete rolls the whole batch back, and no unrelated options change.
+$wpdb=new Hkd_Reg_Fixture_DB();
+$options=array();
+foreach($wpdb->registrations as $id=>$row)foreach(array('reg','flag','review') as $key)$options['esc_hkd_security_'.$key.'_'.$id]=1;
+$before=$wpdb->registrations;$meta=$options;$businesses=$wpdb->businesses;
+$batch=array(array('id'=>'reg-pending','status'=>'pending'),array('id'=>'reg-approved','status'=>'approved'));
+foreach(array(
+    array(array('id'=>'reg-approved','status'=>'approved'),array('id'=>'reg-pending','status'=>'rejected')),
+    array(array('id'=>'reg-approved','status'=>'approved'),array('id'=>'reg-missing','status'=>'pending')),
+    array(array('id'=>'reg-approved','status'=>'approved'),array('id'=>'reg-approved','status'=>'approved'))
+) as $bad){
+    $denied=false; try { ESC_HKD_Admin_Transactions::bulk_delete_registrations($bad); } catch(RuntimeException $e) { $denied=true; }
+    expect($denied&&$wpdb->registrations===$before&&$options===$meta,'batch stale/missing/duplicate ID rejected with no mutation');
+}
+$wpdb->fail_delete='reg-pending'; // alphabetically second target, after reg-approved was removed
+$denied=false;try{ESC_HKD_Admin_Transactions::bulk_delete_registrations($batch);}catch(RuntimeException $e){$denied=true;}
+expect($denied&&end($wpdb->log)==='ROLLBACK'&&$wpdb->registrations===$before&&$options===$meta,'second delete failure atomically rolls back first');
+$wpdb->fail_delete=false;
+$wpdb->fail_commit=true;
+$denied=false;try{ESC_HKD_Admin_Transactions::bulk_delete_registrations($batch);}catch(RuntimeException $e){$denied=true;}
+expect($denied&&$wpdb->registrations===$before&&$options===$meta,'batch commit failure rolls back every target');
+$wpdb->fail_commit=false;
+expect(ESC_HKD_Admin_Transactions::bulk_delete_registrations($batch)===2,'batch returns exact deletion count');
+foreach($batch as $target){$id=$target['id'];unset($before[$id]);foreach(array('reg','flag','review') as $key)unset($meta['esc_hkd_security_'.$key.'_'.$id]);}
+expect($wpdb->registrations===$before&&$options===$meta&&$wpdb->businesses===$businesses&&ESC_HKD_API::$invalidations===$invalidations,'only selected mixed statuses and metadata removed; no public effect');
+echo "HKD_BULK_REGISTRATION_DELETE_PASS fixture-only atomic batch, exact mixed statuses, stale/missing/duplicate denial, rollback and no public changes\n";
 
 // Keep the existing Step 5 pre-deploy QA entrypoint; run new fixtures in a separate PHP process.
 passthru(escapeshellarg(PHP_BINARY).' '.escapeshellarg(__DIR__.'/wordpress-hkd-import-unit.php').' '.escapeshellarg($argv[1]),$status);

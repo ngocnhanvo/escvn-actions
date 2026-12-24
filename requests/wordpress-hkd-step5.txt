@@ -1,4 +1,4 @@
 step=5
 scope=admin_management
-source_sha=9dac48460cc09c861dcdc998c8fb91c9fe93b191
-qa_revision=registration_import_response
+source_sha=7d4ae85e14f0fde26ed8f4d5e5025ab1ec9569fd
+qa_revision=registration_bulk_actions

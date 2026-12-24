@@ -267,7 +267,14 @@ try{
     if(observed!==Math.min(30,counts[key]))throw Error('Registration view count/filter mismatch: '+key+' expected='+Math.min(30,counts[key])+' actual='+observed);
     if(key==='all'&&!await regTable.locator('thead').getByText('Trạng thái',{exact:true}).isVisible())throw Error('Mixed status rows lack status column');
     if(key==='flagged'&&new URL(page.url()).searchParams.get('risk')!=='flagged')throw Error('Risk filter lost');
-    if(key!=='flagged'&&await page.locator('#esc-hkd-bulk-review').count())throw Error('Bulk approval exposed outside pending list');
+    const form=page.locator('#esc-hkd-bulk-review');
+    if(await form.locator('.esc-hkd-select-row').count()!==observed)throw Error('Bulk selection not available for every row: '+key);
+    for(const pos of ['top','bottom']){
+      const menu=form.locator('#esc-hkd-bulk-action-'+pos);
+      const choices=await menu.locator('option').evaluateAll(options=>options.map(o=>o.value));
+      const expected=(key==='all'||key==='flagged')?['','approve','delete']:['','delete'];
+      if(JSON.stringify(choices)!==JSON.stringify(expected))throw Error('Incorrect bulk action choices: '+key);
+    }
   }
   await visitRegView('pending');
   const regActions=await regTable.locator('tbody tr:has(a.esc-hkd-registration-view)').evaluateAll(rows=>rows.map(row=>{
@@ -337,22 +344,58 @@ try{
   const boxes=bulk.locator('.esc-hkd-select-row');
   const totalBoxes=await boxes.count();
   const selected=bulk.locator('#esc-hkd-selected-count');
-  const approve=bulk.locator('#esc-hkd-bulk-submit');
-  if(!await approve.isDisabled()||!(await selected.innerText()).includes('0'))throw Error('Bulk initial state wrong');
+  const applyTop=bulk.locator('#esc-hkd-bulk-submit-top'),applyBottom=bulk.locator('#esc-hkd-bulk-submit-bottom');
+  const menuTop=bulk.locator('#esc-hkd-bulk-action-top'),menuBottom=bulk.locator('#esc-hkd-bulk-action-bottom');
+  const selectTop=bulk.locator('#esc-hkd-select-page'),selectBottom=bulk.locator('#esc-hkd-select-page-bottom');
+  if(!await applyTop.isDisabled()||!await applyBottom.isDisabled()||!(await selected.innerText()).includes('0'))throw Error('Bulk initial state wrong');
+  if(!await bulk.locator('input[name=_wpnonce]').inputValue())throw Error('Bulk preparation lacks nonce');
   if(totalBoxes){
-    await bulk.locator('#esc-hkd-select-page').check();
-    if(await bulk.locator('.esc-hkd-select-row:checked').count()!==totalBoxes||await approve.isDisabled())throw Error('Select all failed');
+    await menuTop.selectOption('delete');
+    if(await menuBottom.inputValue()!=='delete'||!await applyTop.isDisabled())throw Error('Dropdown synchronization or no-selection guard failed');
+    await selectBottom.check();
+    if(await bulk.locator('.esc-hkd-select-row:checked').count()!==totalBoxes||await applyTop.isDisabled()||!await selectTop.isChecked())throw Error('Select all failed');
     await boxes.first().uncheck();
     if(await bulk.locator('.esc-hkd-select-row:checked').count()!==totalBoxes-1)throw Error('Deselect row failed');
-    if(totalBoxes>1)await bulk.locator('#esc-hkd-select-page').click();
-    if(await bulk.locator('.esc-hkd-select-row:checked').count())await bulk.locator('#esc-hkd-select-page').uncheck();
-    if(!await approve.isDisabled())throw Error('Bulk clear failed');
-  }else if(!await bulk.locator('#esc-hkd-select-page').isDisabled())throw Error('Select all should be disabled on empty list');
-  if(!await bulk.locator('input[name=manual_confirm]').count()||!await bulk.locator('input[name=_wpnonce]').inputValue())throw Error('Bulk lacks confirmation/nonce');
+    if(totalBoxes>1)await selectTop.check();
+    if(await selectTop.isChecked())await selectTop.uncheck();
+    if(await bulk.locator('.esc-hkd-select-row:checked').count()||!await applyTop.isDisabled())throw Error('Bulk clear failed');
+    // Confirm exact selected IDs without submitting either destructive action.
+    const checkConfirmation=async (mode,expected)=>{
+      const confirmation=page.locator('#esc-hkd-bulk-confirmation');
+      await confirmation.waitFor({state:'visible',timeout:30000});
+      if(await confirmation.locator('input[name=bulk_mode]').inputValue()!==mode||!await confirmation.locator('input[name=_wpnonce]').inputValue())throw Error('Bulk confirmation missing mode/nonce');
+      const actual=await confirmation.locator('input[name="registration_targets[]"]').evaluateAll(nodes=>nodes.map(n=>n.value.split(':')[0]).sort());
+      if(JSON.stringify(actual)!==JSON.stringify(expected.sort()))throw Error('Bulk confirmation target mismatch');
+      if(mode==='approve'&&(!await confirmation.locator('input[name=manual_confirm][required]').count()||!await confirmation.locator('input[name=review_note]').count()))throw Error('Bulk approval review guards missing');
+      if(mode==='delete'&&!await page.getByText('không thể khôi phục từ giao diện',{exact:false}).isVisible())throw Error('Bulk deletion warning missing');
+      await confirmation.getByRole('link',{name:'Hủy',exact:true}).click();
+      await regTable.waitFor({state:'visible'});
+      if(JSON.stringify(await ids())!==JSON.stringify(firstIds)||JSON.stringify(await getCounts())!==JSON.stringify(regCounts))throw Error('Cancel altered the live registration list');
+    };
+    const approvable=bulk.locator('.esc-hkd-select-row[data-approvable="1"]');
+    if(await approvable.count()){
+      await menuTop.selectOption('approve');
+      const n=Math.min(2,await approvable.count()),chosen=[];
+      for(let i=0;i<n;i++){await approvable.nth(i).check();chosen.push(await approvable.nth(i).inputValue());}
+      await applyTop.click();
+      await checkConfirmation('approve',chosen);
+    }
+    await menuBottom.selectOption('delete');
+    const chosen=[];
+    for(let i=0;i<Math.min(2,totalBoxes);i++){await boxes.nth(i).check();chosen.push(await boxes.nth(i).inputValue());}
+    await applyBottom.click();
+    await checkConfirmation('delete',chosen);
+  }else if(!await selectTop.isDisabled()||!await selectBottom.isDisabled())throw Error('Select all should be disabled on empty list');
+  const bulkGet=await ctx.request.get(path('/wp-admin/admin-post.php?action=esc_hkd_bulk_registration_apply'),{maxRedirects:0,timeout:30000});
+  if(bulkGet.status()!==400)throw Error('Bulk apply GET not denied');
+  const bulkNonce=await ctx.request.post(path('/wp-admin/admin-post.php'),{form:{action:'esc_hkd_bulk_registration_apply',bulk_mode:'delete','registration_targets[]':'reg-qa-not-a-record:pending',_wpnonce:'invalid'},maxRedirects:0,timeout:30000});
+  if(![400,403].includes(bulkNonce.status()))throw Error('Bulk apply nonce not denied');
   for(const action of ['esc_hkd_import','esc_hkd_bulk_approve']){
     const rejected=await ctx.request.post(path('/wp-admin/admin-post.php'),{form:{action,_wpnonce:'invalid'},maxRedirects:0,timeout:30000});
     if(![400,403].includes(rejected.status()))throw Error('HKD admin write did not reject invalid nonce: '+action);
   }
+  console.log('HKD_BULK_REGISTRATION_UI_PASS native top/bottom menus, all-row selection, exact confirmation/cancel, count unchanged, nonce and GET guards; no real approval or deletion');
+  if(!await importForm.isVisible())await importPanel.locator('summary').click();
   // Malformed file fails before any database insert; no actual business registration is created.
   await importForm.locator('input[type=file]').setInputFiles({name:'invalid.csv',mimeType:'text/csv',buffer:Buffer.from('unknown\ninvalid\n')});
   // URL is already status=pending before this POST, so URL matching alone can resolve too early.

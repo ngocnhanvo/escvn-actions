@@ -25,7 +25,7 @@ const enabled=row=>['1','true','yes','on'].includes(String(row.enabled??'').trim
 const tokenList=row=>String(row.category??'').toLowerCase().split(/[;,]/).map(x=>x.trim()).filter(Boolean);
 const scope='[data-promotion-part]';
 const browser=await chromium.launch({headless:true});
-const page=await browser.newPage({viewport:{width:1440,height:900},timezoneId:'Asia/Ho_Chi_Minh'});
+let page=await browser.newPage({viewport:{width:1440,height:900},timezoneId:'Asia/Ho_Chi_Minh'});
 async function go(url){let r=await page.goto(url,{waitUntil:'domcontentloaded',timeout:60000});assert.equal(r.status(),200,new URL(url).pathname);}
 async function center(viewport){
  await page.setViewportSize({width:viewport,height:900});
@@ -101,13 +101,14 @@ async function saveNative(id,i){
 }
 try{
  await center(1440);await center(390);
- await page.setViewportSize({width:1440,height:900});
+ await page.close();
+ page=await browser.newPage({viewport:{width:1440,height:900},timezoneId:'Asia/Ho_Chi_Minh'});
  await go(wp+'/wp-admin/');
  if(await page.locator('#user_login').isVisible()){
   await page.locator('#user_login').fill(process.env.WP_ADMIN_USERNAME);
   await page.locator('#user_pass').fill(process.env.WP_ADMIN_PASSWORD);
   if(await page.locator('#loginform input[type="number"],#loginform input[name*="captcha" i],#loginform input[id*="captcha" i],#loginform input[name*="math" i]').count())throw Error('Unexpected login challenge');
-  await Promise.all([page.waitForURL(u=>u.origin===wp&&u.pathname.startsWith('/wp-admin/'),{timeout:60000}),page.locator('#wp-submit').click()]);
+  try{await Promise.all([page.waitForURL(u=>u.origin===wp&&u.pathname.startsWith('/wp-admin/'),{timeout:40000,waitUntil:'domcontentloaded'}),page.locator('#wp-submit').click()]);}catch(e){console.log('ESC_LOGIN_DIAGNOSTIC',JSON.stringify({path:new URL(page.url()).pathname,title:await page.title().catch(()=>''),loginError:(await page.locator('#login_error').textContent({timeout:500}).catch(()=>''))?.trim().slice(0,300)}));throw e;}
  }
  await go(wp+'/wp-admin/edit.php?post_type=page&page=esc-visual-builder&esc_vb_page=606');
  const frameEl=page.locator('#esc-vb-frame');await frameEl.waitFor({state:'visible',timeout:30000});

@@ -1,4 +1,4 @@
-name: ESC split native promotion production acceptance
+name: ESC split native promotion production acceptance fresh login
 on:
   push:
     branches: [qa/split-promotion-tables-20261224]

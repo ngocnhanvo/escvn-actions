@@ -10,8 +10,17 @@ const ids=['khuyenmai_00','khuyenmai_01'];
 const before=await Promise.all(ids.map(id=>read(wp+'/wp-json/tablepress/v1/table/'+id+'?qa='+Date.now())));
 const epoch=receipt();assert.equal(epoch.esc_live_enabled,true);
 const browser=await chromium.launch({headless:true}),page=await browser.newPage({viewport:{width:1440,height:900}});
+const intercepted=[];
 let writes=0;
-page.on('request',r=>{if(r.method()==='POST'&&/\/esc-builder\/v1\/(?:insert-item|update-item|delete-item|swap-items|save-section-order)(?:[/?#]|$)/.test(r.url()))writes++;});
+const mutation=r=>r.method()==='POST'&&/\/esc-builder\/v1\/(?:insert-item|update-item|delete-item|swap-items|save-section-order)(?:[/?#]|$)/.test(r.url());
+page.on('request',r=>{if(mutation(r))writes++;});
+await page.route('**/*',async route=>{
+ const r=route.request();
+ if(!mutation(r))return route.continue();
+ intercepted.push({url:r.url(),payload:r.postDataJSON()});
+ if(!/\/update-item(?:[/?#]|$)/.test(r.url()))return route.abort();
+ return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({saved:false,unchanged:true})});
+});
 try{
  await page.goto(wp+'/wp-admin/',{waitUntil:'domcontentloaded',timeout:60000});
  if(await page.locator('#user_login').isVisible()){
@@ -32,6 +41,18 @@ try{
   for(const [mode,selector] of [['new','#esc-vb-item-new'],['edit','#esc-vb-item-edit'],['duplicate','#esc-vb-item-duplicate']]){
    await page.setViewportSize({width:1440,height:900});await page.locator(selector).click();
    const dialog=page.locator('#esc-vb-item-dialog[open]');await dialog.waitFor({state:'visible'});
+   if(mode==='edit'){
+    const original=dialog.locator('textarea[data-esc-item-field="content"]');await original.waitFor({state:'attached'});
+    const originalId=await original.getAttribute('id');
+    await page.waitForFunction(id=>tinymce.get(id)?.initialized===true,originalId,{timeout:30000});
+    const count=intercepted.length;
+    await dialog.locator('#esc-vb-item-confirm').click();await dialog.waitFor({state:'hidden'});
+    assert.equal(intercepted.length,count+1,'Expected blocked no-op update payload');
+    const sent=intercepted.at(-1).payload.values;
+    assert.ok(!Object.hasOwn(sent,'description')&&!Object.hasOwn(sent,'content')&&!Object.hasOwn(sent,'featured'),'No-op payload rewrote legacy rich cells');
+    assert.equal(await page.evaluate(id=>Boolean(tinymce.get(id)),originalId),false);
+    await page.locator(selector).click();await dialog.waitFor({state:'visible'});
+   }
    const short=dialog.locator('textarea[data-esc-item-field="description"]');
    await short.waitFor({state:'visible',timeout:30000});
    assert.equal(await short.evaluate(n=>n.readOnly),false);
@@ -66,14 +87,25 @@ try{
    await page.setViewportSize({width:390,height:900});
    const dims=await dialog.evaluate(n=>({w:n.getBoundingClientRect().width,scroll:n.scrollWidth,view:window.innerWidth}));
    assert.ok(dims.w<=dims.view+4&&dims.scroll<=dims.view+4,'Editor overflows mobile '+JSON.stringify(dims));
-   await page.setViewportSize({width:1440,height:900});await page.locator('#esc-vb-item-dismiss').click();
-   await dialog.waitFor({state:'hidden'});
+   await page.setViewportSize({width:1440,height:900});
+   if(mode==='edit'){
+    const count=intercepted.length;
+    await dialog.locator('#esc-vb-item-confirm').click();await dialog.waitFor({state:'hidden'});
+    assert.equal(intercepted.length,count+1,'Expected blocked changed update payload');
+    const sent=intercepted.at(-1).payload.values;
+    assert.equal(sent.description,'Dòng QA 1\nDòng QA 2 & 3','Changed short description missing from native form payload');
+    assert.match(sent.content,/<em>QA HTML mode<\/em>/i,'Changed rich content missing from native form payload');
+    assert.ok(!Object.hasOwn(sent,'featured'),'Legacy featured must not be submitted');
+   }else{
+    await page.locator('#esc-vb-item-dismiss').click();await dialog.waitFor({state:'hidden'});
+   }
    assert.equal(await page.evaluate(id=>Boolean(tinymce.get(id)),editorId),false,'Editor leaked after cancel');
    console.log('ESC_PROMOTION_EDITOR_PROD_PASS '+id+' '+mode+' formatted visual/HTML switch, short multiline, hidden featured, responsive, cleanup');
   }
  }
  assert.deepEqual(await Promise.all(ids.map(id=>read(wp+'/wp-json/tablepress/v1/table/'+id+'?qa='+Date.now()))),before);
- assert.equal(writes,0,'Unexpected mutation request');
+ assert.equal(writes,4,'Expected only four fully intercepted (never sent) update requests');
+ assert.equal(intercepted.length,writes,'All write requests must be intercepted before network');
  const after=receipt();assert.equal(after.esc_live_epoch,epoch.esc_live_epoch);
  assert.equal((await read(front+'/esc-live-release.json?qa='+Date.now())).release_id,marker.release_id);
  console.log('ESC_PROMOTION_EDITOR_NO_DATA_WRITES_NO_BUILD_PASS');

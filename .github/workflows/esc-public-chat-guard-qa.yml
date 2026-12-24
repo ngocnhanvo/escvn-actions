@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-php
-          ref: 68edc6c0fa8a843968cfa58fe10676f83ecf7325
+          ref: 6dfcdd0dbbae7d0578a4240dc84f5ba1ab490ac0
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: php
           persist-credentials: false
@@ -45,7 +45,7 @@ jobs:
         working-directory: php
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "68edc6c0fa8a843968cfa58fe10676f83ecf7325"
+          test "$(git rev-parse HEAD)" = "6dfcdd0dbbae7d0578a4240dc84f5ba1ab490ac0"
           php -m
           for file in wp-content/mu-plugins/esc-agent.php wp-content/mu-plugins/esc-zz-agent-{llm-manager,conversations}.php wp-content/mu-plugins/esc-agent/src/Core/{Agent,ConversationAudit,PublicChatGuard}.php wp-content/mu-plugins/tests/esc-public-chat-guard-regression.php; do php -l "$file"; done
           for name in esc-agent-conversation-admin-regression esc-domain-agent-regression esc-rag-regression esc-agent-contextual-suggestions-regression esc-product-spec-extractor-regression esc-product-detail-lookup-regression esc-promotion-skill-regression esc-rag-tablepress-addon-regression esc-llm-regression esc-public-chat-guard-regression; do php "wp-content/mu-plugins/tests/$name.php"; done

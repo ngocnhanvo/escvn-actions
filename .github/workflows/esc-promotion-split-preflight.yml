@@ -1,0 +1,40 @@
+name: ESC promotion split native read-only preflight
+on:
+  push:
+    branches: ['qa/promotion-split-preflight-20261224']
+    paths: ['.github/workflows/esc-promotion-split-preflight.yml','scripts/esc-promotion-split-preflight.mjs']
+permissions:
+  contents: read
+concurrency:
+  group: esc-promotion-split-readonly
+  cancel-in-progress: false
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.55.0
+      - name: Native read-only export exact Table and Page
+        env:
+          WP_ADMIN_URL: ${{secrets.WP_ADMIN_URL}}
+          WP_ADMIN_USERNAME: ${{secrets.WP_ADMIN_USERNAME}}
+          WP_ADMIN_PASSWORD: ${{secrets.WP_ADMIN_PASSWORD}}
+        run: |
+          node --check scripts/esc-promotion-split-preflight.mjs
+          node scripts/esc-promotion-split-preflight.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: esc-promotion-split-native-backup
+          path: split-backup/
+          retention-days: 7
+          if-no-files-found: ignore

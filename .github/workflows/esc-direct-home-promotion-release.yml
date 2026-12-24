@@ -1,0 +1,102 @@
+name: ESC direct Home promotion signed scoped asset activation
+on:
+  push:
+    branches: [qa/direct-home-promotion-20261224]
+    paths: ['.github/workflows/esc-direct-home-promotion-release.yml']
+permissions:
+  contents: read
+concurrency:
+  group: esc-live-php-cutover
+  cancel-in-progress: false
+jobs:
+  activate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-php
+          ref: 7df3d7fc3bc709d68496eeff76d3847bbd0a5f86
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          path: backend
+          persist-credentials: false
+          sparse-checkout: |
+            wp-content/plugins/github-trigger
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-php
+          ref: 48f1809dcb50cab9065ea26ccb664e948b7df405
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          path: predecessor
+          persist-credentials: false
+          sparse-checkout: |
+            wp-content/plugins/github-trigger/esc-live-publish.php
+          sparse-checkout-cone-mode: false
+      - name: Signed preflight, prior static baseline audit, guarded FTPS activation
+        env:
+          ENV_FILE: ${{secrets.ENV_FILE}}
+          SOURCE_REPO_PAT: ${{secrets.SOURCE_REPO_PAT}}
+          FTP_SERVER: ${{secrets.FTP_SERVER}}
+          FTP_USERNAME: ${{secrets.FTP_USERNAME}}
+          FTP_PASSWORD: ${{secrets.FTP_PASSWORD}}
+          ESC_FTPS_CA_PEM: ${{secrets.ESC_FTPS_CA_PEM}}
+          ASTRO_FTP_TARGET: /domains/esc.vn/public_html/
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C backend rev-parse HEAD)" = 7df3d7fc3bc709d68496eeff76d3847bbd0a5f86
+          php -l backend/wp-content/plugins/github-trigger/esc-live-publish.php
+          python3 - <<'PY'
+          import ftplib,hashlib,io,pathlib,importlib.util,secrets,re,json
+          def load(n):
+              s=importlib.util.spec_from_file_location(n,'scripts/'+n+'.py');m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
+          def read(f,p):
+              b=bytearray();f.retrbinary('RETR '+p,b.extend);return bytes(b)
+          def put(f,p,b):
+              f.storbinary('STOR '+p,io.BytesIO(b));assert read(f,p)==b
+          s=load('esc-signed-unzip');c=s.configuration()
+          assert c['host']=='esc.vn' and c['backend']=='https://admin.esc.vn'
+          common={'host':c['host'],'target':c['target']}
+          before=s.post(c,{'action':'check',**common})
+          assert before.get('esc_live_enabled') is True and before.get('legacy_mini_enabled') is False
+          f=load('esc-ftps-upload').connect();root='/domains/admin.esc.vn/';live=root+'public_html/'
+          paths=['wp-content/plugins/github-trigger/esc-live-publish.php']
+          run=secrets.token_hex(10);entries={};installed=[]
+          try:
+              marker=json.loads(read(f,c['target']+'client/esc-live-release.json'))
+              assert marker['commit']=='8e14609461e9785ad518f5dc85e7977aa2f329ad','Expected predecessor release changed'
+              print('ESC_DIRECT_PROMO_PREDECESSOR_FENCE_PASS')
+              for i,p in enumerate(paths):
+                  old=(pathlib.Path('predecessor')/p).read_bytes();new=(pathlib.Path('backend')/p).read_bytes()
+                  assert read(f,live+p)==old,'Concurrent predecessor modification '+p
+                  stage=root+'.esc-live-banner-patch-'+run+'-'+str(i)+'.incoming';backup=stage+'.rollback'
+                  put(f,stage,new);put(f,backup,old);f.sendcmd('SITE CHMOD 600 '+backup)
+                  entries[p]=(stage,backup,old,new)
+              for p in paths:
+                  stage,backup,old,new=entries[p];assert read(f,live+p)==old
+                  f.rename(stage,live+p);installed.append(p);assert read(f,live+p)==new
+                  print('ESC_DIRECT_PROMOTION_FILE_PASS '+p+' '+hashlib.sha256(new).hexdigest(),flush=True)
+              current=s.post(c,{'action':'check',**common})
+              assert current['esc_live_enabled'] is True and current['legacy_mini_enabled'] is False
+              assert 'esc_live_diagnostics' in current
+              print('ESC_DIRECT_PROMOTION_PHP_RELEASE=PASS',flush=True)
+          except BaseException:
+              for p in reversed(installed):
+                  stage,backup,old,new=entries[p]
+                  try:
+                      assert read(f,live+p)==new
+                      restored=backup+'.restore';put(f,restored,read(f,backup))
+                      f.rename(restored,live+p);assert read(f,live+p)==old
+                      print('ESC_DIRECT_PROMOTION_ROLLBACK_PASS '+p,flush=True)
+                  except Exception:print('::error::ESC_DIRECT_PROMOTION_ROLLBACK_REVIEW '+p,flush=True)
+              raise
+          finally:
+              for stage,backup,old,new in entries.values():
+                  try:f.delete(stage)
+                  except ftplib.all_errors:pass
+              f.close()
+          PY

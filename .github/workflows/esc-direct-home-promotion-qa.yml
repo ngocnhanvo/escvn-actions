@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-astro
-          ref: 6daa2018a234024560d9261b7ba8fb3a50db37a5
+          ref: 885a3e20cf09c3f0c30cb54bb4d4004714738517
           token: ${{secrets.SOURCE_REPO_PAT}}
           persist-credentials: false
       - uses: actions/setup-node@v4

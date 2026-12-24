@@ -67,7 +67,8 @@ await img.click();
 await page.locator('#esc-vb-image-caption').waitFor({state:'visible'});
 await page.waitForFunction(expected=>document.getElementById('esc-vb-image-caption')?.textContent===expected,'khuyenmai_00 · image · dòng '+(row+1),{timeout:30000});
 assert.equal(new URL(frame.url()).pathname,framePath,'Builder unexpectedly navigated to another Page');
-const cancel=page.locator('#esc-vb-image-cancel');if(await cancel.isVisible())await cancel.click();
+console.log('ESC_DIRECT_PROMOTION_BUILDER_IMAGE_ROW_PASS row='+row);
+const cancel=page.locator('#esc-vb-image-cancel');if(await cancel.isVisible()&&await cancel.isEnabled())await cancel.click();
 const dots=banner.locator('[data-esc-smart-dot]:visible');if(await dots.count()>1){await dots.nth(1).click();await frame.waitForFunction(()=>document.querySelector('[data-esc-smart-dot][aria-current="true"]')?.getAttribute('data-esc-smart-dot')==='1');}
 await wrap.locator('[data-esc-hot-gift-open]').click();
 await wrap.locator('[data-esc-hot-promotion-popup][open]').waitFor({state:'visible'});

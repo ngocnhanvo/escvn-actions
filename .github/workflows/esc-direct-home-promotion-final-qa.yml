@@ -1,4 +1,4 @@
-name: ESC direct Home promotion production acceptance
+name: ESC direct Home promotion production acceptance recheck
 on:
   push:
     branches: [qa/direct-home-promotion-20261224]

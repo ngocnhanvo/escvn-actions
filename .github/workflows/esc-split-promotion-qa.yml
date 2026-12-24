@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-astro
-          ref: 34070f7e1cbc45281a2dbeec3f8110b964bcee0e
+          ref: abd546e0757ccb6580c456fdf8a31f376987ff51
           token: ${{secrets.SOURCE_REPO_PAT}}
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -31,7 +31,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-php
-          ref: f2ba68eedcf0582754ea4d305bdcf149b85d1eac
+          ref: 62ac98a73a7b1e702f459f6c9eb49d239678c8fe
           token: ${{secrets.SOURCE_REPO_PAT}}
           persist-credentials: false
           sparse-checkout: |

@@ -55,7 +55,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import os,re,json,time,urllib.request
+          import os,re,json,time,urllib.request,hashlib
           from http.cookiejar import CookieJar
           from urllib.parse import urlencode
           from urllib.request import build_opener,HTTPCookieProcessor,Request
@@ -87,16 +87,20 @@ jobs:
               with urllib.request.urlopen(req,timeout=45) as r:
                   data=json.load(r)
               assert isinstance(data.get('reply'),str) and data['reply'] and not data.get('guardChallenge')
-              return data['reply']
+              reply=data['reply']
+              print('QA_GREETING length='+str(len(reply))+' sha_prefix='+hashlib.sha256(reply.encode()).hexdigest()[:10]+' actions='+str(len(data.get('actions',[])))+' suggestions='+str(len(data.get('suggestions',[])))+' number_like='+str(bool(re.search(r'\+?\d[\d .()-]{7,}\d',reply)))+' temporary_error='+str('Hệ thống' in reply or 'giới hạn' in reply))
+              return reply
           def detail():
               with opener.open(Request(page+'&session='+sid,headers=headers),timeout=20) as r:
                   s=r.read(2000000).decode('utf-8','replace')
               return s
           try:
               first=greet()
-              assert greet()==first,'second greeting did not reuse identical result'
+              second=greet()
               time.sleep(1)
               two=detail()
+              print('QA_TWO_AUDIT cache_hit='+str(two.count('Lượt xử lý thành công · Cache HIT'))+' cache_miss='+str(two.count('Lượt xử lý thành công · Cache MISS'))+' bypass='+str(two.count('Không dùng cache (ngữ cảnh/riêng tư)'))+' error='+str(two.count('Lượt xử lý lỗi'))+' planner_attempts='+str(two.count('<td>Tiếp nhận</td>'))+' synthesis_attempts='+str(two.count('<td>Phản hồi</td>')))
+              assert second==first,'second greeting did not reuse identical result'
               assert 'Lượt xử lý thành công · Cache HIT' in two,'second greeting missed cache; stopping quota test'
               for _ in range(18):assert greet()==first,'cached result drift'
               time.sleep(1)
@@ -150,6 +154,7 @@ jobs:
                 await page.goto(native?'https://esc.vn/?guardqa=1':'https://member.esc.vn/__esc_widget_public_probe__',{waitUntil:'domcontentloaded',timeout:30000});
                 if(native){await page.locator('#widget-toggle').click({timeout:20000});await page.locator('#ai-agent-btn').click();}
                 const root=page.locator(native?'#ai-chat-box':'#esc-agent-embed');
+                await page.waitForFunction((native)=>{const f=native?document.querySelector('#chat-form'):document.querySelector('#esc-agent-embed')?.shadowRoot?.querySelector('.esc-form');return typeof f?.onsubmit==='function';},native,{timeout:20000});
                 const input=root.locator(native?'#chat-input':'.esc-input');
                 await input.fill('can you help me?',{timeout:20000});
                 await input.press('Enter');

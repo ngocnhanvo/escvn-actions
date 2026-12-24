@@ -1,0 +1,27 @@
+name: ESC Builder descriptive item label regression
+on:
+  push:
+    branches: [qa/item-label-row2-20261224]
+    paths: ['.github/workflows/esc-builder-item-label-qa.yml']
+permissions:
+  contents: read
+jobs:
+  php:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-php
+          ref: f289205f83d2bcdc05a3b292f7dc18b1ba9217e6
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          persist-credentials: false
+          sparse-checkout: |
+            wp-content/plugins/esc-visual-builder
+          sparse-checkout-cone-mode: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+      - run: php -l wp-content/plugins/esc-visual-builder/includes/item-manager.php
+      - run: php wp-content/plugins/esc-visual-builder/tests/item-fields-label.test.php
+      - run: php wp-content/plugins/esc-visual-builder/tests/site-config.test.php
+      - run: php wp-content/plugins/esc-visual-builder/tests/panel-render.test.php

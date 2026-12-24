@@ -29,9 +29,9 @@ jobs:
           sha=$(sed -n 's/^source_sha=//p' requests/esc-agent-rag-deploy.txt | tail -1 | tr -d '\r')
           [[ "$sha" =~ ^[a-f0-9]{40}$ ]]
           scope=$(sed -n 's/^scope=//p' requests/esc-agent-rag-deploy.txt | tail -1 | tr -d '\r')
-          [[ -z "$scope" || "$scope" == "agent-pr1" || "$scope" == "agent-chat-guard" ]]
+          [[ -z "$scope" || "$scope" == "agent-pr1" || "$scope" == "agent-chat-guard" || "$scope" == "agent-chat-guard-fix" ]]
           base=$(sed -n 's/^base_sha=//p' requests/esc-agent-rag-deploy.txt | tail -1 | tr -d '\r')
-          if [[ "$scope" == "agent-chat-guard" ]]; then [[ "$base" =~ ^[a-f0-9]{40}$ ]]; fi
+          if [[ "$scope" == "agent-chat-guard" || "$scope" == "agent-chat-guard-fix" ]]; then [[ "$base" =~ ^[a-f0-9]{40}$ ]]; fi
           echo "base=$base" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "scope=$scope" >> "$GITHUB_OUTPUT"
@@ -96,6 +96,14 @@ jobs:
             diff -u "$RUNNER_TEMP/esc-agent-expected-files" "$RUNNER_TEMP/esc-agent-actual-files"
             while IFS= read -r file; do php -l "$file"; done < "$RUNNER_TEMP/esc-agent-expected-files"
             echo ESC_AGENT_CHAT_GUARD_SCOPE=PASS
+          elif [[ "$DEPLOY_SCOPE" == "agent-chat-guard-fix" ]]; then
+            root=wp-content/mu-plugins
+            git merge-base --is-ancestor "$BASE_SHA" HEAD
+            git diff --name-only "$BASE_SHA" HEAD | sort > "$RUNNER_TEMP/esc-agent-actual-files"
+            printf '%s\n' "$root/esc-agent/src/Core/ConversationAudit.php" "$root/esc-agent/src/Core/PublicChatGuard.php" "$root/esc-zz-agent-llm-manager.php" "$root/tests/esc-public-chat-guard-regression.php" | sort > "$RUNNER_TEMP/esc-agent-expected-files"
+            diff -u "$RUNNER_TEMP/esc-agent-expected-files" "$RUNNER_TEMP/esc-agent-actual-files"
+            while IFS= read -r file; do php -l "$file"; done < "$RUNNER_TEMP/esc-agent-expected-files"
+            echo ESC_AGENT_CHAT_GUARD_FIX_SCOPE=PASS
           fi
           php -l wp-content/mu-plugins/esc-agent.php
           php -l wp-content/mu-plugins/esc-agent/src/Core/Context.php
@@ -174,7 +182,7 @@ jobs:
               'esc-zzz-agent-rag-tablepress.php',
           ]
           scope = os.environ.get('DEPLOY_SCOPE')
-          scoped = scope in ('agent-pr1', 'agent-chat-guard')
+          scoped = scope in ('agent-pr1', 'agent-chat-guard', 'agent-chat-guard-fix')
           if scope == 'agent-pr1':
               names = [
                   'esc-agent/src/Core/SkillRegistry.php',
@@ -193,6 +201,12 @@ jobs:
                   'esc-zz-agent-conversations.php',
                   'esc-agent.php',
                   'esc-agent/src/Core/Agent.php',
+              ]
+          if scope == 'agent-chat-guard-fix':
+              names = [
+                  'esc-agent/src/Core/ConversationAudit.php',
+                  'esc-agent/src/Core/PublicChatGuard.php',
+                  'esc-zz-agent-llm-manager.php',
               ]
           run_id = os.environ['RUN_ID']
           staged, published = [], []
@@ -237,7 +251,7 @@ jobs:
                   sha = hashlib.sha256(local.read_bytes()).hexdigest()
                   current = existing_checksum(final)
                   if scoped and current != sha:
-                      baseline_ref = os.environ['BASE_SHA'] if scope == 'agent-chat-guard' else 'HEAD^1'
+                      baseline_ref = os.environ['BASE_SHA'] if scope in ('agent-chat-guard','agent-chat-guard-fix') else 'HEAD^1'
                       baseline = subprocess.run(
                           ['git', '-C', 'source', 'show', baseline_ref + ':wp-content/mu-plugins/' + relative],
                           capture_output=True, check=False,
@@ -276,7 +290,7 @@ jobs:
                       final = relative.rsplit('/', 1)[-1]
                       if checksum(final) != hashlib.sha256((Path('source/wp-content/mu-plugins') / relative).read_bytes()).hexdigest():
                           raise RuntimeError('Final readback mismatch: ' + relative)
-              if scope == 'agent-chat-guard':
+              if scope in ('agent-chat-guard','agent-chat-guard-fix'):
                   # One synthetic request, guaranteed to hit existing deterministic
                   # code-scope rejection even on the old source, or the new spam guard.
                   # No model call or customer session is needed.
@@ -301,7 +315,7 @@ jobs:
                           ftp.delete(entry['backup'])
                       except ftplib.all_errors:
                           print('::warning::Backup cleanup deferred for ' + entry['relative'])
-              print(('ESC_AGENT_CHAT_GUARD_FTPS' if scope == 'agent-chat-guard' else 'ESC_AGENT_PR1_FTPS' if scoped else 'ESC_RAG_FTPS') + '=PASS published=' + str(len(published)) + ' verified_all=' + str(len(names)))
+              print(('ESC_AGENT_CHAT_GUARD_FTPS' if scope in ('agent-chat-guard','agent-chat-guard-fix') else 'ESC_AGENT_PR1_FTPS' if scoped else 'ESC_RAG_FTPS') + '=PASS published=' + str(len(published)) + ' verified_all=' + str(len(names)))
           except Exception:
               for entry in reversed(published if not committed else []):
                   try:

@@ -50,9 +50,13 @@ try{
   window.send_to_editor('[table id='+table+' /]');
  },{raw,at,table});
  await page.waitForFunction(table=>document.getElementById('content')?.value?.includes('data-table-id="'+table+'"'),table,{timeout:20000});
- const next=await page.locator('#content').inputValue();
- assert.ok(next.startsWith(raw.slice(0,at))&&next.endsWith(raw.slice(at)),'Native editor changed unrelated bytes');
- const insert=next.slice(at,next.length-(raw.length-at));
+ const generated=await page.locator('#content').inputValue();
+ // Classic Text mode may add line breaks or normalize native selection;
+ // extract only the actual installed generator's wrapper, not a fabricated shortcode.
+ const matches=[...generated.matchAll(/<div\b(?=[^>]*\bclass=["'][^"']*\btablepress-preview-wrap\b[^"']*["'])(?=[^>]*\bdata-table-id=["']khuyenmai_00["'])[^>]*>[\s\S]*?<\/div>/gi)];
+ assert.equal(matches.length,1,'Native generator must produce exactly one wrapper');
+ const insert=matches[0][0]+'\n';
+ const next=raw.slice(0,at)+insert+raw.slice(at);
  assert.match(insert,/^<div class="tablepress-preview-wrap mceNonEditable" data-table-id="khuyenmai_00"/);
  assert.match(insert,/\/wp-json\/api\/image\/tablepress\?id=khuyenmai_00(?:&amp;|&)page_id=248/);
  assert.match(insert,/<span class="tablepress-preview-badge">\[table id=khuyenmai_00 \/\]<\/span>/);

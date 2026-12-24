@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Deploy exact Vietnamese home alias promotion dependency fix
-astro_sha=4b9ce8a2860442351c55a0daf35bd647da38b7f2
-source_qa=51341863093
+reason=Publish verified Page editorial Live Build runtime and SSG markers
+astro_sha=8e14609461e9785ad518f5dc85e7977aa2f329ad
+source_qa=51489453234
 force=1

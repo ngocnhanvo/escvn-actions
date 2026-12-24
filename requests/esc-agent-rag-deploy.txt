@@ -1,4 +1,4 @@
-source_sha=588976e90e663ab47dd4db6d634058228d941f99
-base_sha=ee1f8c1bccda24b0d97c16d0b31a004e63a93459
+source_sha=79cf5fe5e6acb3dec1f20bd9bf5ccce31f84a197
+base_sha=588976e90e663ab47dd4db6d634058228d941f99
 scope=agent-conversation-menu
-reason=move-conversation-history-to-esc-ai
+reason=preserve-legacy-conversation-bookmarks

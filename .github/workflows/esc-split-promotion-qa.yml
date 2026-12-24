@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-astro
-          ref: 1b06dc4a8685f902c7ea11ba5ad9b9f5454c3da8
+          ref: 34070f7e1cbc45281a2dbeec3f8110b964bcee0e
           token: ${{secrets.SOURCE_REPO_PAT}}
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -31,17 +31,21 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-php
-          ref: 0fac05392a8702abaad321011fb1cb452ebf0e54
+          ref: f2ba68eedcf0582754ea4d305bdcf149b85d1eac
           token: ${{secrets.SOURCE_REPO_PAT}}
           persist-credentials: false
           sparse-checkout: |
             wp-content/plugins/github-trigger
             wp-content/plugins/esc-visual-builder
             wp-includes
+            wp-content/mu-plugins/esc-agent/src/Skills/PromotionSkill.php
+            wp-content/mu-plugins/tests/esc-promotion-skill-regression.php
           sparse-checkout-cone-mode: false
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: gd
+          extensions: gd, mbstring
       - run: php wp-content/plugins/github-trigger/tests/esc-live-banner-regression.php
       - run: php wp-content/plugins/esc-visual-builder/tests/site-config.test.php
+
+      - run: php wp-content/mu-plugins/tests/esc-promotion-skill-regression.php

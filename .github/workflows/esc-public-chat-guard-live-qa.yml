@@ -48,14 +48,14 @@ jobs:
           assert status==400
           print('ESC_GUARD_REST_SSE_SPAM_AND_VALIDATION=PASS no_model_inference')
           PY
-      - name: Read only aggregate guard metrics in WordPress admin
+      - name: Verify aggregate metrics and 20 sequential real greeting requests (isolated test session)
         env:
           WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
           WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import os,re
+          import os,re,json,time,urllib.request
           from http.cookiejar import CookieJar
           from urllib.parse import urlencode
           from urllib.request import build_opener,HTTPCookieProcessor,Request
@@ -76,6 +76,43 @@ jobs:
               assert m,label
               print('GUARD_METRIC '+label+'='+m.group(1))
           print('ESC_GUARD_ADMIN_METRICS=PASS aggregate_only')
+          # User-requested 20 sequential messages. Stop after two if cache fails
+          # instead of consuming more model quota. No production concurrency flood.
+          sid='qa_guard_actual_'+os.environ['GITHUB_RUN_ID']+'_'+os.environ['GITHUB_RUN_ATTEMPT']
+          nonce=re.search(r'id="esc-agent-ajax-nonce"\s+value="([^"]+)"',text)
+          assert nonce,'admin cleanup nonce absent'
+          def greet():
+              payload=json.dumps({'message':'can you help me?','sessionId':sid,'locale':'en'}).encode()
+              req=urllib.request.Request('https://esc.vn/api/agent/chat',data=payload,headers={'Content-Type':'application/json','User-Agent':'ESC-QA-Guard/1.0'})
+              with urllib.request.urlopen(req,timeout=45) as r:
+                  data=json.load(r)
+              assert isinstance(data.get('reply'),str) and data['reply'] and not data.get('guardChallenge')
+              return data['reply']
+          def detail():
+              with opener.open(Request(page+'&session='+sid,headers=headers),timeout=20) as r:
+                  s=r.read(2000000).decode('utf-8','replace')
+              return s
+          try:
+              first=greet()
+              assert greet()==first,'second greeting did not reuse identical result'
+              time.sleep(1)
+              two=detail()
+              assert 'Lượt xử lý thành công · Cache HIT' in two,'second greeting missed cache; stopping quota test'
+              for _ in range(18):assert greet()==first,'cached result drift'
+              time.sleep(1)
+              result=detail()
+              hits=result.count('Lượt xử lý thành công · Cache HIT')
+              misses=result.count('Lượt xử lý thành công · Cache MISS')
+              calls=result.count('<td>Tiếp nhận</td>')+result.count('<td>Phản hồi</td>')
+              assert hits>=19 and misses<=1 and calls<=1,(hits,misses,calls)
+              print('ESC_GUARD_20_LIVE_GREETING=PASS hit='+str(hits)+' miss='+str(misses)+' provider_attempts='+str(calls))
+          finally:
+              payload=urlencode({'action':'esc_agent_delete_conversations','nonce':nonce.group(1),'sessions[]':sid}).encode()
+              req=Request(base+'/wp-admin/admin-ajax.php',data=payload,headers={**headers,'Content-Type':'application/x-www-form-urlencoded'})
+              with opener.open(req,timeout=20) as r:
+                  cleanup=json.load(r)
+              assert cleanup.get('success') is True,'synthetic session cleanup failed'
+              print('ESC_GUARD_TEST_SESSION_CLEANUP=PASS')
           PY
   browser:
     runs-on: ubuntu-latest

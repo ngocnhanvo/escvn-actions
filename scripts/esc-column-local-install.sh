@@ -27,7 +27,7 @@ define('WP_DEBUG',false);
 define('WP_DEBUG_DISPLAY',false);
 define('FS_METHOD','direct');
 $table_prefix='escfixture_';
-define('ABSPATH',__DIR__.'/');
+if(!defined('ABSPATH'))define('ABSPATH',__DIR__.'/');
 require_once ABSPATH.'wp-settings.php';
 PHP
 mkdir -p wp-content/themes/esc-fixture
@@ -47,6 +47,7 @@ cat >fixture-install.php <<'PHP'
 define('WP_INSTALLING',true);
 require __DIR__.'/wp-load.php';
 require ABSPATH.'wp-admin/includes/upgrade.php';
+add_filter('pre_wp_mail',static fn()=>true);
 wp_install('ESC fixture','escfixtureadmin','fixture@example.test',false,'','fixture-admin-only-password');
 echo "ESC_LOCAL_WP_SETUP_PASS\n";
 PHP
@@ -54,7 +55,7 @@ php fixture-install.php
 cat >fixture-activate.php <<'PHP'
 <?php
 require __DIR__.'/wp-load.php';
-require ABSPATH.'wp-admin/includes/plugin.php';
+require_once ABSPATH.'wp-admin/includes/plugin.php';
 wp_set_current_user(1);
 switch_theme('esc-fixture');
 foreach (['esc-table/esc-table.php','esc-visual-builder/esc-visual-builder.php'] as $p) {

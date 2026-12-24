@@ -11,6 +11,7 @@ const read=id=>{
 const byKey=t=>Object.fromEntries(t.table.options.esc_column_schema.columns.map(d=>[d.key,d]));
 const editURL=id=>wp+'/wp-admin/admin.php?page=tablepress&action=edit&table_id='+id;
 const browser=await chromium.launch({headless:true}),context=await browser.newContext({viewport:{width:1440,height:900},acceptDownloads:true});
+await context.route('**/*',route=>{const u=new URL(route.request().url());return u.origin===wp?route.continue():route.abort();});
 const page=await context.newPage();
 async function open(p,id){
  await p.goto(editURL(id),{waitUntil:'domcontentloaded',timeout:60000});
@@ -63,6 +64,22 @@ try{
  assert.equal(map.description.input_type,'editor');assert.equal(map.enabled.input_type,'checkbox');
  const fields=Object.fromEntries(initial.fields.map(f=>[f.name,f.type]));
  assert.equal(fields.description,'richtext');assert.equal(fields.enabled,'checkbox');assert.ok(['image','readonly'].includes(fields.image));assert.equal(fields.link,'url');
+ // Invoke the actual TablePress Duplicate action, not the standalone adapter.
+ const nativeDuplicate=await page.evaluate(()=>{
+   tp.editor.updateSelectionFromCoords(1,0,1,tp.editor.options.data.length-1);
+   tp.callbacks.insert_duplicate('duplicate','columns');
+   const copied=escTableColumnEditor.snapshot().columns;
+   tp.editor.setValueFromCoords(1,0,'description_copy');
+   const renamed=escTableColumnEditor.snapshot().columns;
+   tp.editor.deleteColumn(1,1);tp.editor.undo();
+   const undone=escTableColumnEditor.snapshot().columns;
+   tp.editor.redo();const restored=escTableColumnEditor.snapshot().columns;
+   return {copied,renamed,undone,restored};
+ });
+ assert.equal(nativeDuplicate.copied[1].input_type,'editor');assert.notEqual(nativeDuplicate.copied[1].column_id,map.description.column_id);
+ assert.equal(nativeDuplicate.renamed[1].key,'description_copy');
+ assert.equal(nativeDuplicate.undone[1].column_id,nativeDuplicate.renamed[1].column_id);
+ assert.deepEqual(nativeDuplicate.restored,initial.table.options.esc_column_schema.columns);
  const stale=await context.newPage();await open(stale,id);
  // Real native drag/move method, followed by technical key and description edits.
  await page.evaluate(()=>{tp.editor.moveColumn(1,0);tp.editor.setValueFromCoords(0,1,'Mô tả mới');});

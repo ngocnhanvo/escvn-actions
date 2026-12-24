@@ -12,9 +12,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-php
-          ref: ab80c702aa0a6602bdc9be4423d96a78c314fcbe
+          ref: 2bc75c784b79337e6c43fe749f0a67910dcbfa37
           token: ${{secrets.SOURCE_REPO_PAT}}
           persist-credentials: false
+          sparse-checkout: |
+            wp-content/plugins/esc-visual-builder
+            wp-includes
+          sparse-checkout-cone-mode: false
       - run: |
           php wp-content/plugins/esc-visual-builder/tests/promotion-item-richtext.test.php
           php wp-content/plugins/esc-visual-builder/tests/item-fields-label.test.php

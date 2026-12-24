@@ -1,0 +1,186 @@
+name: ESC Table stable column schema signed scoped activation
+on:
+  push:
+    branches: [qa/esc-column-schema-20261224]
+    paths: ['requests/esc-column-schema-release.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: esc-live-php-cutover
+  cancel-in-progress: false
+jobs:
+  activate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-php
+          ref: 73fac9d6b3d955a41ab5aecdcbdce06d64da60c5
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          path: backend
+          persist-credentials: false
+          sparse-checkout: |
+            wp-content/plugins/esc-table/includes/esc-column-schema.php
+            wp-content/plugins/esc-table/admin/js/esc-column-schema.js
+            wp-content/plugins/esc-table/esc-table.php
+            wp-content/plugins/esc-table/models/model-table.php
+            wp-content/plugins/esc-table/classes/class-import.php
+            wp-content/plugins/esc-table/controllers/controller-admin_ajax.php
+            wp-content/themes/vibe-code-theme/inc/tablepress/index.php
+            wp-content/plugins/esc-visual-builder/includes/change-index.php
+            wp-content/plugins/esc-visual-builder/includes/item-manager.php
+            wp-content/plugins/esc-visual-builder/includes/item-section-ui.php
+            wp-content/plugins/esc-table/views/view-edit.php
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-php
+          ref: 6ec07430b33bb7524be0b9470220497fedea522c
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          path: predecessor
+          persist-credentials: false
+          sparse-checkout: |
+            wp-content/plugins/esc-table/esc-table.php
+            wp-content/plugins/esc-table/models/model-table.php
+            wp-content/plugins/esc-table/classes/class-import.php
+            wp-content/plugins/esc-table/controllers/controller-admin_ajax.php
+            wp-content/themes/vibe-code-theme/inc/tablepress/index.php
+            wp-content/plugins/esc-visual-builder/includes/change-index.php
+            wp-content/plugins/esc-visual-builder/includes/item-manager.php
+            wp-content/plugins/esc-visual-builder/includes/item-section-ui.php
+            wp-content/plugins/esc-table/views/view-edit.php
+          sparse-checkout-cone-mode: false
+      - name: Verify exact source QA and signed current public release, stage scoped files
+        env:
+          ENV_FILE: ${{secrets.ENV_FILE}}
+          SOURCE_REPO_PAT: ${{secrets.SOURCE_REPO_PAT}}
+          FTP_SERVER: ${{secrets.FTP_SERVER}}
+          FTP_USERNAME: ${{secrets.FTP_USERNAME}}
+          FTP_PASSWORD: ${{secrets.FTP_PASSWORD}}
+          ESC_FTPS_CA_PEM: ${{secrets.ESC_FTPS_CA_PEM}}
+          ASTRO_FTP_TARGET: /domains/esc.vn/public_html/
+          RUN_TOKEN: ${{github.token}}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C backend rev-parse HEAD)" = 73fac9d6b3d955a41ab5aecdcbdce06d64da60c5
+          php -l backend/wp-content/plugins/esc-table/includes/esc-column-schema.php
+          php -l backend/wp-content/plugins/esc-table/esc-table.php
+          php -l backend/wp-content/plugins/esc-table/models/model-table.php
+          php -l backend/wp-content/plugins/esc-table/classes/class-import.php
+          php -l backend/wp-content/plugins/esc-table/controllers/controller-admin_ajax.php
+          php -l backend/wp-content/themes/vibe-code-theme/inc/tablepress/index.php
+          php -l backend/wp-content/plugins/esc-visual-builder/includes/change-index.php
+          php -l backend/wp-content/plugins/esc-visual-builder/includes/item-manager.php
+          php -l backend/wp-content/plugins/esc-visual-builder/includes/item-section-ui.php
+          php -l backend/wp-content/plugins/esc-table/views/view-edit.php
+          node --check backend/wp-content/plugins/esc-table/admin/js/esc-column-schema.js
+          python3 - <<'PY'
+          import ftplib,hashlib,io,pathlib,importlib.util,secrets,json,os,urllib.request
+          def load(n):
+              s=importlib.util.spec_from_file_location(n,'scripts/'+n+'.py');m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
+          def read(f,p):
+              b=bytearray();f.retrbinary('RETR '+p,b.extend);return bytes(b)
+          def put(f,p,b):
+              f.storbinary('STOR '+p,io.BytesIO(b));assert read(f,p)==b
+          def absent(f,p):
+              parent,name=p.rsplit('/',1)
+              names={pathlib.PurePosixPath(x.rstrip('/')).name for x in f.nlst(parent)}
+              assert name not in names,'Path unexpectedly exists: '+p
+              try:read(f,p)
+              except ftplib.error_perm as e:assert str(e).startswith('550'), 'Unable to prove path absence'
+              else:raise AssertionError('Target unexpectedly readable '+p)
+          req=json.loads(pathlib.Path('requests/esc-column-schema-release.json').read_text())
+          assert req['php']=='73fac9d6b3d955a41ab5aecdcbdce06d64da60c5' and req['previous_php']=='6ec07430b33bb7524be0b9470220497fedea522c'
+          assert req['source_run']==51515448447 and req['native_run']==51515448444 and req['qa_head']=='ec663fc72caf962f83c0823ba02f4f791556f7fa'
+          def qa(id,name):
+              url='https://api.github.com/repos/ngocnhanvo/escvn-actions/actions/runs/'+str(id)
+              request=urllib.request.Request(url,headers={'Authorization':'Bearer '+os.environ['RUN_TOKEN'],'Accept':'application/vnd.github+json'})
+              with urllib.request.urlopen(request,timeout=30) as response:r=json.load(response)
+              assert r['head_sha']==req['qa_head'] and r['conclusion']=='success' and r['name']==name
+          qa(req['source_run'],'ESC Table stable columns source QA')
+          qa(req['native_run'],'ESC Table isolated WordPress native acceptance')
+          print('ESC_COLUMNS_EXACT_QA_PASS')
+          s=load('esc-signed-unzip');c=s.configuration()
+          assert c['host']=='esc.vn' and c['backend']=='https://admin.esc.vn'
+          common={'host':c['host'],'target':c['target']}
+          before=s.post(c,{'action':'check',**common})
+          assert before.get('esc_live_enabled') is True and before.get('legacy_mini_enabled') is False
+          f=load('esc-ftps-upload').connect();root='/domains/admin.esc.vn/';live=root+'public_html/'
+          paths=["wp-content/plugins/esc-table/includes/esc-column-schema.php","wp-content/plugins/esc-table/admin/js/esc-column-schema.js","wp-content/plugins/esc-table/esc-table.php","wp-content/plugins/esc-table/models/model-table.php","wp-content/plugins/esc-table/classes/class-import.php","wp-content/plugins/esc-table/controllers/controller-admin_ajax.php","wp-content/themes/vibe-code-theme/inc/tablepress/index.php","wp-content/plugins/esc-visual-builder/includes/change-index.php","wp-content/plugins/esc-visual-builder/includes/item-manager.php","wp-content/plugins/esc-visual-builder/includes/item-section-ui.php","wp-content/plugins/esc-table/views/view-edit.php"]
+          new_paths=set(paths[:2])
+          run=secrets.token_hex(10);entries={};installed=[]
+          try:
+              marker=json.loads(read(f,c['target']+'client/esc-live-release.json'))
+              assert marker['commit']==req['astro'] and marker['release_id']==req['release_id'],'Expected public release changed'
+              print('ESC_COLUMNS_PREDECESSOR_FENCE_PASS')
+              for i,p in enumerate(paths):
+                  new=(pathlib.Path('backend')/p).read_bytes()
+                  old=None
+                  if p in new_paths:absent(f,live+p)
+                  else:
+                      old=(pathlib.Path('predecessor')/p).read_bytes()
+                      assert read(f,live+p)==old,'Concurrent predecessor modification '+p
+                  stage=root+'.esc-live-banner-patch-'+run+'-'+str(i)+'.incoming';backup=stage+'.rollback'
+                  put(f,stage,new);f.sendcmd('SITE CHMOD 644 '+stage)
+                  if old is not None:
+                      put(f,backup,old);f.sendcmd('SITE CHMOD 600 '+backup)
+                  entries[p]=(stage,backup,old,new)
+              for p in paths:
+                  stage,backup,old,new=entries[p]
+                  if old is None:absent(f,live+p)
+                  else:assert read(f,live+p)==old
+                  f.rename(stage,live+p);installed.append(p);assert read(f,live+p)==new
+                  print('ESC_COLUMNS_FILE_PASS '+p+' '+hashlib.sha256(new).hexdigest(),flush=True)
+              current=s.post(c,{'action':'check',**common})
+              assert current['esc_live_enabled'] is True and current['legacy_mini_enabled'] is False
+              assert 'esc_live_diagnostics' in current
+              assert json.loads(read(f,c['target']+'client/esc-live-release.json'))==marker
+              print('ESC_COLUMNS_PHP_RELEASE_PASS_NO_FULL_BUILD',flush=True)
+          except BaseException:
+              for p in reversed(installed):
+                  stage,backup,old,new=entries[p]
+                  try:
+                      assert read(f,live+p)==new
+                      if old is None:f.delete(live+p);absent(f,live+p)
+                      else:
+                          restored=backup+'.restore';put(f,restored,read(f,backup))
+                          f.rename(restored,live+p);assert read(f,live+p)==old
+                      print('ESC_COLUMNS_ROLLBACK_PASS '+p,flush=True)
+                  except Exception:print('::error::ESC_COLUMNS_ROLLBACK_REVIEW '+p,flush=True)
+              raise
+          finally:
+              for stage,backup,old,new in entries.values():
+                  try:f.delete(stage)
+                  except ftplib.all_errors:pass
+              f.close()
+          PY
+  browser:
+    needs: activate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    container: mcr.microsoft.com/playwright:v1.55.0-noble
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.55.0
+      - name: Production actual native panel and legacy Builder forms, no writes
+        env:
+          WP_ADMIN_URL: ${{secrets.WP_ADMIN_URL}}
+          WP_ADMIN_USERNAME: ${{secrets.WP_ADMIN_USERNAME}}
+          WP_ADMIN_PASSWORD: ${{secrets.WP_ADMIN_PASSWORD}}
+          ENV_FILE: ${{secrets.ENV_FILE}}
+          SOURCE_REPO_PAT: ${{secrets.SOURCE_REPO_PAT}}
+          ASTRO_FTP_TARGET: /domains/esc.vn/public_html/
+        run: |
+          node --check scripts/esc-column-production-readonly.mjs
+          node scripts/esc-column-production-readonly.mjs

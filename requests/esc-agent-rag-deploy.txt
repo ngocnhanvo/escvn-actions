@@ -1,4 +1,4 @@
-source_sha=79cf5fe5e6acb3dec1f20bd9bf5ccce31f84a197
-base_sha=588976e90e663ab47dd4db6d634058228d941f99
+source_sha=d99ec0d10a088814b4bf6dc67080fdf8ff8e02d9
+base_sha=79cf5fe5e6acb3dec1f20bd9bf5ccce31f84a197
 scope=agent-conversation-menu
-reason=preserve-legacy-conversation-bookmarks
+reason=early-legacy-tools-redirect

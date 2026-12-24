@@ -1,3 +1,4 @@
-Publish approved ESC Agent PHP PR #1 only; leave features and Astro unchanged
-source_sha=2b9d909dac5d52253502404682a7b69363b1eae6
-scope=agent-pr1
+source_sha=ec30689848a3d61a5d7c7dfb1495a851dc608e71
+base_sha=9dac48460cc09c861dcdc998c8fb91c9fe93b191
+scope=agent-chat-guard
+reason=public-chat-spam-cache-quota

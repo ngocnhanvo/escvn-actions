@@ -355,8 +355,12 @@ try{
   }
   // Malformed file fails before any database insert; no actual business registration is created.
   await importForm.locator('input[type=file]').setInputFiles({name:'invalid.csv',mimeType:'text/csv',buffer:Buffer.from('unknown\ninvalid\n')});
-  await Promise.all([page.waitForURL(u=>u.searchParams.get('status')==='pending',{timeout:30000}),importForm.getByRole('button',{name:'Nhập vào đơn chờ duyệt'}).click()]);
-  if(!await page.getByText('Cột không nhận diện được.',{exact:false}).isVisible())throw Error('Malformed CSV not rejected');
+  // URL is already status=pending before this POST, so URL matching alone can resolve too early.
+  const submitted=page.waitForResponse(r=>new URL(r.url()).pathname==='/wp-admin/admin-post.php'&&r.request().method()==='POST',{timeout:30000});
+  await importForm.getByRole('button',{name:'Nhập vào đơn chờ duyệt'}).click();
+  const submission=await submitted;
+  if(![302,303].includes(submission.status()))throw Error('Malformed CSV import response HTTP '+submission.status());
+  await page.getByText('Cột không nhận diện được.',{exact:false}).waitFor({state:'visible',timeout:30000});
   console.log('HKD import template, malformed CSV validation, safe multiselect and nonce guards PASS; no registrations created or approved');
   await visitRegView('flagged');
   if(new URL(page.url()).searchParams.get('risk')!=='flagged')throw Error('Flagged filter navigation failed');

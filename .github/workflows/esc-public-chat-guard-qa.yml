@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-astro
-          ref: 6659a03f27e34400c240ef57f6a36cc17e5170cf
+          ref: 1d3830ba7b8b54ec751869d469cf25fef89a9be4
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: astro
           persist-credentials: false
@@ -56,11 +56,11 @@ jobs:
         working-directory: astro
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "6659a03f27e34400c240ef57f6a36cc17e5170cf"
+          test "$(git rev-parse HEAD)" = "1d3830ba7b8b54ec751869d469cf25fef89a9be4"
           node --check public/agent/chat-runtime.js
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
-          import {guardHeaders} from './src/lib/agent/publicChatGuard.ts';
+          import {guardHeaders, readGuardedChatBody} from './src/lib/agent/publicChatGuard.ts';
           const base={wooSecret:'qa-only',turnstileSecret:'secret',siteKey:'site',trustClientAddress:false};
           const fake=async()=>new Response(JSON.stringify({success:true,action:'esc_chat_guard',hostname:'esc.vn'}));
           let headers=await guardHeaders(base,'qa-session','en','token',()=>{throw new Error('untrusted');},fake);
@@ -72,6 +72,11 @@ jobs:
           assert.equal(headers['x-esc-agent-ip'],'8.8.8.8');
           headers=await guardHeaders(base,'qa-session','vi','token',()=> '',async()=>new Response(JSON.stringify({success:true,action:'esc_chat_guard',hostname:'evil.example'})));
           assert.equal(headers['x-esc-agent-challenge-mode'],'enabled');
+          const req=(data)=>new Request('https://esc.vn/api/agent/chat',{method:'POST',body:JSON.stringify(data)});
+          assert.equal((await readGuardedChatBody(req({message:'hello',sessionId:'test_session'}))).message,'hello');
+          await assert.rejects(readGuardedChatBody(req({message:{text:'not a string'},sessionId:'test_session'})));
+          await assert.rejects(readGuardedChatBody(req({message:'hello'})));
+          await assert.rejects(readGuardedChatBody(req({message:'x'.repeat(50000),sessionId:'test_session'})));
           console.log('ESC_GUARD_RELAY_QA=PASS');
           JS
   preflight:
@@ -126,4 +131,7 @@ jobs:
           with urllib.request.urlopen('https://esc.vn/api/agent/public-config',timeout=15) as resp:
               data=json.load(resp)
               print('TURNSTILE_SITE_KEY_PRESENT='+str(bool(data.get('turnstileSiteKey'))).lower())
+          with urllib.request.urlopen('https://esc.vn/esc-release.json',timeout=15) as resp:
+              release=json.load(resp)
+              print('LIVE_ASTRO_SHA='+str(release.get('commit','unknown')))
           PY

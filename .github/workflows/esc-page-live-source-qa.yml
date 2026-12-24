@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-php
-          ref: 96b2ed265900f7eef20dcce1e7b7ca58d9715391
+          ref: 116a9caf9be2f951500f37159c591e8fe92e0d24
           token: ${{secrets.SOURCE_REPO_PAT}}
           persist-credentials: false
       - run: |

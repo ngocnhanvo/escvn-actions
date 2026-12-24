@@ -1,4 +1,4 @@
-source_sha=eea645d7ad1b62f7de9113b7e4c3a792ec9b6639
-base_sha=7d4ae85e14f0fde26ed8f4d5e5025ab1ec9569fd
-scope=agent-chat-guard-fix
-reason=standalone-greeting-cache-contract
+source_sha=ee1f8c1bccda24b0d97c16d0b31a004e63a93459
+base_sha=eea645d7ad1b62f7de9113b7e4c3a792ec9b6639
+scope=agent-chat-guard-storage-fix
+reason=ascii-cache-storage-envelope

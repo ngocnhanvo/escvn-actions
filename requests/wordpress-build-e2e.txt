@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Publish direct Home promotion table mount and remove external dependency
-astro_sha=885a3e20cf09c3f0c30cb54bb4d4004714738517
-source_qa=51496065228
+reason=Publish verified native promotion table split 4 featured and 5 regular; rebuild direct mount manifest
+astro_sha=abd546e0757ccb6580c456fdf8a31f376987ff51
+source_qa=51500431436
 force=1

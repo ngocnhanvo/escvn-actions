@@ -38,6 +38,7 @@ jobs:
             /wp-includes/
             /wp-content/plugins/esc-table/
             /wp-content/plugins/esc-visual-builder/
+            /wp-content/plugins/github-trigger/vcs-mini-events.php
             /wp-content/themes/vibe-code-theme/inc/tablepress/index.php
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4

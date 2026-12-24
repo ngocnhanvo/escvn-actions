@@ -20,6 +20,7 @@ define('LOGGED_IN_SALT','esc-fixture-local-logged-in-salt');
 define('NONCE_SALT','esc-fixture-local-nonce-salt');
 define('WP_HOME','http://127.0.0.1:8080');
 define('WP_SITEURL','http://127.0.0.1:8080');
+define('ESC_VISUAL_BUILDER_ASTRO_URL','http://127.0.0.1:8080');
 define('WP_ENVIRONMENT_TYPE','local');
 define('WP_HTTP_BLOCK_EXTERNAL',true);
 define('DISABLE_WP_CRON',true);
@@ -80,6 +81,10 @@ if(is_wp_error($id))throw new RuntimeException($id->get_error_message());
 $r=$model->change_table_id($id,'esc_column_fixture');
 if(is_wp_error($r))throw new RuntimeException($r->get_error_message());
 update_option('tablepress_meta_esc_column_fixture',['api'=>'','image'=>'','cols'=>'','rows'=>'']);
+$page=wp_insert_post(['post_type'=>'page','post_status'=>'publish','post_title'=>'ESC fixture Page','post_name'=>'esc-fixture-page','post_content'=>'[table id=esc_column_fixture /]'],true);
+if(is_wp_error($page))throw new RuntimeException($page->get_error_message());
+update_post_meta($page,'product_lang','vi');
+file_put_contents(__DIR__.'/fixture-page-id.txt',(string)$page);
 echo "ESC_LOCAL_NATIVE_TABLE_SEEDED\n";
 PHP
 php fixture-seed.php
@@ -97,6 +102,13 @@ PHP
 cat >fixture-router.php <<'PHP'
 <?php
 $path=parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH);
+if(preg_match('~^/esc-builder/preview/[0-9]+$~D',$path)){
+ header('Content-Type: text/html; charset=utf-8');
+ // Local fixture only: exercise the real Builder selection/message contract.
+ // No pretend Astro output or production site request.
+ echo '<!doctype html><button id="fixture-item">Select fixture row</button><script>document.querySelector("#fixture-item").onclick=()=>parent.postMessage({type:"esc-vb-item-selected",tableId:"esc_column_fixture",row:0},location.origin);</script>';
+ return true;
+}
 if($path!=='/' && file_exists(__DIR__.$path))return false;
 require __DIR__.'/index.php';
 PHP

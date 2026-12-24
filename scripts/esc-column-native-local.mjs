@@ -80,6 +80,37 @@ try{
  assert.equal(nativeDuplicate.renamed[1].key,'description_copy');
  assert.equal(nativeDuplicate.undone[1].column_id,nativeDuplicate.renamed[1].column_id);
  assert.deepEqual(nativeDuplicate.restored,initial.table.options.esc_column_schema.columns);
+ // Real authenticated Builder modal, actual locally authorized REST save.
+ // The fixture iframe only sends the normal selection message; the WordPress
+ // modal, schema, editor, permissions, request and storage are all real.
+ const builder=await context.newPage();
+ const fixturePage=fs.readFileSync('backend/fixture-page-id.txt','utf8').trim();
+ await builder.goto(wp+'/wp-admin/edit.php?post_type=page&page=esc-visual-builder&esc_vb_page='+fixturePage,{waitUntil:'domcontentloaded'});
+ const preview=builder.frameLocator('#esc-vb-frame');
+ await preview.locator('#fixture-item').click();
+ await builder.locator('#esc-vb-item-edit').waitFor({state:'visible',timeout:30000});
+ await builder.waitForFunction(()=>!document.querySelector('#esc-vb-item-edit')?.disabled);
+ await builder.locator('#esc-vb-item-edit').click();
+ const modal=builder.locator('#esc-vb-item-dialog[open]');
+ const content=modal.locator('textarea[data-esc-item-field=description]');
+ await content.waitFor({state:'attached'});
+ const editor=await content.getAttribute('id');
+ await builder.waitForFunction(id=>window.tinymce?.get(id)?.initialized===true,editor,{timeout:30000});
+ assert.equal(await modal.locator('input[data-esc-item-field=enabled]').getAttribute('type'),'checkbox');
+ assert.equal(await modal.locator('label[for="'+editor+'"]').textContent(),'Mô tả');
+ await modal.locator('#'+editor+'-html').click();await content.waitFor({state:'visible'});
+ await content.fill('<p><strong>Native generic rich fixture</strong></p><script>alert(1)</script>');
+ await modal.locator('input[data-esc-item-field=enabled]').uncheck();
+ const [response]=await Promise.all([builder.waitForResponse(r=>r.request().method()==='POST'&&/update-item/.test(decodeURIComponent(r.url())),{timeout:30000}),modal.locator('#esc-vb-item-confirm').click()]);
+ const result=await response.json();assert.equal(result.saved,true,JSON.stringify(result));
+ const itemSaved=read(id);
+ assert.match(itemSaved.table.data[2][1],/<strong>Native generic rich fixture<\/strong>/);
+ assert.doesNotMatch(itemSaved.table.data[2][1],/<script/i);
+ assert.equal(itemSaved.table.data[2][2],'0');
+ assert.deepEqual(itemSaved.table.options.esc_column_schema,initial.table.options.esc_column_schema,'Builder row save changed column metadata');
+ await builder.close();
+ await open(page,id);
+ console.log('ESC_COLUMN_NATIVE_BUILDER_EDITOR_REAL_REST_WRITE_PASS');
  const stale=await context.newPage();await open(stale,id);
  // Real native drag/move method, followed by technical key and description edits.
  await page.evaluate(()=>{tp.editor.moveColumn(1,0);tp.editor.setValueFromCoords(0,1,'Mô tả mới');});

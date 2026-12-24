@@ -464,6 +464,10 @@ jobs:
           menu.feed(html)
           assert len(menu.parents) == 1 and 'toplevel_page_esc-ai-admin-agent' in menu.parents[0] and 'menu-tools' not in menu.parents[0], 'Unexpected conversation menu parent'
           assert 'id="esc-agent-modal"' in html and 'id="esc-agent-ajax-nonce"' in html
+          print('ESC_AGENT_CONVERSATION_MENU_PARENT=PASS parent=ESC_AI list=PASS modal=PASS guard_metrics=PASS')
+          url, hidden = open_page(page + '&show_hidden=1')
+          assert 'id="esc-agent-list-panel"' in hidden and 'Ẩn lại các tin đã ẩn' in hidden
+          print('ESC_AGENT_CONVERSATION_MENU_HIDDEN=PASS')
           url, legacy = open_page(older)
           assert urlsplit(url).path == '/wp-admin/admin.php' and parse_qs(urlsplit(url).query).get('show_hidden') == ['1']
           assert 'id="esc-agent-list-panel"' in legacy

@@ -42,6 +42,8 @@ printf '<?php echo "ESC local QA";' >wp-content/themes/esc-fixture/index.php
 cat >wp-content/themes/esc-fixture/functions.php <<'PHP'
 <?php
 require_once WP_CONTENT_DIR.'/themes/vibe-code-theme/inc/tablepress/index.php';
+// Exact production journal hooks, but no Build Trigger/worker or credentials.
+require_once WP_PLUGIN_DIR.'/github-trigger/vcs-hook.php';
 PHP
 cat >fixture-install.php <<'PHP'
 <?php
@@ -97,7 +99,7 @@ $model=TablePress::load_model('table');
 $t=$model->load($id,true,true);
 if(is_wp_error($t)){echo "FIXTURE_JSON=null\n";exit;}
 $fields=function_exists('esc_vb_item_fields')?esc_vb_item_fields($t,$id):[];
-echo "FIXTURE_JSON=".wp_json_encode(['table'=>$t,'source'=>get_option('tablepress_meta_'.$id,[]),'fields'=>$fields])."\n";
+echo "FIXTURE_JSON=".wp_json_encode(['table'=>$t,'source'=>get_option('tablepress_meta_'.$id,[]),'fields'=>$fields,'journal'=>get_option('vcs_astro_event_logs',[])])."\n";
 PHP
 cat >fixture-router.php <<'PHP'
 <?php

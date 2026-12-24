@@ -55,11 +55,21 @@ try{
  await open(page,id);
  assert.equal(await sel(page,'Mô tả').inputValue(),'auto');
  assert.equal(await sel(page,'Hiển thị').inputValue(),'auto');
+ // Initial all-Auto lazy metadata save is the existing ordinary native Save.
+ const lazyResult=await save(page);
+ assert.notEqual(lazyResult.esc_column_schema_only,true);
+ const beforeTypes=read(id);
  await sel(page,'Mô tả').selectOption('editor');
  await sel(page,'Hiển thị').selectOption('checkbox');
  await sel(page,'Ảnh').selectOption('text');
- await save(page);
+ const typedResult=await save(page);
  const initial=read(id), map=byKey(initial);
+ assert.equal(typedResult.esc_column_schema_only,true,'Type-only native Save should bypass public journal; '+JSON.stringify({before:beforeTypes.source,after:initial.source,oldOptions:beforeTypes.table.options,newOptions:initial.table.options}));
+ assert.deepEqual(initial.journal,beforeTypes.journal,'Schema-only Save changed actual production-style event journal');
+ assert.deepEqual(initial.table.data,beforeTypes.table.data,'Schema-only Save changed cells');
+ const ordinary=await save(page);
+ assert.notEqual(ordinary.esc_column_schema_only,true,'Ordinary no-op Save must preserve existing build behavior');
+ assert.notDeepEqual(read(id).journal,initial.journal,'Ordinary no-op native Save did not refresh journal');
  assert.deepEqual(initial.table.data,[['label','description','enabled','link','image'],['Nhãn','Mô tả','Hiển thị','Liên kết','Ảnh'],['A','<p>Legacy &amp; text</p>','1','/hosting','<img src="/wp-content/uploads/fixture.webp">']]);
  assert.equal(map.description.input_type,'editor');assert.equal(map.enabled.input_type,'checkbox');
  const fields=Object.fromEntries(initial.fields.map(f=>[f.name,f.type]));
@@ -111,6 +121,36 @@ try{
  await builder.close();
  await open(page,id);
  console.log('ESC_COLUMN_NATIVE_BUILDER_EDITOR_REAL_REST_WRITE_PASS');
+ // Open a real Builder form, then change ONLY the column type in admin.
+ // The same row and journal must remain unchanged while the Builder version
+ // becomes stale independently of post_modified and Build journal.
+ const staleBuilder=await context.newPage();
+ await staleBuilder.goto(wp+'/wp-admin/edit.php?post_type=page&page=esc-visual-builder&esc_vb_page='+fixturePage,{waitUntil:'domcontentloaded'});
+ await staleBuilder.frameLocator('#esc-vb-frame').locator('#fixture-item').click();
+ await staleBuilder.locator('#esc-vb-item-edit').waitFor({state:'visible'});
+ await staleBuilder.waitForFunction(()=>!document.querySelector('#esc-vb-item-edit')?.disabled);
+ await staleBuilder.locator('#esc-vb-item-edit').click();
+ const staleModal=staleBuilder.locator('#esc-vb-item-dialog[open]');
+ const staleContent=staleModal.locator('textarea[data-esc-item-field=description]');
+ await staleContent.waitFor({state:'attached'});
+ const staleEditor=await staleContent.getAttribute('id');
+ await staleBuilder.waitForFunction(id=>window.tinymce?.get(id)?.initialized===true,staleEditor);
+ const oldType=read(id);
+ await sel(page,'Mô tả').selectOption('textarea');
+ const typeOnly=await save(page);
+ assert.equal(typeOnly.esc_column_schema_only,true);
+ const newType=read(id);
+ assert.deepEqual(newType.table.data,oldType.table.data);
+ assert.deepEqual(newType.journal,oldType.journal);
+ assert.equal(newType.table.last_modified,oldType.table.last_modified,'Schema-only save modified public post version');
+ await staleModal.locator('#'+staleEditor+'-html').click();await staleContent.fill('<p>Stale editor must not overwrite</p>');
+ const [blocked]=await Promise.all([staleBuilder.waitForResponse(r=>r.request().method()==='POST'&&/update-item/.test(decodeURIComponent(r.url())),{timeout:30000}),staleModal.locator('#esc-vb-item-confirm').click()]);
+ const rejection=await blocked.json();assert.equal(blocked.status(),409);assert.equal(rejection.code,'item_stale');
+ const unchanged=read(id);assert.deepEqual(unchanged.table.data,newType.table.data);assert.deepEqual(unchanged.table.options,newType.table.options);assert.deepEqual(unchanged.journal,newType.journal);
+ await staleBuilder.close();
+ await sel(page,'Mô tả').selectOption('editor');
+ assert.equal((await save(page)).esc_column_schema_only,true);
+ console.log('ESC_COLUMN_OPTION_ONLY_NO_BUILD_STALE_BUILDER_PASS');
  const stale=await context.newPage();await open(stale,id);
  // Real native drag/move method, followed by technical key and description edits.
  await page.evaluate(()=>{tp.editor.moveColumn(1,0);tp.editor.setValueFromCoords(0,1,'Mô tả mới');});

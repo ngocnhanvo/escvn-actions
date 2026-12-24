@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-php
-          ref: ab3cf30653c084626ff19df4bd031d90ad87f294
+          ref: 73fac9d6b3d955a41ab5aecdcbdce06d64da60c5
           token: ${{secrets.SOURCE_REPO_PAT}}
           persist-credentials: false
           path: backend
@@ -39,6 +39,8 @@ jobs:
             /wp-content/plugins/esc-table/
             /wp-content/plugins/esc-visual-builder/
             /wp-content/plugins/github-trigger/vcs-mini-events.php
+            /wp-content/plugins/github-trigger/vcs-hook.php
+            /wp-content/plugins/github-trigger/esc-live-products.php
             /wp-content/themes/vibe-code-theme/inc/tablepress/index.php
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4

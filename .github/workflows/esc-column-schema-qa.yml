@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-php
-          ref: d4bfb806cd90e90ef6b3bbf06a18ebfe9577e51c
+          ref: 73fac9d6b3d955a41ab5aecdcbdce06d64da60c5
           token: ${{secrets.SOURCE_REPO_PAT}}
           persist-credentials: false
           sparse-checkout: |
@@ -22,10 +22,12 @@ jobs:
             wp-includes
           sparse-checkout-cone-mode: false
       - run: |
-          set +e
-          php wp-content/plugins/esc-table/tests/column-schema.test.php; one=$?
-          php wp-content/plugins/esc-visual-builder/tests/column-schema-version.test.php; two=$?
-          test "$one" -eq 0 && test "$two" -eq 0
+          php wp-content/plugins/esc-table/tests/column-schema.test.php
+          php wp-content/plugins/esc-visual-builder/tests/column-schema-version.test.php
+          php wp-content/plugins/esc-visual-builder/tests/item-configured-input-types.test.php
+          php wp-content/plugins/esc-visual-builder/tests/item-fields-label.test.php
+          php wp-content/plugins/esc-visual-builder/tests/promotion-item-richtext.test.php
+          find wp-content/plugins/esc-table wp-content/plugins/esc-visual-builder -name '*.php' -print0 | xargs -0 -n1 php -l >/dev/null
   browser:
     runs-on: ubuntu-24.04
     container: mcr.microsoft.com/playwright:v1.55.0-noble
@@ -33,7 +35,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-php
-          ref: d4bfb806cd90e90ef6b3bbf06a18ebfe9577e51c
+          ref: 73fac9d6b3d955a41ab5aecdcbdce06d64da60c5
           token: ${{secrets.SOURCE_REPO_PAT}}
           persist-credentials: false
           sparse-checkout: |

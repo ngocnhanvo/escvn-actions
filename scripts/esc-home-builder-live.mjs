@@ -24,6 +24,24 @@ try{
  // Nested mode: read public cards independently, then demand matching Builder
  // DOM and distinct source ownership on both cold navigation and F5.
  const request=JSON.parse(readFileSync('requests/esc-builder-localized-activate.json','utf8'));
+ if(request.scope==='item-labels'){
+   const result=await page.goto(origin+'/wp-admin/edit.php?post_type=page&page=esc-visual-builder&esc_vb_page=257',{waitUntil:'domcontentloaded',timeout:60000});
+   assert.equal(result.status(),200);
+   const frameEl=page.locator('#esc-vb-frame');await frameEl.waitFor({state:'visible',timeout:30000});
+   const frame=await (await frameEl.elementHandle()).contentFrame();
+   await frame.waitForURL(u=>u.origin==='https://esc.vn'&&u.pathname==='/esc-builder/preview/257',{timeout:60000});
+   const row=frame.locator('[data-tablepress-preview="home_01_en"] [data-esc-builder-row="0"]').first();
+   await row.waitFor({state:'visible',timeout:30000});await row.scrollIntoViewIfNeeded();await row.click({position:{x:10,y:10}});
+   const edit=page.locator('#esc-vb-item-edit');await edit.waitFor({state:'visible',timeout:20000});
+   for(const [id,label] of [['new','Thêm'],['duplicate','Nhân bản'],['edit','Sửa'],['delete','Xóa']]){
+     const button=page.locator('#esc-vb-item-'+id);assert.equal(await button.count(),1);assert.equal((await button.textContent()).trim(),label);
+   }
+   assert.equal(await page.getByRole('button',{name:'Sửa',exact:true}).count(),1);
+   await edit.click();await page.locator('[data-esc-item-field="name"]').waitFor({state:'visible',timeout:20000});
+   assert.ok(await page.locator('[data-esc-item-field="name"]').inputValue());
+   await page.locator('#esc-vb-item-dismiss').click();assert.deepEqual(violations,[]);
+   console.log('ESC_ITEM_LABELS_BROWSER_PASS buttons=4 edit_cancel=1 cms_writes=0');
+ }else{
  if(request.scope==='nested'){
    const publicPage=await browser.newPage({viewport:{width:1440,height:900}});
    const norm=t=>String(t||'').trim().replace(/\s+/g,' ');
@@ -108,4 +126,5 @@ try{
  await page.locator('#esc-vb-item-dismiss').click();
  assert.deepEqual(violations,[]);
  console.log('ESC_HOME_EN_VISUAL_BUILDER_PASS visible_fields_and_empty_permissions=1 item_editor=1 cms_writes=0');
+ }
 }finally{await browser.close();}

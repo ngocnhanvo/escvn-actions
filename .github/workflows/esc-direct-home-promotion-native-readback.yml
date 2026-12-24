@@ -1,0 +1,32 @@
+name: ESC Home direct promotion native final readback
+on:
+  push:
+    branches: [qa/direct-home-promotion-20261224]
+    paths: ['.github/workflows/esc-direct-home-promotion-native-readback.yml']
+permissions:
+  contents: read
+concurrency:
+  group: esc-direct-home-promotion-native-readback
+  cancel-in-progress: false
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    container: mcr.microsoft.com/playwright:v1.55.0-noble
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.55.0
+      - name: Native generator with strict Page identity and content guard
+        env:
+          WP_ADMIN_URL: ${{secrets.WP_ADMIN_URL}}
+          WP_ADMIN_USERNAME: ${{secrets.WP_ADMIN_USERNAME}}
+          WP_ADMIN_PASSWORD: ${{secrets.WP_ADMIN_PASSWORD}}
+          WRITE_SCOPE: none
+        run: |
+          node --check scripts/esc-direct-home-promotion-native-readback.mjs
+          node scripts/esc-direct-home-promotion-native-readback.mjs

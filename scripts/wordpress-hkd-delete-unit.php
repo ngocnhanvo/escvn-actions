@@ -87,6 +87,70 @@ expect($wpdb->registrations===$history,'registrations unchanged after all fixtur
 expect(ESC_HKD_API::$invalidations===1,'exactly one invalidation for successful delete; none after rollback');
 echo "HKD delete transaction fixtures PASS: target only, pending/demo/missing denied, errors rolled back, historical registrations preserved\n";
 
+
+// Registration deletion fixtures: no live records, no public cache invalidations.
+function delete_option($key) { global $options; if (!array_key_exists($key,$options)) return false; unset($options[$key]); return true; }
+function get_option($key,$default=false) { global $options; return $options[$key]??$default; }
+class ESC_HKD_Security {
+    public static function undo_record($id) {
+        delete_option('esc_hkd_security_reg_'.$id);
+        delete_option('esc_hkd_security_flag_'.$id);
+    }
+}
+class Hkd_Reg_Fixture_DB {
+    public $prefix='wp_',$last_error='',$log=array(),$args=array(),$snapshot=null,$fail_delete=false,$fail_commit=false;
+    public $registrations=array(
+        'reg-pending'=>array('id'=>'reg-pending','status'=>'pending'),
+        'reg-approved'=>array('id'=>'reg-approved','status'=>'approved'),
+        'reg-rejected'=>array('id'=>'reg-rejected','status'=>'rejected'),
+        'reg-other'=>array('id'=>'reg-other','status'=>'pending')
+    );
+    public $businesses=array('hkd-published'=>array('status'=>'published'));
+    public function query($sql) {
+        $this->log[]=$sql;
+        if ($sql==='START TRANSACTION') {$this->snapshot=$this->registrations;return 1;}
+        if ($sql==='COMMIT') {if($this->fail_commit){$this->last_error='commit failure';return false;} $this->snapshot=null;return 1;}
+        if ($sql==='ROLLBACK') {$this->registrations=$this->snapshot;$this->snapshot=null;return 1;}
+        throw new RuntimeException('unexpected query');
+    }
+    public function prepare($sql,$args){$this->args=$args;return $sql;}
+    public function get_row($sql,$format){
+        expect(strpos($sql,'hkd_registrations')!==false&&strpos($sql,'FOR UPDATE')!==false,'exact row lock');
+        return $this->registrations[$this->args[0]]??null;
+    }
+    public function delete($table,$where,$format){
+        expect($table==='wp_hkd_registrations'&&count($where)===2&&isset($where['id'],$where['status']),'only exact registration and status');
+        if($this->fail_delete){$this->last_error='delete failure';return false;}
+        $id=$where['id'];if(($this->registrations[$id]['status']??'')!==$where['status'])return 0;
+        unset($this->registrations[$id]);return 1;
+    }
+}
+$wpdb=new Hkd_Reg_Fixture_DB();
+$options=array();
+foreach($wpdb->registrations as $id=>$row)foreach(array('reg','flag','review') as $key)$options['esc_hkd_security_'.$key.'_'.$id]=1;
+$businesses=$wpdb->businesses;
+$invalidations=ESC_HKD_API::$invalidations;
+foreach(array('pending','approved','rejected') as $state){
+    $id='reg-'.$state;
+    expect(ESC_HKD_Admin_Transactions::delete_registration($id,$state)===true,'delete registration '.$state);
+    expect(!isset($wpdb->registrations[$id]),'registration removed');
+    foreach(array('reg','flag','review') as $key)expect(!isset($options['esc_hkd_security_'.$key.'_'.$id]),'metadata cleaned');
+    expect($wpdb->businesses===$businesses,'businesses unchanged');
+}
+$before=$wpdb->registrations;$meta=$options;
+foreach(array(array('reg-other','approved'),array('reg-missing','pending')) as $case){
+    try{ESC_HKD_Admin_Transactions::delete_registration($case[0],$case[1]);expect(false,'expected stale/missing denial');}catch(RuntimeException $e){}
+    expect($wpdb->registrations===$before&&$options===$meta&&end($wpdb->log)==='ROLLBACK','stale/missing no changes');
+}
+foreach(array('fail_delete','fail_commit') as $flag){
+    $wpdb->$flag=true;
+    try{ESC_HKD_Admin_Transactions::delete_registration('reg-other','pending');expect(false,'expected DB failure');}catch(RuntimeException $e){}
+    $wpdb->$flag=false;
+    expect($wpdb->registrations===$before&&$options===$meta&&end($wpdb->log)==='ROLLBACK','delete or commit failure rollback');
+}
+expect($wpdb->businesses===$businesses&&ESC_HKD_API::$invalidations===$invalidations,'no public effect');
+echo "HKD registration delete fixtures PASS: all statuses, stale/missing guards, rollback, exact metadata and no business writes\n";
+
 // Keep the existing Step 5 pre-deploy QA entrypoint; run new fixtures in a separate PHP process.
 passthru(escapeshellarg(PHP_BINARY).' '.escapeshellarg(__DIR__.'/wordpress-hkd-import-unit.php').' '.escapeshellarg($argv[1]),$status);
 if ($status!==0) exit($status);

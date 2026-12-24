@@ -214,6 +214,64 @@ try{
   await page.goto(path('/wp-admin/admin.php?page=esc-hkd-registrations'),{waitUntil:'domcontentloaded',timeout:60000});
   await page.getByRole('heading',{name:'Đơn đăng ký hộ kinh doanh'}).waitFor();
   if(!await page.getByRole('link',{name:'Chờ duyệt'}).isVisible())throw Error('Registration list regression');
+  // Native registration views and page controls; read-only test, no actual deletion.
+  const regBase=path('/wp-admin/admin.php?page=esc-hkd-registrations');
+  const regViews=page.locator('#esc-hkd-registration-views');
+  const regTable=page.locator('#esc-hkd-registration-list');
+  const getCounts=async()=>Object.fromEntries(await regViews.locator('li').evaluateAll(nodes=>nodes.map(li=>[li.className,Number(li.querySelector('.count').textContent.replace(/[^0-9]/g,''))])));
+  const regCounts=await getCounts();
+  if(Object.keys(regCounts).length!==5||regCounts.all!==regCounts.pending+regCounts.approved+regCounts.rejected||regCounts.flagged>regCounts.pending)throw Error('Registration status counts invalid');
+  if(await regViews.locator('a.current').count()!==1||await regViews.locator('li.pending a').getAttribute('aria-current')!=='page')throw Error('Default status not active');
+  const ids=()=>regTable.locator('a.esc-hkd-registration-view').evaluateAll(links=>links.map(a=>new URL(a.href).searchParams.get('id')));
+  const firstIds=await ids();
+  if(firstIds.length!==Math.min(30,regCounts.pending))throw Error('Pending list size differs from count');
+  const top=page.locator('#esc-hkd-registrations .tablenav.top');
+  const bottom=page.locator('#esc-hkd-registrations .tablenav.bottom');
+  for(const nav of [top,bottom]){
+    if(Number((await nav.locator('.displaying-num').textContent()).replace(/[^0-9]/g,''))!==regCounts.pending)throw Error('Pagination item count mismatch');
+  }
+  if(regCounts.pending>30){
+    if(await top.locator('.tablenav-pages-navspan.disabled').count()!==2||Number(await top.locator('.total-pages').textContent().then(t=>t.replace(/[^0-9]/g,'')))!==Math.ceil(regCounts.pending/30))throw Error('First page boundaries invalid');
+    await top.locator('.next-page').click();
+    await regTable.waitFor({state:'visible'});
+    if(new URL(page.url()).searchParams.get('paged')!=='2'||(await ids()).some(id=>firstIds.includes(id)))throw Error('Second page missing or repeats first page');
+    const lastPage=Math.ceil(regCounts.pending/30);
+    await top.locator('input.current-page').fill(String(lastPage));
+    await top.locator('input.current-page').press('Enter');
+    await page.waitForURL(u=>u.searchParams.get('paged')===String(lastPage));
+    if(await top.locator('.tablenav-pages-navspan.disabled').count()!==2||await ids().then(list=>list.length)!==regCounts.pending-(lastPage-1)*30)throw Error('Last page or page jump invalid');
+    await bottom.locator('.first-page').click();
+    await regTable.waitFor({state:'visible'});
+    if(JSON.stringify(await ids())!==JSON.stringify(firstIds))throw Error('Return to first page changed records');
+  }
+  for(const key of ['all','approved','rejected','flagged']){
+    await regViews.locator('li.'+key+' a').click();
+    await regTable.waitFor({state:'visible'});
+    if(await regViews.locator('li.'+key+' a').getAttribute('aria-current')!=='page'||await ids().then(list=>list.length)!==Math.min(30,regCounts[key]))throw Error('Registration view count/filter mismatch: '+key);
+    if(key==='all'&&!await regTable.locator('thead').getByText('Trạng thái',{exact:true}).isVisible())throw Error('Mixed status rows lack status column');
+    if(key==='flagged'&&new URL(page.url()).searchParams.get('risk')!=='flagged')throw Error('Risk filter lost');
+    if(key!=='flagged'&&await page.locator('#esc-hkd-bulk-review').count())throw Error('Bulk approval exposed outside pending list');
+  }
+  await regViews.locator('li.pending a').click();
+  await regTable.waitFor({state:'visible'});
+  const regActions=await regTable.locator('tbody tr:has(a.esc-hkd-registration-view)').evaluateAll(rows=>rows.map(row=>{
+    const view=row.querySelector('a.esc-hkd-registration-view'),del=row.querySelector('a.esc-hkd-registration-delete');
+    return {view:view.href,del:del?.href,good:!!del?.querySelector('.dashicons-trash')&&!!del.getAttribute('aria-label')&&[view,del].every(a=>{const css=getComputedStyle(a);return css.borderTopWidth==='0px'&&css.backgroundColor==='rgba(0, 0, 0, 0)'&&css.boxShadow==='none';})};
+  }));
+  if(regActions.some(r=>!r.good||new URL(r.view).searchParams.get('id')!==new URL(r.del).searchParams.get('id')))throw Error('Registration action icons or target invalid');
+  if(regActions.length){
+    await page.goto(regActions[0].del,{waitUntil:'domcontentloaded',timeout:60000});
+    const confirmation=page.locator('#esc-hkd-registration-delete-confirmation');
+    if(!await confirmation.isVisible()||await confirmation.locator('input[name=id]').inputValue()!==new URL(regActions[0].del).searchParams.get('id')||!await confirmation.locator('input[name=_wpnonce]').inputValue()||await confirmation.locator('input[name=expected_status]').inputValue()!=='pending')throw Error('Registration confirm form unbound');
+    await confirmation.getByRole('link',{name:'Hủy',exact:true}).click();
+    await regTable.waitFor({state:'visible'});
+    if(JSON.stringify(await ids())!==JSON.stringify(firstIds))throw Error('Cancel changed registration data');
+  }
+  const registrationGet=await ctx.request.get(path('/wp-admin/admin-post.php?action=esc_hkd_delete_registration&id=reg-qa-not-a-record'),{maxRedirects:0,timeout:30000});
+  if(registrationGet.status()!==400)throw Error('Registration delete GET not denied');
+  const registrationBadNonce=await ctx.request.post(path('/wp-admin/admin-post.php'),{form:{action:'esc_hkd_delete_registration',id:'reg-qa-not-a-record',expected_status:'pending',_wpnonce:'invalid'},maxRedirects:0,timeout:30000});
+  if(![400,403].includes(registrationBadNonce.status()))throw Error('Registration delete nonce not denied');
+  console.log('HKD_REGISTRATION_UI_PASS status links/counts, native pagination, all/risk filter, icons, cancel, method and nonce guards; no real deletion');
   const regHeaders=await page.locator('#esc-hkd-registration-list thead th').allTextContents();
   for(const h of ['Email','Rủi ro','Thao tác'])if(!regHeaders.includes(h))throw Error('Registration security column missing');
   const importPanel=page.locator('#esc-hkd-excel-import');
@@ -284,7 +342,7 @@ try{
   await Promise.all([page.waitForURL(u=>u.searchParams.get('status')==='pending',{timeout:30000}),importForm.getByRole('button',{name:'Nhập vào đơn chờ duyệt'}).click()]);
   if(!await page.getByText('Cột không nhận diện được.',{exact:false}).isVisible())throw Error('Malformed CSV not rejected');
   console.log('HKD import template, malformed CSV validation, safe multiselect and nonce guards PASS; no registrations created or approved');
-  await page.getByRole('link',{name:'Nghi ngờ',exact:true}).click();
+  await page.locator('#esc-hkd-registration-views li.flagged a').click();
   await page.locator('#esc-hkd-registration-list').waitFor({state:'visible'});
   if(new URL(page.url()).searchParams.get('risk')!=='flagged')throw Error('Flagged filter navigation failed');
   await page.goto(path('/wp-admin/admin.php?page=esc-hkd-security'),{waitUntil:'domcontentloaded',timeout:60000});

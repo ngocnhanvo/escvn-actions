@@ -10,14 +10,26 @@ s=load('esc-signed-unzip');c=s.configuration()
 assert c['host']=='esc.vn' and c['backend']=='https://admin.esc.vn'
 common={'host':c['host'],'target':c['target']}
 mode=request.get('scope','localized')
-assert mode in ('localized','nested')
+assert mode in ('localized','nested','item-labels')
 if mode=='nested':
     with urllib.request.urlopen('https://esc.vn/esc-release.json?qa='+request['astro'],timeout=30) as resp:
         assert json.load(resp)['commit']==request['astro'],'Frontend must be verified first'
 before=s.post(c,{'action':'check',**common});assert before.get('esc_live_enabled') is True and before.get('legacy_mini_enabled') is False
-f=load('esc-ftps-upload').connect()
 root='/domains/admin.esc.vn/';run=secrets.token_hex(12)
-names=['site-config.php'] if mode=='localized' else ['change-index.php','text-editor.php','site-config.php']
+names=['item-section-ui.php'] if mode=='item-labels' else (['site-config.php'] if mode=='localized' else ['change-index.php','text-editor.php','site-config.php'])
+if mode=='item-labels':
+    import re
+    path='wp-content/plugins/esc-visual-builder/includes/item-section-ui.php'
+    old=(pathlib.Path('predecessor')/path).read_bytes();new=(pathlib.Path('backend')/path).read_bytes()
+    expected=old
+    for id,old_label,new_label in [('new','+ Thêm item','Thêm'),('edit','Sửa item đang chọn','Sửa'),('duplicate','Nhân bản item đang chọn','Nhân bản'),('delete','Xóa item đang chọn','Xóa')]:
+        pattern=rb'(<button[^>]+id="esc-vb-item-'+id.encode()+rb'"[^>]*>)'+re.escape(old_label.encode())+rb'(</button>)'
+        expected,count=re.subn(pattern,lambda match:match.group(1)+new_label.encode()+match.group(2),expected)
+        assert count==1,'Expected unique action button: '+id
+    assert expected==new and old!=new,'Unexpected change outside four action labels'
+    with urllib.request.urlopen('https://esc.vn/esc-release.json?button-labels=before',timeout=30) as resp: marker=json.load(resp)
+    print('ESC_ITEM_LABELS_EXACT_SCOPE_PASS buttons=4')
+f=load('esc-ftps-upload').connect()
 records=[];installed=[]
 try:
     for name in names:
@@ -37,6 +49,9 @@ try:
         f.rename(stage,live);installed.append(rec)
         assert read(f,live)==new,'Readback mismatch'
     after=s.post(c,{'action':'check',**common});assert after.get('esc_live_enabled') is True and after.get('legacy_mini_enabled') is False
+    if mode=='item-labels':
+        with urllib.request.urlopen('https://esc.vn/esc-release.json?button-labels=after',timeout=30) as resp: assert json.load(resp)==marker,'Full Build marker changed'
+        print('ESC_ITEM_LABELS_MARKER_UNCHANGED=PASS')
     print('ESC_BUILDER_'+mode.upper()+'_PHP_ACTIVATION_PASS files='+str(len(records)))
 except BaseException:
     for live,stage,backup,old,new in reversed(installed):

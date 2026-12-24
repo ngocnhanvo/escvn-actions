@@ -1,0 +1,76 @@
+name: ESC public chat guard isolated QA
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/esc-public-chat-guard-qa.yml
+permissions:
+  contents: read
+concurrency:
+  group: esc-public-chat-guard-qa
+  cancel-in-progress: false
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: guard_test
+          MYSQL_DATABASE: guard_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pguard_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-php
+          ref: 68edc6c0fa8a843968cfa58fe10676f83ecf7325
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          path: php
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-astro
+          ref: 6659a03f27e34400c240ef57f6a36cc17e5170cf
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          path: astro
+          persist-credentials: false
+      - name: PHP lint and regressions
+        working-directory: php
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "68edc6c0fa8a843968cfa58fe10676f83ecf7325"
+          php -m
+          for file in wp-content/mu-plugins/esc-agent.php wp-content/mu-plugins/esc-zz-agent-{llm-manager,conversations}.php wp-content/mu-plugins/esc-agent/src/Core/{Agent,ConversationAudit,PublicChatGuard}.php wp-content/mu-plugins/tests/esc-public-chat-guard-regression.php; do php -l "$file"; done
+          for name in esc-agent-conversation-admin-regression esc-domain-agent-regression esc-rag-regression esc-agent-contextual-suggestions-regression esc-product-spec-extractor-regression esc-product-detail-lookup-regression esc-promotion-skill-regression esc-rag-tablepress-addon-regression esc-llm-regression esc-public-chat-guard-regression; do php "wp-content/mu-plugins/tests/$name.php"; done
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Astro shared widget and relay contracts
+        working-directory: astro
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "6659a03f27e34400c240ef57f6a36cc17e5170cf"
+          node --check public/agent/chat-runtime.js
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {guardHeaders} from './src/lib/agent/publicChatGuard.ts';
+          const base={wooSecret:'qa-only',turnstileSecret:'secret',siteKey:'site',trustClientAddress:false};
+          const fake=async()=>new Response(JSON.stringify({success:true,action:'esc_chat_guard',hostname:'esc.vn'}));
+          let headers=await guardHeaders(base,'qa-session','en','token',()=>{throw new Error('untrusted');},fake);
+          assert.equal(headers['x-esc-agent-challenge-mode'],'verified');
+          assert.equal(headers['x-esc-locale'],'en');
+          assert.equal(headers['x-esc-agent-ip'],undefined);
+          headers=await guardHeaders({...base,trustClientAddress:true},'qa-session','vi','token',()=> '8.8.8.8',async()=>new Response(JSON.stringify({success:true,action:'wrong',hostname:'esc.vn'})));
+          assert.equal(headers['x-esc-agent-challenge-mode'],'enabled');
+          assert.equal(headers['x-esc-agent-ip'],'8.8.8.8');
+          headers=await guardHeaders(base,'qa-session','vi','token',()=> '',async()=>new Response(JSON.stringify({success:true,action:'esc_chat_guard',hostname:'evil.example'})));
+          assert.equal(headers['x-esc-agent-challenge-mode'],'enabled');
+          console.log('ESC_GUARD_RELAY_QA=PASS');
+          JS

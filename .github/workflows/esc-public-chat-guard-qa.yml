@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-php
-          ref: 6dfcdd0dbbae7d0578a4240dc84f5ba1ab490ac0
+          ref: ec30689848a3d61a5d7c7dfb1495a851dc608e71
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: php
           persist-credentials: false
@@ -45,7 +45,7 @@ jobs:
         working-directory: php
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "6dfcdd0dbbae7d0578a4240dc84f5ba1ab490ac0"
+          test "$(git rev-parse HEAD)" = "ec30689848a3d61a5d7c7dfb1495a851dc608e71"
           php -m
           for file in wp-content/mu-plugins/esc-agent.php wp-content/mu-plugins/esc-zz-agent-{llm-manager,conversations}.php wp-content/mu-plugins/esc-agent/src/Core/{Agent,ConversationAudit,PublicChatGuard}.php wp-content/mu-plugins/tests/esc-public-chat-guard-regression.php; do php -l "$file"; done
           for name in esc-agent-conversation-admin-regression esc-domain-agent-regression esc-rag-regression esc-agent-contextual-suggestions-regression esc-product-spec-extractor-regression esc-product-detail-lookup-regression esc-promotion-skill-regression esc-rag-tablepress-addon-regression esc-llm-regression esc-public-chat-guard-regression; do php "wp-content/mu-plugins/tests/$name.php"; done
@@ -74,3 +74,56 @@ jobs:
           assert.equal(headers['x-esc-agent-challenge-mode'],'enabled');
           console.log('ESC_GUARD_RELAY_QA=PASS');
           JS
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-php
+          ref: 9dac48460cc09c861dcdc998c8fb91c9fe93b191
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          path: baseline
+          persist-credentials: false
+          sparse-checkout: |
+            wp-content/mu-plugins/esc-agent.php
+            wp-content/mu-plugins/esc-agent/src/Core/Agent.php
+            wp-content/mu-plugins/esc-agent/src/Core/ConversationAudit.php
+            wp-content/mu-plugins/esc-zz-agent-llm-manager.php
+            wp-content/mu-plugins/esc-zz-agent-conversations.php
+          sparse-checkout-cone-mode: false
+      - name: Compare exact live PHP scope, read only
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          ESC_FTPS_CA_PEM: ${{ secrets.ESC_FTPS_CA_PEM }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import ftplib, hashlib, os, ssl, urllib.request, json
+          from pathlib import Path
+          ctx=ssl.create_default_context()
+          if os.environ.get('ESC_FTPS_CA_PEM'): ctx.load_verify_locations(cadata=os.environ['ESC_FTPS_CA_PEM'])
+          ctx.minimum_version=ssl.TLSVersion.TLSv1_2
+          root=Path('baseline/wp-content/mu-plugins')
+          files=['esc-agent.php','esc-agent/src/Core/Agent.php','esc-agent/src/Core/ConversationAudit.php','esc-zz-agent-llm-manager.php','esc-zz-agent-conversations.php','esc-agent/src/Core/PublicChatGuard.php']
+          with ftplib.FTP_TLS(context=ctx,timeout=20) as ftp:
+              ftp.connect(os.environ['FTP_SERVER'],21)
+              ftp.login(os.environ['FTP_USERNAME'],os.environ['FTP_PASSWORD'])
+              ftp.prot_p()
+              ftp.cwd('/domains/admin.esc.vn/public_html/wp-content/mu-plugins')
+              for name in files:
+                  expected=hashlib.sha256((root/name).read_bytes()).hexdigest() if (root/name).is_file() else None
+                  sha=hashlib.sha256()
+                  try:
+                      ftp.retrbinary('RETR '+name,sha.update)
+                      actual=sha.hexdigest()
+                  except ftplib.error_perm as exc:
+                      if not str(exc).startswith('550'): raise
+                      actual=None
+                  print('LIVE_BASELINE '+name+' '+('MATCH' if actual==expected else 'DRIFT'))
+          with urllib.request.urlopen('https://esc.vn/api/agent/public-config',timeout=15) as resp:
+              data=json.load(resp)
+              print('TURNSTILE_SITE_KEY_PRESENT='+str(bool(data.get('turnstileSiteKey'))).lower())
+          PY

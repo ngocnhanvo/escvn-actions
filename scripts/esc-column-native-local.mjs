@@ -1,0 +1,119 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import fs from 'node:fs';
+const wp='http://127.0.0.1:8080', id='esc_column_fixture';
+const read=id=>{
+ const output=execFileSync('php',['fixture-read.php',id],{cwd:'backend',encoding:'utf8'});
+ const line=output.split('\n').filter(x=>x.startsWith('FIXTURE_JSON=')).at(-1);
+ assert.ok(line,'Local fixture readback missing');return JSON.parse(line.slice(13));
+};
+const byKey=t=>Object.fromEntries(t.table.options.esc_column_schema.columns.map(d=>[d.key,d]));
+const editURL=id=>wp+'/wp-admin/admin.php?page=tablepress&action=edit&table_id='+id;
+const browser=await chromium.launch({headless:true}),context=await browser.newContext({viewport:{width:1440,height:900},acceptDownloads:true});
+const page=await context.newPage();
+async function open(p,id){
+ await p.goto(editURL(id),{waitUntil:'domcontentloaded',timeout:60000});
+ await p.waitForFunction(()=>window.escTableColumnEditor&&document.querySelector('#js_custom_api')&&document.querySelector('#esc-column-schema-panel'),null,{timeout:30000});
+ const open=await p.locator('#esc-column-schema-panel').evaluate(n=>n.open);
+ if(!open)await p.locator('#esc-column-schema-panel > summary').click();
+ await p.locator('#esc-column-schema-panel select').first().waitFor({state:'visible'});
+}
+function sel(p,label){return p.locator('#esc-column-schema-panel label').filter({hasText:label}).locator('select');}
+async function save(p,success=true,keyboard=false){
+ const promise=p.waitForResponse(r=>r.request().method()==='POST'&&new URLSearchParams(r.request().postData()||'').get('action')==='tablepress_save_table',{timeout:30000});
+ if(keyboard) await p.keyboard.press('Control+s');
+ else await p.getByRole('button',{name:'Save Changes',exact:true}).first().click();
+ const response=await promise;const result=await response.json();
+ assert.equal(result.success,success,result.error_details||'Native save did not return expected status');
+ if(success)assert.match(result.esc_column_revision,/^[a-f0-9]{64}$/);
+ return result;
+}
+async function exportJSON(p,id){
+ await p.goto(wp+'/wp-admin/admin.php?page=tablepress&action=export&table_id='+id+'&export_format=json',{waitUntil:'domcontentloaded'});
+ await p.locator('#tables-export-list').waitFor({state:'visible'});
+ await p.locator('#tables-export-list').selectOption(id);
+ await p.locator('#tables-export-format').selectOption('json');
+ assert.equal(await p.locator('input[name="export[tables_list]"]').inputValue(),id);
+ const [dl]=await Promise.all([p.waitForEvent('download',{timeout:30000}),p.locator('#tablepress-export-screen button[type=submit]').first().click()]);
+ const file=await dl.path();return JSON.parse(fs.readFileSync(file,'utf8'));
+}
+async function importData(p,id,data,kind='replace'){
+ await p.goto(wp+'/wp-admin/admin.php?page=tablepress&action=import&import_source=form-field&import_type='+kind+'&import_existing_table='+id,{waitUntil:'domcontentloaded'});
+ const source=p.locator('input[name="import[source]"][value="form-field"]');await source.waitFor({state:'attached'});await source.check();
+ await p.locator('#tables-import-form-field').fill(typeof data==='string'?data:JSON.stringify(data));
+ await p.locator('input[name="import[type]"][value="'+kind+'"]').check();
+ assert.equal(await p.locator('input[name="import[existing_table]"]').inputValue(),id);
+ await Promise.all([p.waitForURL(u=>u.searchParams.get('action')==='edit'&&u.searchParams.get('table_id')===id,{timeout:60000}),p.locator('#tablepress-import-screen button[type=submit]').first().click()]);
+}
+try{
+ await page.goto(wp+'/wp-login.php',{waitUntil:'domcontentloaded'});
+ await page.locator('#user_login').fill('escfixtureadmin');
+ await page.locator('#user_pass').fill('fixture-admin-only-password');
+ await Promise.all([page.waitForURL(u=>u.pathname.startsWith('/wp-admin/'),{waitUntil:'domcontentloaded'}),page.locator('#wp-submit').click()]);
+ await open(page,id);
+ assert.equal(await sel(page,'Mô tả').inputValue(),'auto');
+ assert.equal(await sel(page,'Hiển thị').inputValue(),'auto');
+ await sel(page,'Mô tả').selectOption('editor');
+ await sel(page,'Hiển thị').selectOption('checkbox');
+ await sel(page,'Ảnh').selectOption('text');
+ await save(page);
+ const initial=read(id), map=byKey(initial);
+ assert.deepEqual(initial.table.data,[['label','description','enabled','link','image'],['Nhãn','Mô tả','Hiển thị','Liên kết','Ảnh'],['A','<p>Legacy &amp; text</p>','1','/hosting','<img src="/wp-content/uploads/fixture.webp">']]);
+ assert.equal(map.description.input_type,'editor');assert.equal(map.enabled.input_type,'checkbox');
+ const fields=Object.fromEntries(initial.fields.map(f=>[f.name,f.type]));
+ assert.equal(fields.description,'richtext');assert.equal(fields.enabled,'checkbox');assert.ok(['image','readonly'].includes(fields.image));assert.equal(fields.link,'url');
+ const stale=await context.newPage();await open(stale,id);
+ // Real native drag/move method, followed by technical key and description edits.
+ await page.evaluate(()=>{tp.editor.moveColumn(1,0);tp.editor.setValueFromCoords(0,1,'Mô tả mới');});
+ await sel(page,'Mô tả mới').waitFor({state:'visible'});
+ assert.equal(await sel(page,'Mô tả mới').inputValue(),'editor');
+ await page.evaluate(()=>tp.editor.setValueFromCoords(1,0,'label_new'));
+ await save(page,true,true);
+ const moved=read(id),movedMap=byKey(moved);
+ assert.equal(movedMap.description.column_id,map.description.column_id);
+ assert.equal(movedMap.label_new.column_id,map.label.column_id);
+ assert.equal(movedMap.description.input_type,'editor');
+ // Stale tab attempts changing API source. Native backend must reject both
+ // table edits and formerly priority-1 source metadata changes.
+ await stale.locator('#js_custom_api').fill('Product');await save(stale,false);
+ const afterStale=read(id);assert.deepEqual(afterStale.table.data,moved.table.data);assert.deepEqual(afterStale.table.options,moved.table.options);
+ assert.deepEqual(afterStale.source,moved.source,'Stale save mutated Source/API');
+ await stale.close();
+ await page.locator('#js_custom_api').fill('Product');
+ await page.waitForFunction(()=>Array.from(document.querySelectorAll('#esc-column-schema-panel select')).every(x=>x.disabled));
+ await save(page);assert.equal(read(id).source.api,'Product');
+ await page.locator('#js_custom_api').fill('');
+ await page.waitForFunction(()=>Array.from(document.querySelectorAll('#esc-column-schema-panel select')).every(x=>!x.disabled));
+ await save(page);assert.equal(read(id).source.api,'');
+ console.log('ESC_COLUMN_NATIVE_SAVE_KEYBOARD_STALE_SOURCE_AND_BUILDER_FIELDS_PASS');
+ // Actual native Copy action keeps field types but never reuses source IDs.
+ const copyURL=await page.evaluate(()=>tp.screenOptions.copyUrl);
+ await page.goto(copyURL,{waitUntil:'domcontentloaded'});
+ await page.waitForURL(u=>u.searchParams.get('action')==='edit'&&u.searchParams.get('table_id')!==id);
+ const copyId=new URL(page.url()).searchParams.get('table_id');
+ assert.ok(copyId&&copyId!==id);
+ const copied=read(copyId),original=read(id);
+ assert.deepEqual(copied.table.data,original.table.data);
+ assert.deepEqual(copied.table.options.esc_column_schema.columns.map(d=>d.input_type),original.table.options.esc_column_schema.columns.map(d=>d.input_type));
+ const sourceIDs=new Set(original.table.options.esc_column_schema.columns.map(d=>d.column_id));
+ assert.ok(copied.table.options.esc_column_schema.columns.every(d=>!sourceIDs.has(d.column_id)));
+ // Native JSON export/import uses actual table.options. Replacement source
+ // carries explicit mapping and gets a new identity set; CSV never guesses.
+ const json=await exportJSON(page,id);
+ assert.deepEqual(json.options.esc_column_schema,original.table.options.esc_column_schema);
+ await importData(page,id,json);
+ const replaced=read(id);
+ assert.deepEqual(replaced.table.data,original.table.data);
+ assert.deepEqual(replaced.table.options.esc_column_schema.columns.map(d=>d.input_type),original.table.options.esc_column_schema.columns.map(d=>d.input_type));
+ assert.ok(replaced.table.options.esc_column_schema.columns.every(d=>!sourceIDs.has(d.column_id)));
+ // Append a wider row; preserve original identifiers and allocate fresh Auto.
+ const beforeAppend=replaced.table.options.esc_column_schema.columns;
+ await importData(page,id,'X,Y,1,/hosting,Z,Extra','append');
+ const appended=read(id),afterAppend=appended.table.options.esc_column_schema.columns;
+ assert.deepEqual(afterAppend.slice(0,beforeAppend.length),beforeAppend);
+ assert.equal(afterAppend.at(-1).input_type,'auto');
+ await importData(page,id,'first,second\nNhãn 1,Nhãn 2\nValue 1,Value 2');
+ assert.deepEqual(read(id).table.options.esc_column_schema,[]);
+ console.log('ESC_COLUMN_NATIVE_COPY_JSON_REPLACE_CSV_APPEND_REPLACE_PASS');
+}finally{await browser.close();}

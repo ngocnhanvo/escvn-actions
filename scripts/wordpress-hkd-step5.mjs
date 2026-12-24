@@ -250,16 +250,26 @@ try{
     await regTable.waitFor({state:'visible'});
     if(JSON.stringify(await ids())!==JSON.stringify(firstIds))throw Error('Return to first page changed records');
   }
-  for(const key of ['all','approved','rejected','flagged']){
-    await regViews.locator('li.'+key+' a').click();
+  // Use the rendered link URL and wait for the resulting active status.
+  // The real browser click flow is covered by next/last/first pagination and manual live QA.
+  const visitRegView=async key=>{
+    const href=await regViews.locator('li.'+key+' a').getAttribute('href');
+    const destination=new URL(href,origin);
+    const expected=key==='flagged'?'pending':key;
+    if(destination.origin!==origin||destination.searchParams.get('page')!=='esc-hkd-registrations'||destination.searchParams.get('status')!==expected||(key==='flagged'&&destination.searchParams.get('risk')!=='flagged'))throw Error('Invalid rendered view link: '+key);
+    await page.goto(destination.href,{waitUntil:'domcontentloaded',timeout:60000});
+    await regViews.locator('li.'+key+' a.current[aria-current="page"]').waitFor({state:'visible',timeout:15000});
     await regTable.waitFor({state:'visible'});
-    if(await regViews.locator('li.'+key+' a').getAttribute('aria-current')!=='page'||await ids().then(list=>list.length)!==Math.min(30,regCounts[key]))throw Error('Registration view count/filter mismatch: '+key);
+  };
+  for(const key of ['all','approved','rejected','flagged']){
+    await visitRegView(key);
+    const counts=await getCounts(),observed=(await ids()).length;
+    if(observed!==Math.min(30,counts[key]))throw Error('Registration view count/filter mismatch: '+key+' expected='+Math.min(30,counts[key])+' actual='+observed);
     if(key==='all'&&!await regTable.locator('thead').getByText('Trạng thái',{exact:true}).isVisible())throw Error('Mixed status rows lack status column');
     if(key==='flagged'&&new URL(page.url()).searchParams.get('risk')!=='flagged')throw Error('Risk filter lost');
     if(key!=='flagged'&&await page.locator('#esc-hkd-bulk-review').count())throw Error('Bulk approval exposed outside pending list');
   }
-  await regViews.locator('li.pending a').click();
-  await regTable.waitFor({state:'visible'});
+  await visitRegView('pending');
   const regActions=await regTable.locator('tbody tr:has(a.esc-hkd-registration-view)').evaluateAll(rows=>rows.map(row=>{
     const view=row.querySelector('a.esc-hkd-registration-view'),del=row.querySelector('a.esc-hkd-registration-delete');
     return {view:view.href,del:del?.href,good:!!del?.querySelector('.dashicons-trash')&&!!del.getAttribute('aria-label')&&[view,del].every(a=>{const css=getComputedStyle(a);return css.borderTopWidth==='0px'&&css.backgroundColor==='rgba(0, 0, 0, 0)'&&css.boxShadow==='none';})};
@@ -348,8 +358,7 @@ try{
   await Promise.all([page.waitForURL(u=>u.searchParams.get('status')==='pending',{timeout:30000}),importForm.getByRole('button',{name:'Nhập vào đơn chờ duyệt'}).click()]);
   if(!await page.getByText('Cột không nhận diện được.',{exact:false}).isVisible())throw Error('Malformed CSV not rejected');
   console.log('HKD import template, malformed CSV validation, safe multiselect and nonce guards PASS; no registrations created or approved');
-  await page.locator('#esc-hkd-registration-views li.flagged a').click();
-  await page.locator('#esc-hkd-registration-list').waitFor({state:'visible'});
+  await visitRegView('flagged');
   if(new URL(page.url()).searchParams.get('risk')!=='flagged')throw Error('Flagged filter navigation failed');
   await page.goto(path('/wp-admin/admin.php?page=esc-hkd-security'),{waitUntil:'domcontentloaded',timeout:60000});
   await page.getByRole('heading',{name:'Bảo mật & Xác thực hộ kinh doanh'}).waitFor();

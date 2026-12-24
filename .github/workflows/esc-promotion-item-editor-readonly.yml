@@ -1,0 +1,34 @@
+name: ESC promotion native editor final read-only QA
+on:
+  push:
+    branches: [qa/promotion-item-richtext-20261224]
+    paths: ['.github/workflows/esc-promotion-item-editor-readonly.yml']
+permissions:
+  contents: read
+concurrency:
+  group: esc-live-php-cutover
+  cancel-in-progress: false
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    container: mcr.microsoft.com/playwright:v1.55.0-noble
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.55.0
+      - name: Read-only native editor and fully intercepted submit contract
+        env:
+          WP_ADMIN_URL: ${{secrets.WP_ADMIN_URL}}
+          WP_ADMIN_USERNAME: ${{secrets.WP_ADMIN_USERNAME}}
+          WP_ADMIN_PASSWORD: ${{secrets.WP_ADMIN_PASSWORD}}
+          ENV_FILE: ${{secrets.ENV_FILE}}
+          SOURCE_REPO_PAT: ${{secrets.SOURCE_REPO_PAT}}
+          ASTRO_FTP_TARGET: /domains/esc.vn/public_html/
+        run: |
+          node --check scripts/esc-promotion-item-richtext-readonly.mjs
+          node scripts/esc-promotion-item-richtext-readonly.mjs

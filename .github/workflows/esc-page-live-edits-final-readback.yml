@@ -1,0 +1,63 @@
+name: ESC Page Live Build read-only handoff and exact overlay acceptance
+on:
+  push:
+    branches: ['qa/page-live-edits-20261223']
+    paths: ['.github/workflows/esc-page-live-edits-final-readback.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify current release overlay, exact Page route and Full Build Page logs
+        env:
+          ENV_FILE: ${{secrets.ENV_FILE}}
+          SOURCE_REPO_PAT: ${{secrets.SOURCE_REPO_PAT}}
+          FTP_SERVER: ${{secrets.FTP_SERVER}}
+          FTP_USERNAME: ${{secrets.FTP_USERNAME}}
+          FTP_PASSWORD: ${{secrets.FTP_PASSWORD}}
+          ESC_FTPS_CA_PEM: ${{secrets.ESC_FTPS_CA_PEM}}
+          ASTRO_FTP_TARGET: /domains/esc.vn/public_html/
+        run: |
+          python3 - <<'PY'
+          import importlib.util,json,os,urllib.request,time
+          def load(name):
+              s=importlib.util.spec_from_file_location(name,'scripts/'+name+'.py');m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
+          m=load('esc-ftps-upload')
+          assert m.target_from_env(os.environ['ENV_FILE'])=='/domains/esc.vn/public_html/'
+          signed=load('esc-signed-unzip');cfg=signed.configuration();assert cfg['host']=='esc.vn'
+          receipt=signed.post(cfg,{'action':'check','host':cfg['host'],'target':cfg['target']})
+          assert receipt['esc_live_enabled'] is True
+          assert receipt['esc_live_diagnostics']['last_result']=='published'
+          print('PAGE_NATIVE_WORKER_MS='+str(receipt['esc_live_diagnostics']['duration_ms']),flush=True)
+          f=m.connect()
+          def get(path):
+              b=bytearray();f.retrbinary('RETR '+path,b.extend);return json.loads(bytes(b))
+          try:
+              marker=get('/domains/esc.vn/public_html/client/esc-live-release.json')
+              assert marker['commit']=='8e14609461e9785ad518f5dc85e7977aa2f329ad'
+              manifest=get('/domains/esc.vn/public_html/client/data/esc-live-mounts.json')
+              overlay=get('/domains/esc.vn/.esc-live/current.json')
+              route='/domain-application-forms';id=int(manifest['pageRoutes'][route]['id'])
+              assert marker['release_id']==overlay['baseRelease'] and marker['commit']==overlay['generation']
+              assert id in overlay['changedPages']
+              assert int(overlay['pageSnapshots'][route]['id'])==id
+              routes=[r for r,p in overlay['pageSnapshots'].items() if int(p['id'])==id]
+              assert set(routes)=={route},routes
+              print('PAGE_PRIVATE_EXACT_ROUTE_PASS '+route+' page_id='+str(id),flush=True)
+          finally:f.close()
+          def http(path):
+              req=urllib.request.Request('https://admin.esc.vn/wp-json/astro/v1/get-page-logs'+path,headers={'Cache-Control':'no-cache','User-Agent':'ESC Page acceptance'})
+              with urllib.request.urlopen(req,timeout=20) as r:return json.load(r)
+          for suffix in ('','?include_registry=1','?include_registry=1&qa='+str(int(time.time()))):
+              result=http(suffix)
+              rows=result.get('logs') if isinstance(result,dict) else result
+              assert isinstance(rows,list),'Unexpected Page logs response'
+              matching=[p for p in rows if int(p.get('id',0))==id and p.get('action')=='modify' and isinstance(p.get('page'),dict)]
+              assert len(matching)==1,'Applied Page handoff absent'
+              print('PAGE_FULL_BUILD_HANDOFF_PASS format='+('combined' if isinstance(result,dict) else 'legacy'),flush=True)
+          PY

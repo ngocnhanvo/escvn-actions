@@ -1,3 +1,3 @@
 source_sha=1d3830ba7b8b54ec751869d469cf25fef89a9be4
-php_sha=eea645d7ad1b62f7de9113b7e4c3a792ec9b6639
-reason=production-greeting-cache-fix-acceptance
+php_sha=ee1f8c1bccda24b0d97c16d0b31a004e63a93459
+reason=production-storage-ascii-cache-acceptance

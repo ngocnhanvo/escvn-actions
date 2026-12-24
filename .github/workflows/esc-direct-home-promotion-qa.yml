@@ -12,10 +12,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-astro
-          ref: f4a541b99dccc1f73e85370af616403c15feb6c8
+          ref: 6daa2018a234024560d9261b7ba8fb3a50db37a5
           token: ${{secrets.SOURCE_REPO_PAT}}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
       - run: node --test tests/esc-live-promotion-alias.test.mjs
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm exec vitest run src/lib/promotions src/lib/wordpress/previewSnapshot.promotions.test.ts
+      - run: node --test tests/esc-live-runtime.test.mjs
+      - run: node --check scripts/esc-live-integration.mjs

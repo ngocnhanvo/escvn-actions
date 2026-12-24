@@ -1,24 +1,31 @@
 # Phản hồi ChatGPT mới nhất — Hộ kinh doanh
-Cập nhật: 22/12/2026 (Asia/Ho_Chi_Minh)
+Cập nhật: 24/12/2026 (Asia/Ho_Chi_Minh)
 Project: Hộ kinh doanh / ESC.vn
 Repository: ngocnhanvo/escvn-actions
 Branch: main
-Task status: PARTIAL — Bảo mật & xác thực HKD: production code và QA PASS; chờ kích hoạt dịch vụ thật
+Task status: DONE — Giao diện Đơn đăng ký đã triển khai, kiểm thử production PASS
 
-Đã cập nhật [WordPress → Hộ kinh doanh → Danh sách](https://admin.esc.vn/wp-admin/admin.php?page=esc-hkd-businesses):
-- Ẩn cột Mã (ID giữ nội bộ), bảng còn Hộ kinh doanh | Ngành nghề | Tỉnh/thành phố | Phường/xã | Trạng thái | Thao tác. Tên ngành, địa giới dùng JOIN dữ liệu thật, phường phải khớp tỉnh; không hardcode. Chỉ hiển thị hồ sơ non-demo.
-- Trạng thái Công khai (xanh), Ẩn (xám); edit và delete sử dụng WordPress Dashicons (có tooltip/aria-label). Trang tiếp/trước chỉ hiện khi cần.
-- Xóa vĩnh viễn có trang xác nhận riêng (GET chỉ đọc; xác nhận thực hiện POST yêu cầu manage_options và nonce gắn ID), transaction chỉ xóa đúng hồ sơ non-demo, chặn hồ sơ có đơn cập nhật pending, không xóa lịch sử đăng ký. Không thay đổi schema hay Astro; REST đọc runtime, không cần build. Không xóa bất kỳ hồ sơ thật nào trong QA.
-- PHP master 6a86a29611246e56fed01d484f84c8f289521e01, deploy & production Playwright PASS https://github.com/ngocnhanvo/escvn-actions/actions/runs/51002902775 ; fixture transaction PASS (xóa target, giữ unrelated/history, chặn pending/demo/missing, rollback khi lỗi). Production QA 2 hồ sơ hiện tại vẫn còn nguyên, tên được đối chiếu API, màu/6 cột/icon edit/delete PASS, xác nhận và hủy PASS, anonymous/method/nonce guards PASS, REST và danh sách đơn đăng ký không đổi.
-- Architecture CI tồn tại từ trước vẫn fail: https://github.com/ngocnhanvo/escvn-actions/actions/runs/51002898907 (Private escvn-php must not contain active GitHub Actions workflows); không thuộc phạm vi chỉnh sửa, không đổi workflow trong repo PHP.
-- Checkpoint kế thừa: Goong Geocode V2 focus Astro master deb3f5a6a52481d02bad5a1714d59f14b4aa60d1 production mock QA PASS; kiểm soát chi phí WordPress từ PHP commit 8f11ccffe90fc40a3952d1b6d72def7e18cdb7b7, run 50995470030 PASS, REST capability true, default 300/ngày UTC 20/IP/giờ cache 10 phút. Không sửa các cấu hình này trong yêu cầu Danh sách.
+Đã cập nhật giao diện [Hộ kinh doanh → Đơn đăng ký](https://admin.esc.vn/wp-admin/admin.php?page=esc-hkd-registrations) theo yêu cầu của anh.
 
-Cập nhật tiếp: bỏ class button và toàn bộ viền/nền/bóng của icon edit/delete; icon Dashicons 20px, vùng click 32px trong suốt, màu xanh/đỏ, giữ focus-visible cho bàn phím và tooltip/aria-label. Chỉ sửa CSS/markup của hai link, không đổi handler xóa/sửa. PHP master 974094c7a073c506108321bc2fb3204250df7cf6; [Deploy và Playwright PASS](https://github.com/ngocnhanvo/escvn-actions/actions/runs/51004816203), xác minh computed CSS không border/background/shadow, icon-only, edit/delete confirm cancel, 2 hồ sơ và REST unchanged. Không xóa hồ sơ; không build Astro.
+| Hạng mục | Thay đổi |
+|---|---|
+| Trạng thái duyệt | Hiển thị dạng liên kết ngang như trang Bài viết, có số lượng đơn và trạng thái đang chọn. |
+| Cột thao tác | Giữ icon xem và bổ sung icon thùng rác màu đỏ, không có khung viền. |
+| Phân trang | Hiển thị tổng số mục, trang hiện tại, tổng số trang và nút chuyển trang ở cả đầu và cuối bảng. |
 
-Cập nhật tiếp: bộ lọc tìm kiếm trên Danh sách HKD (WordPress): từ khóa tên/địa chỉ/mã số thuế và tìm không dấu qua search_text, ngành nghề, tỉnh/thành phố, phường/xã phụ thuộc tỉnh (chỉ hiện phường/xã có hồ sơ non-demo), trạng thái Công khai/Ẩn. Dùng GET và truy vấn chuẩn bị tham số, lọc toàn bộ danh sách trước phân trang, có số kết quả, xóa bộ lọc, thông báo không có kết quả, giữ bộ lọc khi phân trang/quay lại từ xác nhận xóa hoặc sửa. Không gọi API Goong, không đổi schema/dữ liệu, không build Astro. PHP master ff698d3de20a1e4432a442917bffed3a442bf1ad, [Deploy và Playwright PASS](https://github.com/ngocnhanvo/escvn-actions/actions/runs/51007624439): tìm không dấu, kết hợp 4 dropdown và phụ thuộc phường, không kết quả, số lượng và reset PASS; 2 hồ sơ nguyên vẹn; 6 cột/icon không khung/guard xóa/REST và đơn đăng ký PASS.
+**Lưu ý:** thao tác xóa yêu cầu xác nhận trước khi xóa vĩnh viễn đơn đăng ký. Hồ sơ hộ kinh doanh đã công khai trên bản đồ không bị xóa theo.
 
-Bảo mật & xác thực đăng ký HKD: PHP master 3727963196c15c9eaa43e5276e30d937cd1097b3, [Step7 deploy + QA PASS](https://github.com/ngocnhanvo/escvn-actions/actions/runs/51021861409). security.php gồm cấu hình WP (default Turnstile OFF, OTP OFF, duplicate ON, 10 đơn/IP/giờ, OTP 10/IP/giờ, 3/email/giờ, 200/ngày, cooldown 60s, 5 lần thử và 300s TTL; không gửi email thực trong QA); token verify server hostname esc.vn/action hkd_registration, lock/cap/replay guards, OTP hash+binding+consume, cảnh báo MST/email/phone/name+addr/update/coord, metadata qua WP options autoload false, không migration; admin menu Bảo mật & Xác thực, OTP test, statistics, list risk/flagged, detail manual lookup, note & confirm review. Unit fixture OTP/CAPTCHA PASS; production API/origin/invalid/CORS, admin menus/filters, existing 2 business rows unchanged PASS. No real registration, email or deletion. Astro master c0fafac549d33f44ffa4e8a525d91adbcc0396a6 includes lazy Turnstile/OTP, public runtime config, consent, email change invalidation, separate OTP status. Existing CSP already permits Cloudflare; local node JS/CSP PASS. [Direct production build PASS exact SHA](https://github.com/ngocnhanvo/escvn-actions/actions/runs/51023270201); [final live mock QA PASS desktop/mobile](https://github.com/ngocnhanvo/escvn-actions/actions/runs/51023734903), disabled mode real form, enabled mock OTP/Turnstile, email change, token reset, intercepted registration, no live write. Initial UI QA 51022863534 identified OTP notification overwrite, fixed and rebuilt. No Goong calls from security backend. Coarse coordinates only (not exact geographic verification), official tax lookup manual, OTP does not prove ownership. Remaining activation: user enters real Turnstile Site/Secret Key for esc.vn in WordPress [Bảo mật & Xác thực](https://admin.esc.vn/wp-admin/admin.php?page=esc-hkd-security), checks test email receipt via WordPress wp_mail/SMTP, then turns on features. Real Cloudflare challenge, real OTP delivery, actual SMTP not verified yet. Do not store secrets in repo/chat; all actual submissions remain moderated.
+**Kiểm tra trực tiếp trên WordPress: PASS.** Đã thử đủ các trạng thái, chuyển trang, nhập số trang và hủy xác nhận xóa. Không xóa bất kỳ đơn thật nào trong quá trình kiểm thử.
+
+Không thay đổi schema dữ liệu, chức năng bản đồ hoặc mã Astro; **không cần build lại website**.
+
+Kết quả kiểm tra phân trang với dữ liệu thực tế: 247 đơn chờ duyệt, chia thành 9 trang. Các nút về trang đầu, trang trước, trang sau và trang cuối đều hoạt động đúng.
+
+- **Kiểm thử tự động: PASS** — bao gồm giao diện mới, bộ lọc Nghi ngờ, import Excel, duyệt hàng loạt, bảo mật xóa đơn và hồi quy REST API.
+- Commit PHP: [`9dac484`](https://github.com/ngocnhanvo/escvn-php/commit/9dac48460cc09c861dcdc998c8fb91c9fe93b191).
+- [GitHub Actions — triển khai và QA thành công](https://github.com/ngocnhanvo/escvn-actions/actions/runs/51542680539).
+- Nhật ký: SAVED.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass
-Trạng thái: PARTIAL — chưa hoàn tất
+Trạng thái: DONE — hoàn tất

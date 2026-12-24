@@ -1,5 +1,5 @@
 {
-  "mode": "migrate",
+  "mode": "resume",
   "astro": "abd546e0757ccb6580c456fdf8a31f376987ff51",
   "php": "30f596d19eebf123348c8a17ca480c9a720409b3",
   "source_qa": 51501512003,
@@ -7,5 +7,6 @@
   "php_release": 51501656583,
   "php_release_head": "3ada04fda5635e52a4f6f8a29177d092dbc804ce",
   "private_qa": 51500431436,
-  "old_release_id": "b6d7bbef0807c23356f26a5a6f7b9a47"
+  "old_release_id": "b6d7bbef0807c23356f26a5a6f7b9a47",
+  "release_id": "27929f851c4d08bce109b4174498440e"
 }

@@ -10,13 +10,13 @@ s=load('esc-signed-unzip');c=s.configuration()
 assert c['host']=='esc.vn' and c['backend']=='https://admin.esc.vn'
 common={'host':c['host'],'target':c['target']}
 mode=request.get('scope','localized')
-assert mode in ('localized','nested','item-labels')
-if mode=='nested':
+assert mode in ('localized','nested','item-labels','item-delete-highlight')
+if mode in ('nested','item-delete-highlight'):
     with urllib.request.urlopen('https://esc.vn/esc-release.json?qa='+request['astro'],timeout=30) as resp:
         assert json.load(resp)['commit']==request['astro'],'Frontend must be verified first'
 before=s.post(c,{'action':'check',**common});assert before.get('esc_live_enabled') is True and before.get('legacy_mini_enabled') is False
 root='/domains/admin.esc.vn/';run=secrets.token_hex(12)
-names=['item-section-ui.php'] if mode=='item-labels' else (['site-config.php'] if mode=='localized' else ['change-index.php','text-editor.php','site-config.php'])
+names=['item-section-ui.php'] if mode in ('item-labels','item-delete-highlight') else (['site-config.php'] if mode=='localized' else ['change-index.php','text-editor.php','site-config.php'])
 if mode=='item-labels':
     import re
     path='wp-content/plugins/esc-visual-builder/includes/item-section-ui.php'
@@ -29,6 +29,24 @@ if mode=='item-labels':
     assert expected==new and old!=new,'Unexpected change outside four action labels'
     with urllib.request.urlopen('https://esc.vn/esc-release.json?button-labels=before',timeout=30) as resp: marker=json.load(resp)
     print('ESC_ITEM_LABELS_EXACT_SCOPE_PASS buttons=4')
+if mode=='item-delete-highlight':
+    path='wp-content/plugins/esc-visual-builder/includes/item-section-ui.php'
+    old=(pathlib.Path('predecessor')/path).read_bytes();new=(pathlib.Path('backend')/path).read_bytes()
+    allowed={
+        b"        clearDeleteMark();\n":4,
+        b"          clearDeleteMark();\n":4,
+        b"      function clearDeleteMark(){send('esc-vb-item-delete-clear');}\n":1,
+        b"          // Paint only the validated source row; absent preview markup never changes the existing delete permission.\n":1,
+        b"          send('esc-vb-item-delete-mark',{tableId,row,count:schema.items.length});\n":1
+    }
+    unchanged=[];counts={line:0 for line in allowed}
+    for line in new.splitlines(keepends=True):
+        if line in allowed:counts[line]+=1
+        else:unchanged.append(line)
+    assert counts==allowed and b''.join(unchanged)==old,'Unexpected change outside mark/clear-only additions'
+    with urllib.request.urlopen('https://esc.vn/esc-release.json?delete-highlight=before',timeout=30) as resp: marker=json.load(resp)
+    assert marker['commit']==request['astro']
+    print('ESC_ITEM_DELETE_HIGHLIGHT_EXACT_SCOPE_PASS marks=1 clears=8')
 f=load('esc-ftps-upload').connect()
 records=[];installed=[]
 try:
@@ -49,9 +67,10 @@ try:
         f.rename(stage,live);installed.append(rec)
         assert read(f,live)==new,'Readback mismatch'
     after=s.post(c,{'action':'check',**common});assert after.get('esc_live_enabled') is True and after.get('legacy_mini_enabled') is False
-    if mode=='item-labels':
-        with urllib.request.urlopen('https://esc.vn/esc-release.json?button-labels=after',timeout=30) as resp: assert json.load(resp)==marker,'Full Build marker changed'
-        print('ESC_ITEM_LABELS_MARKER_UNCHANGED=PASS')
+    if mode in ('item-labels','item-delete-highlight'):
+        with urllib.request.urlopen('https://esc.vn/esc-release.json?builder-scope=after',timeout=30) as resp: assert json.load(resp)==marker,'Full Build marker changed'
+        print('ESC_BUILDER_SCOPE_MARKER_UNCHANGED=PASS')
+        if mode=='item-labels':print('ESC_ITEM_LABELS_MARKER_UNCHANGED=PASS')
     print('ESC_BUILDER_'+mode.upper()+'_PHP_ACTIVATION_PASS files='+str(len(records)))
 except BaseException:
     for live,stage,backup,old,new in reversed(installed):

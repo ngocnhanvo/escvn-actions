@@ -44,10 +44,19 @@ try{
    const body=editorFrame.locator('body[contenteditable=true]');
    await body.waitFor({state:'visible',timeout:30000});
    await short.fill('Dòng QA 1\nDòng QA 2 & 3');assert.equal(await short.inputValue(),'Dòng QA 1\nDòng QA 2 & 3');
-   await body.fill('Nội dung QA');await body.press('Control+a');
-   await body.press('Control+b');
-   const content=await page.evaluate(id=>wp.editor.getContent(id),editorId);
-   assert.match(content,/<(?:strong|b)>Nội dung QA<\/(?:strong|b)>/i,'Native formatting did not apply');
+   await page.waitForFunction(id=>tinymce.get(id)?.initialized===true,editorId,{timeout:30000});
+   await body.click();await body.press('Control+a');await page.keyboard.insertText('Nội dung QA');
+   assert.match(await body.textContent(),/Nội dung QA/,'Native body did not accept keyboard text');
+   const snapshot=()=>page.evaluate(id=>{
+    const e=tinymce.get(id);return {raw:e.getBody().innerHTML,visual:e.getContent(),saved:wp.editor.getContent(id),hidden:e.isHidden(),ready:e.initialized};
+   },editorId);
+   const typed=await snapshot();
+   assert.match(typed.visual,/Nội dung QA/,'Native TinyMCE did not read typed text '+JSON.stringify(typed));
+   await page.evaluate(id=>{const e=tinymce.get(id);e.focus();e.selection.select(e.getBody(),true);},editorId);
+   await dialog.locator('.mce-btn:has(.mce-i-bold)').click();
+   const content=await snapshot();
+   assert.match(content.visual,/<(?:strong|b)>Nội dung QA<\/(?:strong|b)>/i,'Native bold toolbar failed '+JSON.stringify(content));
+   assert.match(content.saved,/<(?:strong|b)>Nội dung QA<\/(?:strong|b)>/i,'Native WP editor save/readback failed '+JSON.stringify(content));
    await page.locator('#'+editorId+'-html').click();
    await rich.waitFor({state:'visible'});
    await rich.fill('<p><em>QA HTML mode</em></p><ul><li>Điều kiện</li></ul>');

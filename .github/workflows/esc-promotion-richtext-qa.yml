@@ -1,0 +1,21 @@
+name: ESC promotion item rich text source QA
+on:
+  push:
+    branches: [qa/promotion-item-richtext-20261224]
+    paths: ['.github/workflows/esc-promotion-richtext-qa.yml']
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-php
+          ref: ab80c702aa0a6602bdc9be4423d96a78c314fcbe
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          persist-credentials: false
+      - run: |
+          php wp-content/plugins/esc-visual-builder/tests/promotion-item-richtext.test.php
+          php wp-content/plugins/esc-visual-builder/tests/item-fields-label.test.php
+          find wp-content/plugins/esc-visual-builder -name '*.php' -print0 | xargs -0 -n1 php -l >/dev/null

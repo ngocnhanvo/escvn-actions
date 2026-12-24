@@ -29,7 +29,10 @@ jobs:
           sha=$(sed -n 's/^source_sha=//p' requests/esc-agent-rag-deploy.txt | tail -1 | tr -d '\r')
           [[ "$sha" =~ ^[a-f0-9]{40}$ ]]
           scope=$(sed -n 's/^scope=//p' requests/esc-agent-rag-deploy.txt | tail -1 | tr -d '\r')
-          [[ -z "$scope" || "$scope" == "agent-pr1" ]]
+          [[ -z "$scope" || "$scope" == "agent-pr1" || "$scope" == "agent-chat-guard" ]]
+          base=$(sed -n 's/^base_sha=//p' requests/esc-agent-rag-deploy.txt | tail -1 | tr -d '\r')
+          if [[ "$scope" == "agent-chat-guard" ]]; then [[ "$base" =~ ^[a-f0-9]{40}$ ]]; fi
+          echo "base=$base" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "scope=$scope" >> "$GITHUB_OUTPUT"
       - name: Validate required deployment secrets
@@ -47,7 +50,7 @@ jobs:
         with:
           repository: ngocnhanvo/escvn-php
           ref: master
-          fetch-depth: 2
+          fetch-depth: 4
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: source
           persist-credentials: false
@@ -57,6 +60,7 @@ jobs:
         env:
           SOURCE_SHA: ${{ steps.source.outputs.sha }}
           DEPLOY_SCOPE: ${{ steps.source.outputs.scope }}
+          BASE_SHA: ${{ steps.source.outputs.base }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
@@ -83,6 +87,15 @@ jobs:
           if ($registry->getSkill('checkDomain') === null) throw new RuntimeException('Existing domain skill missing');
           echo "ESC_AGENT_PR1_DEFAULT_FLAGS=PASS\n";
           PHP
+          fi
+          if [[ "$DEPLOY_SCOPE" == "agent-chat-guard" ]]; then
+            root=wp-content/mu-plugins
+            git merge-base --is-ancestor "$BASE_SHA" HEAD
+            git diff --name-only "$BASE_SHA" HEAD | sort > "$RUNNER_TEMP/esc-agent-actual-files"
+            printf '%s\n' "$root/esc-agent.php" "$root/esc-agent/src/Core/Agent.php" "$root/esc-agent/src/Core/ConversationAudit.php" "$root/esc-agent/src/Core/PublicChatGuard.php" "$root/esc-zz-agent-llm-manager.php" "$root/esc-zz-agent-conversations.php" "$root/tests/esc-public-chat-guard-regression.php" | sort > "$RUNNER_TEMP/esc-agent-expected-files"
+            diff -u "$RUNNER_TEMP/esc-agent-expected-files" "$RUNNER_TEMP/esc-agent-actual-files"
+            while IFS= read -r file; do php -l "$file"; done < "$RUNNER_TEMP/esc-agent-expected-files"
+            echo ESC_AGENT_CHAT_GUARD_SCOPE=PASS
           fi
           php -l wp-content/mu-plugins/esc-agent.php
           php -l wp-content/mu-plugins/esc-agent/src/Core/Context.php
@@ -125,10 +138,11 @@ jobs:
           ESC_FTPS_CA_PEM: ${{ secrets.ESC_FTPS_CA_PEM }}
           RUN_ID: ${{ github.run_id }}
           DEPLOY_SCOPE: ${{ steps.source.outputs.scope }}
+          BASE_SHA: ${{ steps.source.outputs.base }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import ftplib, hashlib, http.client, os, re, ssl, subprocess
+          import ftplib, hashlib, http.client, json, os, re, ssl, subprocess
           from pathlib import Path
 
           server = os.environ['FTP_SERVER'].strip()
@@ -159,8 +173,9 @@ jobs:
               'esc-zz-agent-rag.php',
               'esc-zzz-agent-rag-tablepress.php',
           ]
-          scoped = os.environ.get('DEPLOY_SCOPE') == 'agent-pr1'
-          if scoped:
+          scope = os.environ.get('DEPLOY_SCOPE')
+          scoped = scope in ('agent-pr1', 'agent-chat-guard')
+          if scope == 'agent-pr1':
               names = [
                   'esc-agent/src/Core/SkillRegistry.php',
                   'esc-agent/src/Core/Context.php',
@@ -168,6 +183,15 @@ jobs:
                   'esc-agent/src/Skills/AccountSkill.php',
                   'esc-agent/src/Skills/AdviseServiceSkill.php',
                   'esc-agent/src/Skills/SuggestDomainSkill.php',
+                  'esc-agent/src/Core/Agent.php',
+              ]
+          if scope == 'agent-chat-guard':
+              names = [
+                  'esc-agent/src/Core/PublicChatGuard.php',
+                  'esc-agent/src/Core/ConversationAudit.php',
+                  'esc-zz-agent-llm-manager.php',
+                  'esc-zz-agent-conversations.php',
+                  'esc-agent.php',
                   'esc-agent/src/Core/Agent.php',
               ]
           run_id = os.environ['RUN_ID']
@@ -213,11 +237,12 @@ jobs:
                   sha = hashlib.sha256(local.read_bytes()).hexdigest()
                   current = existing_checksum(final)
                   if scoped and current != sha:
+                      baseline_ref = os.environ['BASE_SHA'] if scope == 'agent-chat-guard' else 'HEAD^1'
                       baseline = subprocess.run(
-                          ['git', '-C', 'source', 'show', 'HEAD^1:wp-content/mu-plugins/' + relative],
+                          ['git', '-C', 'source', 'show', baseline_ref + ':wp-content/mu-plugins/' + relative],
                           capture_output=True, check=False,
                       )
-                      if baseline.returncode and '/Core/' in relative:
+                      if baseline.returncode and '/Core/' in relative and not (scope == 'agent-chat-guard' and relative == 'esc-agent/src/Core/PublicChatGuard.php'):
                           raise RuntimeError('Unable to verify baseline: ' + relative)
                       expected = hashlib.sha256(baseline.stdout).hexdigest() if not baseline.returncode else None
                       if current != expected:
@@ -245,12 +270,29 @@ jobs:
                   print('RAG_SOURCE_FTPS=PASS published ' + entry['relative'] + ' sha_prefix=' + entry['target'][:12])
               if scoped:
                   wordpress_health()
-                  print('ESC_AGENT_PR1_WP_HEALTH=PASS')
+                  print('ESC_AGENT_SCOPED_WP_HEALTH=PASS')
                   for relative in names:
                       chdir(relative)
                       final = relative.rsplit('/', 1)[-1]
                       if checksum(final) != hashlib.sha256((Path('source/wp-content/mu-plugins') / relative).read_bytes()).hexdigest():
                           raise RuntimeError('Final readback mismatch: ' + relative)
+              if scope == 'agent-chat-guard':
+                  # One synthetic request, guaranteed to hit existing deterministic
+                  # code-scope rejection even on the old source, or the new spam guard.
+                  # No model call or customer session is needed.
+                  conn = http.client.HTTPSConnection('esc.vn', timeout=25)
+                  try:
+                      payload = json.dumps({'message':'viết code ' + 'z'*40,
+                                            'sessionId':'qa_guard_' + run_id})
+                      conn.request('POST','/api/agent/chat',body=payload,
+                                   headers={'Content-Type':'application/json','Cache-Control':'no-cache'})
+                      response = conn.getresponse()
+                      result = json.loads(response.read(65536))
+                      if response.status != 200 or 'Tin nhắn không phù hợp' not in str(result.get('reply','')):
+                          raise RuntimeError('Production public chat guard smoke failed')
+                      print('ESC_AGENT_CHAT_GUARD_PUBLIC_SPAM_NO_LLM=PASS')
+                  finally:
+                      conn.close()
               committed = True
               for entry in published:
                   if entry['backup']:
@@ -259,7 +301,7 @@ jobs:
                           ftp.delete(entry['backup'])
                       except ftplib.all_errors:
                           print('::warning::Backup cleanup deferred for ' + entry['relative'])
-              print(('ESC_AGENT_PR1_FTPS' if scoped else 'ESC_RAG_FTPS') + '=PASS published=' + str(len(published)) + ' verified_all=' + str(len(names)))
+              print(('ESC_AGENT_CHAT_GUARD_FTPS' if scope == 'agent-chat-guard' else 'ESC_AGENT_PR1_FTPS' if scoped else 'ESC_RAG_FTPS') + '=PASS published=' + str(len(published)) + ' verified_all=' + str(len(names)))
           except Exception:
               for entry in reversed(published if not committed else []):
                   try:

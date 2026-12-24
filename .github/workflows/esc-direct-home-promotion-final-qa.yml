@@ -1,0 +1,83 @@
+name: ESC direct Home promotion production acceptance
+on:
+  push:
+    branches: [qa/direct-home-promotion-20261224]
+    paths: ['.github/workflows/esc-direct-home-promotion-final-qa.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    container: mcr.microsoft.com/playwright:v1.55.0-noble
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.55.0
+      - name: Real Builder direct selection, native unchanged table save and public acceptance
+        env:
+          WP_ADMIN_URL: ${{secrets.WP_ADMIN_URL}}
+          WP_ADMIN_USERNAME: ${{secrets.WP_ADMIN_USERNAME}}
+          WP_ADMIN_PASSWORD: ${{secrets.WP_ADMIN_PASSWORD}}
+          ENV_FILE: ${{secrets.ENV_FILE}}
+          SOURCE_REPO_PAT: ${{secrets.SOURCE_REPO_PAT}}
+          ASTRO_FTP_TARGET: /domains/esc.vn/public_html/
+        run: |
+          node --check scripts/esc-direct-home-promotion-final.mjs
+          node scripts/esc-direct-home-promotion-final.mjs
+  audit:
+    needs: browser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify independently signed overlay updated only the promotion mount in both Home aliases
+        env:
+          ENV_FILE: ${{secrets.ENV_FILE}}
+          FTP_SERVER: ${{secrets.FTP_SERVER}}
+          FTP_USERNAME: ${{secrets.FTP_USERNAME}}
+          FTP_PASSWORD: ${{secrets.FTP_PASSWORD}}
+          ESC_FTPS_CA_PEM: ${{secrets.ESC_FTPS_CA_PEM}}
+          ASTRO_FTP_TARGET: /domains/esc.vn/public_html/
+        run: |
+          python3 - <<'PY'
+          import importlib.util,json,os,re
+          sp=importlib.util.spec_from_file_location('ftps','scripts/esc-ftps-upload.py');m=importlib.util.module_from_spec(sp);sp.loader.exec_module(m)
+          assert m.target_from_env(os.environ['ENV_FILE'])=='/domains/esc.vn/public_html/'
+          f=m.connect()
+          def raw(path):
+              b=bytearray();f.retrbinary('RETR '+path,b.extend);return bytes(b)
+          def get(path):return json.loads(raw(path))
+          root='/domains/esc.vn/public_html/client/'
+          try:
+              marker=get(root+'esc-live-release.json')
+              overlay=get('/domains/esc.vn/.esc-live/current.json')
+              manifest=get(root+'data/esc-live-mounts.json')
+              assert marker['commit']==overlay['generation']=='885a3e20cf09c3f0c30cb54bb4d4004714738517'
+              assert marker['release_id']==overlay['baseRelease']
+              routes=['/','/trang-chu','/khuyen-mai']
+              for route in routes:
+                  html=overlay['pages'][route]
+                  mounts=manifest['mounts'][route]
+                  promo=[m for m in mounts if m['table']=='khuyenmai_00'];assert len(promo)==1
+                  assert promo[0]['dependencies']==['khuyenmai_00']
+                  assert 'data-esc-smart-banner' in html if route!='/khuyen-mai' else 'id="esc-promotion-center"' in html
+                  assert html.count('<!--esc-live:'+promo[0]['mount']+':begin-->')==1
+                  if route!='/khuyen-mai':
+                      hero=next(m['mount'] for m in mounts if m['table'].startswith('home_00'))
+                      baseline=raw(root+route.strip('/')+'/index.html' if route!='/' else root+'index.html').decode()
+                      def fragment(body):
+                          start='<!--esc-live:'+hero+':begin-->';end='<!--esc-live:'+hero+':end-->'
+                          return body.split(start)[1].split(end)[0]
+                      assert fragment(baseline)==fragment(html),'Unrelated hero mount changed '+route
+                  print('ESC_DIRECT_PROMOTION_OVERLAY_ROUTE_PASS '+route,flush=True)
+              assert '/home' not in overlay['pages']
+              print('ESC_DIRECT_PROMOTION_NO_EN_OR_HERO_CHANGE=PASS')
+          finally:f.close()
+          PY

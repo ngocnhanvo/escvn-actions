@@ -29,9 +29,9 @@ jobs:
           sha=$(sed -n 's/^source_sha=//p' requests/esc-agent-rag-deploy.txt | tail -1 | tr -d '\r')
           [[ "$sha" =~ ^[a-f0-9]{40}$ ]]
           scope=$(sed -n 's/^scope=//p' requests/esc-agent-rag-deploy.txt | tail -1 | tr -d '\r')
-          [[ -z "$scope" || "$scope" == "agent-pr1" || "$scope" == "agent-chat-guard" || "$scope" == "agent-chat-guard-fix" || "$scope" == "agent-chat-guard-storage-fix" ]]
+          [[ -z "$scope" || "$scope" == "agent-pr1" || "$scope" == "agent-chat-guard" || "$scope" == "agent-chat-guard-fix" || "$scope" == "agent-chat-guard-storage-fix" || "$scope" == "agent-conversation-menu" ]]
           base=$(sed -n 's/^base_sha=//p' requests/esc-agent-rag-deploy.txt | tail -1 | tr -d '\r')
-          if [[ "$scope" == "agent-chat-guard" || "$scope" == "agent-chat-guard-fix" || "$scope" == "agent-chat-guard-storage-fix" ]]; then [[ "$base" =~ ^[a-f0-9]{40}$ ]]; fi
+          if [[ "$scope" == "agent-chat-guard" || "$scope" == "agent-chat-guard-fix" || "$scope" == "agent-chat-guard-storage-fix" || "$scope" == "agent-conversation-menu" ]]; then [[ "$base" =~ ^[a-f0-9]{40}$ ]]; fi
           echo "base=$base" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "scope=$scope" >> "$GITHUB_OUTPUT"
@@ -112,6 +112,15 @@ jobs:
             diff -u "$RUNNER_TEMP/esc-agent-expected-files" "$RUNNER_TEMP/esc-agent-actual-files"
             while IFS= read -r file; do php -l "$file"; done < "$RUNNER_TEMP/esc-agent-expected-files"
             echo ESC_AGENT_CHAT_GUARD_STORAGE_SCOPE=PASS
+          elif [[ "$DEPLOY_SCOPE" == "agent-conversation-menu" ]]; then
+            root=wp-content/mu-plugins
+            git merge-base --is-ancestor "$BASE_SHA" HEAD
+            git diff --name-only "$BASE_SHA" HEAD | sort > "$RUNNER_TEMP/esc-agent-actual-files"
+            printf '%s\n' "$root/esc-zz-agent-conversations.php" | diff -u - "$RUNNER_TEMP/esc-agent-actual-files"
+            php -l "$root/esc-zz-agent-conversations.php"
+            grep -F "add_submenu_page('esc-ai-admin-agent', 'Hội thoại AI ESC'" "$root/esc-zz-agent-conversations.php"
+            grep -F "'manage_options', 'esc-agent-conversations'" "$root/esc-zz-agent-conversations.php"
+            echo ESC_AGENT_CONVERSATION_MENU_SCOPE=PASS
           fi
           php -l wp-content/mu-plugins/esc-agent.php
           php -l wp-content/mu-plugins/esc-agent/src/Core/Context.php
@@ -190,7 +199,7 @@ jobs:
               'esc-zzz-agent-rag-tablepress.php',
           ]
           scope = os.environ.get('DEPLOY_SCOPE')
-          scoped = scope in ('agent-pr1', 'agent-chat-guard', 'agent-chat-guard-fix', 'agent-chat-guard-storage-fix')
+          scoped = scope in ('agent-pr1', 'agent-chat-guard', 'agent-chat-guard-fix', 'agent-chat-guard-storage-fix', 'agent-conversation-menu')
           if scope == 'agent-pr1':
               names = [
                   'esc-agent/src/Core/SkillRegistry.php',
@@ -218,6 +227,8 @@ jobs:
               ]
           if scope == 'agent-chat-guard-storage-fix':
               names = ['esc-agent/src/Core/PublicChatGuard.php']
+          if scope == 'agent-conversation-menu':
+              names = ['esc-zz-agent-conversations.php']
           run_id = os.environ['RUN_ID']
           staged, published = [], []
           touched = []
@@ -261,7 +272,7 @@ jobs:
                   sha = hashlib.sha256(local.read_bytes()).hexdigest()
                   current = existing_checksum(final)
                   if scoped and current != sha:
-                      baseline_ref = os.environ['BASE_SHA'] if scope in ('agent-chat-guard','agent-chat-guard-fix','agent-chat-guard-storage-fix') else 'HEAD^1'
+                      baseline_ref = os.environ['BASE_SHA'] if scope in ('agent-chat-guard','agent-chat-guard-fix','agent-chat-guard-storage-fix','agent-conversation-menu') else 'HEAD^1'
                       baseline = subprocess.run(
                           ['git', '-C', 'source', 'show', baseline_ref + ':wp-content/mu-plugins/' + relative],
                           capture_output=True, check=False,
@@ -325,7 +336,7 @@ jobs:
                           ftp.delete(entry['backup'])
                       except ftplib.all_errors:
                           print('::warning::Backup cleanup deferred for ' + entry['relative'])
-              print(('ESC_AGENT_CHAT_GUARD_FTPS' if scope in ('agent-chat-guard','agent-chat-guard-fix','agent-chat-guard-storage-fix') else 'ESC_AGENT_PR1_FTPS' if scoped else 'ESC_RAG_FTPS') + '=PASS published=' + str(len(published)) + ' verified_all=' + str(len(names)))
+              print(('ESC_AGENT_CHAT_GUARD_FTPS' if scope in ('agent-chat-guard','agent-chat-guard-fix','agent-chat-guard-storage-fix') else 'ESC_AGENT_CONVERSATION_MENU_FTPS' if scope == 'agent-conversation-menu' else 'ESC_AGENT_PR1_FTPS' if scoped else 'ESC_RAG_FTPS') + '=PASS published=' + str(len(published)) + ' verified_all=' + str(len(names)))
           except Exception:
               for entry in reversed(published if not committed else []):
                   try:
@@ -405,4 +416,56 @@ jobs:
           finally:
               try: ftp.quit()
               except ftplib.all_errors: ftp.close()
+          PY
+      - name: Verify conversation menu on live WordPress (read-only)
+        if: steps.source.outputs.scope == 'agent-conversation-menu'
+        shell: bash
+        env:
+          WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
+          WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, re
+          from html.parser import HTMLParser
+          from http.cookiejar import CookieJar
+          from urllib.parse import urlencode, urlsplit, parse_qs
+          from urllib.request import build_opener, HTTPCookieProcessor, Request
+          base = 'https://admin.esc.vn'
+          login = base + '/wp-login.php'
+          page = base + '/wp-admin/admin.php?page=esc-agent-conversations'
+          older = base + '/wp-admin/tools.php?page=esc-agent-conversations&show_hidden=1'
+          opener = build_opener(HTTPCookieProcessor(CookieJar()))
+          def open_page(url, data=None):
+              with opener.open(Request(url, data=data, headers={'User-Agent': 'ESC-QA-ReadOnly/1.0'}), timeout=30) as response:
+                  assert urlsplit(response.url).hostname == 'admin.esc.vn'
+                  return response.url, response.read(2_000_000).decode('utf-8','replace')
+          open_page(login)
+          open_page(login, urlencode({'log':os.environ['WP_ADMIN_USERNAME'],'pwd':os.environ['WP_ADMIN_PASSWORD'],'wp-submit':'Log In','redirect_to':page,'testcookie':'1'}).encode())
+          url, html = open_page(page)
+          assert urlsplit(url).path == '/wp-admin/admin.php'
+          assert 'Hội thoại AI ESC' in html and 'id="esc-agent-list-panel"' in html and 'Cache HIT' in html
+          class Menu(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.li = []
+                  self.parents = []
+              def handle_starttag(self, tag, attrs):
+                  attrs = dict(attrs)
+                  if tag == 'li':
+                      self.li.append(attrs.get('id',''))
+                  if tag == 'a' and parse_qs(urlsplit(attrs.get('href','')).query).get('page') == ['esc-agent-conversations']:
+                      if self.li and any(x == 'toplevel_page_esc-ai-admin-agent' or x == 'menu-tools' for x in self.li):
+                          self.parents.append(tuple(self.li))
+              def handle_endtag(self, tag):
+                  if tag == 'li' and self.li:
+                      self.li.pop()
+          menu = Menu()
+          menu.feed(html)
+          assert len(menu.parents) == 1 and 'toplevel_page_esc-ai-admin-agent' in menu.parents[0] and 'menu-tools' not in menu.parents[0], 'Unexpected conversation menu parent'
+          assert 'id="esc-agent-modal"' in html and 'id="esc-agent-ajax-nonce"' in html
+          url, legacy = open_page(older)
+          assert urlsplit(url).path == '/wp-admin/admin.php' and parse_qs(urlsplit(url).query).get('show_hidden') == ['1']
+          assert 'id="esc-agent-list-panel"' in legacy
+          print('ESC_AGENT_CONVERSATION_MENU_PRODUCTION=PASS parent=ESC_AI legacy_redirect=PASS list=PASS modal=PASS guard_metrics=PASS')
           PY

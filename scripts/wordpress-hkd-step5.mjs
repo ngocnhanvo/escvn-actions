@@ -213,7 +213,13 @@ try{
 
   await page.goto(path('/wp-admin/admin.php?page=esc-hkd-registrations'),{waitUntil:'domcontentloaded',timeout:60000});
   await page.getByRole('heading',{name:'Đơn đăng ký hộ kinh doanh'}).waitFor();
-  if(!await page.getByRole('link',{name:'Chờ duyệt'}).isVisible())throw Error('Registration list regression');
+  const pendingView=page.locator('#esc-hkd-registration-views li.pending a');
+  try{await pendingView.waitFor({state:'visible',timeout:15000});}
+  catch(error){
+    const blocked=await page.getByText('Không đọc được số lượng đơn nghi ngờ.',{exact:true}).isVisible();
+    throw Error('Registration views not visible; risk count error='+blocked);
+  }
+  if(!(await pendingView.innerText()).startsWith('Chờ duyệt'))throw Error('Pending status label missing');
   // Native registration views and page controls; read-only test, no actual deletion.
   const regBase=path('/wp-admin/admin.php?page=esc-hkd-registrations');
   const regViews=page.locator('#esc-hkd-registration-views');

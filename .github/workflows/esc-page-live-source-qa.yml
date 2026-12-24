@@ -1,0 +1,21 @@
+name: ESC Page live edit guards
+on:
+  push:
+    branches: ['qa/page-live-edits-20261223']
+    paths: ['.github/workflows/esc-page-live-source-qa.yml']
+permissions:
+  contents: read
+jobs:
+  qa:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-astro
+          ref: c3d39b61ab0b896e7d0e14aa81ff2da292333d15
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tests/esc-page-live-edits.test.mjs tests/esc-live-runtime.test.mjs

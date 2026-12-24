@@ -1,0 +1,68 @@
+name: ESC promotion split native transaction
+on:
+  push:
+    branches: ['qa/promotion-split-migration-20261224']
+    paths: ['requests/esc-promotion-split-transaction.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: esc-promotion-split-transaction
+  cancel-in-progress: false
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact scope and successful source/release QA
+        env:
+          GH_TOKEN: ${{github.token}}
+        run: |
+          python3 - <<'PY'
+          import json,re,os,urllib.request
+          q=json.load(open('requests/esc-promotion-split-transaction.json'))
+          assert q['mode'] in ('migrate','resume','rollback')
+          for k in ('astro','php','source_qa_head','php_release_head'): assert re.fullmatch('[a-f0-9]{40}',q[k])
+          for k in ('source_qa','php_release','private_qa'):assert type(q[k]) is int
+          assert q['old_release_id']=='b6d7bbef0807c23356f26a5a6f7b9a47'
+          def read(run):
+             u='https://api.github.com/repos/'+os.environ['GITHUB_REPOSITORY']+'/actions/runs/'+str(run)
+             req=urllib.request.Request(u,headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json','User-Agent':'ESC-Promotion-Split'})
+             with urllib.request.urlopen(req,timeout=30) as r: return json.load(r)
+          if q['mode']!='rollback':
+             for run,head in ((q['source_qa'],q['source_qa_head']),(q['php_release'],q['php_release_head'])):
+                v=read(run)
+                assert v['head_sha']==head and v['status']=='completed' and v['conclusion']=='success'
+          if q['mode']=='resume':assert re.fullmatch('[a-f0-9]{32}',q['release_id'])
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          name: esc-promotion-split-native-backup
+          path: split-backup
+          run-id: 51500191929
+          github-token: ${{github.token}}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.55.0
+      - name: Transaction with exact native backup and rollback
+        env:
+          WP_ADMIN_URL: ${{secrets.WP_ADMIN_URL}}
+          WP_ADMIN_USERNAME: ${{secrets.WP_ADMIN_USERNAME}}
+          WP_ADMIN_PASSWORD: ${{secrets.WP_ADMIN_PASSWORD}}
+        run: |
+          node --check scripts/esc-promotion-split-transaction.mjs
+          node scripts/esc-promotion-split-transaction.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: split-transaction-checkpoint
+          path: split-transaction/
+          retention-days: 7
+          if-no-files-found: ignore

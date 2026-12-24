@@ -1,4 +1,4 @@
-source_sha=ee1f8c1bccda24b0d97c16d0b31a004e63a93459
-base_sha=eea645d7ad1b62f7de9113b7e4c3a792ec9b6639
-scope=agent-chat-guard-storage-fix
-reason=ascii-cache-storage-envelope
+source_sha=588976e90e663ab47dd4db6d634058228d941f99
+base_sha=ee1f8c1bccda24b0d97c16d0b31a004e63a93459
+scope=agent-conversation-menu
+reason=move-conversation-history-to-esc-ai

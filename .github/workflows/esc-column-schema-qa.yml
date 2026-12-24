@@ -1,0 +1,46 @@
+name: ESC Table stable columns source QA
+on:
+  push:
+    branches: [qa/esc-column-schema-20261224]
+    paths: ['.github/workflows/esc-column-schema-qa.yml']
+permissions:
+  contents: read
+jobs:
+  php:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-php
+          ref: e9709134246fd0478c85be335f6d95cbdb1479f7
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          persist-credentials: false
+          sparse-checkout: |
+            wp-content/plugins/esc-table
+            wp-content/plugins/esc-visual-builder
+            wp-content/themes/vibe-code-theme/inc/tablepress
+            wp-includes
+          sparse-checkout-cone-mode: false
+      - run: |
+          php wp-content/plugins/esc-table/tests/column-schema.test.php
+          php wp-content/plugins/esc-visual-builder/tests/item-fields-label.test.php
+          php wp-content/plugins/esc-visual-builder/tests/promotion-item-richtext.test.php
+          find wp-content/plugins/esc-table wp-content/plugins/esc-visual-builder -name '*.php' -print0 | xargs -0 -n1 php -l >/dev/null
+  browser:
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.55.0-noble
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-php
+          ref: e9709134246fd0478c85be335f6d95cbdb1479f7
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          persist-credentials: false
+          sparse-checkout: |
+            wp-content/plugins/esc-table
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.55.0
+      - run: node wp-content/plugins/esc-table/tests/column-schema.browser.cjs

@@ -8,7 +8,7 @@ const table=id=>read(wp+'/wp-json/tablepress/v1/table/'+id+'?qa='+Date.now());
 const receipt=()=>JSON.parse(execFileSync('python3',['scripts/esc-live-readback.py'],{encoding:'utf8',timeout:45000}));
 const audit=()=>JSON.parse(execFileSync('python3',['scripts/esc-split-promotion-audit.py'],{encoding:'utf8',timeout:60000}));
 const marker=await read(front+'/esc-live-release.json?qa='+Date.now());
-const expectedSource=process.env.EXPECTED_ASTRO;assert.equal(marker.commit,expectedSource);
+const expectedSource=process.env.EXPECTED_ASTRO;assert.equal(marker.commit,expectedSource);assert.equal(marker.release_id,'27929f851c4d08bce109b4174498440e');
 const manifest=await read(front+'/data/esc-live-mounts.json?qa='+Date.now());
 for(const route of ['/','/trang-chu','/khuyen-mai']){
  const mounts=manifest.mounts[route];

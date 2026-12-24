@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-php
-          ref: e9709134246fd0478c85be335f6d95cbdb1479f7
+          ref: 35ef9e07daf81f631931dc24498016e645ee7879
           token: ${{secrets.SOURCE_REPO_PAT}}
           persist-credentials: false
           sparse-checkout: |
@@ -33,7 +33,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-php
-          ref: e9709134246fd0478c85be335f6d95cbdb1479f7
+          ref: 35ef9e07daf81f631931dc24498016e645ee7879
           token: ${{secrets.SOURCE_REPO_PAT}}
           persist-credentials: false
           sparse-checkout: |

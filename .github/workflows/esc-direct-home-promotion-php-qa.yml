@@ -1,0 +1,27 @@
+name: ESC direct Home promotion static asset regression
+on:
+  push:
+    branches: [qa/direct-home-promotion-20261224]
+    paths: ['.github/workflows/esc-direct-home-promotion-php-qa.yml']
+permissions:
+  contents: read
+jobs:
+  php:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-php
+          ref: 028b0cddf03ff91396a35286791e83504352fd38
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          persist-credentials: false
+          sparse-checkout: |
+            wp-content/plugins/github-trigger
+            wp-includes
+          sparse-checkout-cone-mode: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: gd
+      - run: php -l wp-content/plugins/github-trigger/esc-live-publish.php
+      - run: php wp-content/plugins/github-trigger/tests/esc-live-banner-regression.php

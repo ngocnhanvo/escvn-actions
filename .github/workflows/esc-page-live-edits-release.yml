@@ -1,0 +1,253 @@
+name: ESC Page Live Build signed scoped activation
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/esc-page-live-edits-release.yml']
+permissions:
+  contents: read
+concurrency:
+  group: esc-live-php-cutover
+  cancel-in-progress: false
+jobs:
+  activate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-php
+          ref: 48f1809dcb50cab9065ea26ccb664e948b7df405
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          path: backend
+          persist-credentials: false
+          sparse-checkout: |
+            wp-content/plugins/github-trigger
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-php
+          ref: beceef98d0f1b7c5ca1e100c6b06c658ce2626e0
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          path: predecessor
+          persist-credentials: false
+          sparse-checkout: |
+            wp-content/plugins/github-trigger/esc-live-publish.php
+            wp-content/plugins/github-trigger/esc-live-worker.php
+            wp-content/plugins/github-trigger/esc-live-spool.php
+            wp-content/plugins/github-trigger/pages/endpoint.php
+          sparse-checkout-cone-mode: false
+      - name: Signed preflight, prior static baseline audit, guarded FTPS activation
+        env:
+          ENV_FILE: ${{secrets.ENV_FILE}}
+          SOURCE_REPO_PAT: ${{secrets.SOURCE_REPO_PAT}}
+          FTP_SERVER: ${{secrets.FTP_SERVER}}
+          FTP_USERNAME: ${{secrets.FTP_USERNAME}}
+          FTP_PASSWORD: ${{secrets.FTP_PASSWORD}}
+          ESC_FTPS_CA_PEM: ${{secrets.ESC_FTPS_CA_PEM}}
+          ASTRO_FTP_TARGET: /domains/esc.vn/public_html/
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C backend rev-parse HEAD)" = 48f1809dcb50cab9065ea26ccb664e948b7df405
+          php -l backend/wp-content/plugins/github-trigger/esc-live-publish.php
+          php -l backend/wp-content/plugins/github-trigger/esc-live-worker.php
+          python3 - <<'PY'
+          import ftplib,hashlib,io,pathlib,importlib.util,secrets,re,json
+          def load(n):
+              s=importlib.util.spec_from_file_location(n,'scripts/'+n+'.py');m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
+          def read(f,p):
+              b=bytearray();f.retrbinary('RETR '+p,b.extend);return bytes(b)
+          def put(f,p,b):
+              f.storbinary('STOR '+p,io.BytesIO(b));assert read(f,p)==b
+          s=load('esc-signed-unzip');c=s.configuration()
+          assert c['host']=='esc.vn' and c['backend']=='https://admin.esc.vn'
+          common={'host':c['host'],'target':c['target']}
+          before=s.post(c,{'action':'check',**common})
+          assert before.get('esc_live_enabled') is True and before.get('legacy_mini_enabled') is False
+          f=load('esc-ftps-upload').connect();root='/domains/admin.esc.vn/';live=root+'public_html/'
+          paths=['wp-content/plugins/github-trigger/esc-live-publish.php','wp-content/plugins/github-trigger/esc-live-spool.php','wp-content/plugins/github-trigger/pages/endpoint.php','wp-content/plugins/github-trigger/esc-live-worker.php']
+          run=secrets.token_hex(10);entries={};installed=[]
+          try:
+              marker=json.loads(read(f,c['target']+'client/esc-live-release.json'))
+              assert marker['commit']=='8e14609461e9785ad518f5dc85e7977aa2f329ad','New Astro Page markers not deployed'
+              manifest=json.loads(read(f,c['target']+'client/data/esc-live-mounts.json'))
+              assert manifest.get('pageRoutes'),'Page route index missing'
+              print('PAGE_FULL_BASELINE_READY routes='+str(len(manifest['pageRoutes'])),flush=True)
+              for i,p in enumerate(paths):
+                  old=(pathlib.Path('predecessor')/p).read_bytes();new=(pathlib.Path('backend')/p).read_bytes()
+                  assert read(f,live+p)==old,'Concurrent predecessor modification '+p
+                  stage=root+'.esc-live-page-patch-'+run+'-'+str(i)+'.incoming';backup=stage+'.rollback'
+                  put(f,stage,new);put(f,backup,old);f.sendcmd('SITE CHMOD 600 '+backup)
+                  entries[p]=(stage,backup,old,new)
+              for p in paths:
+                  stage,backup,old,new=entries[p];assert read(f,live+p)==old
+                  f.rename(stage,live+p);installed.append(p);assert read(f,live+p)==new
+                  print('ESC_PAGE_FILE_PASS '+p+' '+hashlib.sha256(new).hexdigest(),flush=True)
+              current=s.post(c,{'action':'check',**common})
+              assert current['esc_live_enabled'] is True and current['legacy_mini_enabled'] is False
+              assert 'esc_live_diagnostics' in current
+              print('ESC_PAGE_PHP_RELEASE=PASS',flush=True)
+          except BaseException:
+              for p in reversed(installed):
+                  stage,backup,old,new=entries[p]
+                  try:
+                      assert read(f,live+p)==new
+                      restored=backup+'.restore';put(f,restored,read(f,backup))
+                      f.rename(restored,live+p);assert read(f,live+p)==old
+                      print('ESC_PAGE_ROLLBACK_PASS '+p,flush=True)
+                  except Exception:print('::error::ESC_PAGE_ROLLBACK_REVIEW '+p,flush=True)
+              raise
+          finally:
+              for stage,backup,old,new in entries.values():
+                  try:f.delete(stage)
+                  except ftplib.all_errors:pass
+              f.close()
+          PY
+
+  browser:
+    needs: activate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    container: mcr.microsoft.com/playwright:v1.55.0-noble
+    outputs:
+      page_id: ${{steps.qa.outputs.page_id}}
+      route: ${{steps.qa.outputs.route}}
+      release: ${{steps.qa.outputs.release}}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.55.0
+      - id: qa
+        name: Native unchanged published Page save through WordPress
+        env:
+          WP_ADMIN_URL: ${{secrets.WP_ADMIN_URL}}
+          WP_ADMIN_USERNAME: ${{secrets.WP_ADMIN_USERNAME}}
+          WP_ADMIN_PASSWORD: ${{secrets.WP_ADMIN_PASSWORD}}
+          ENV_FILE: ${{secrets.ENV_FILE}}
+          SOURCE_REPO_PAT: ${{secrets.SOURCE_REPO_PAT}}
+          ASTRO_FTP_TARGET: /domains/esc.vn/public_html/
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const origin=new URL(process.env.WP_ADMIN_URL.startsWith('http')?process.env.WP_ADMIN_URL:'https://'+process.env.WP_ADMIN_URL).origin;
+          assert.equal(origin,'https://admin.esc.vn');
+          const front='https://esc.vn',route='/domain-application-forms';
+          const get=async u=>{const r=await fetch(u,{headers:{'Cache-Control':'no-cache'}});assert.ok(r.ok,'HTTP '+r.status+' '+new URL(u).pathname);return r.json();};
+          const receipt=()=>JSON.parse(execFileSync('python3',['scripts/esc-live-readback.py'],{encoding:'utf8',timeout:45000}));
+          const marker=await get(front+'/esc-live-release.json?qa='+Date.now());
+          assert.equal(marker.commit,'8e14609461e9785ad518f5dc85e7977aa2f329ad');
+          const manifest=await get(front+'/data/esc-live-mounts.json?qa='+Date.now());
+          const entry=manifest.pageRoutes[route];assert.ok(entry&&Number.isSafeInteger(Number(entry.id)));
+          assert.ok(!manifest.mounts[route]?.length,'QA route must be ordinary Page');
+          const raw=await get(origin+'/wp-json/wp/v2/pages/'+entry.id);assert.equal(raw.status,'publish');
+          const prior=receipt();assert.equal(prior.esc_live_enabled,true);
+          const browser=await chromium.launch({headless:true});
+          let elapsed;
+          try{
+            const page=await browser.newPage({viewport:{width:1440,height:900}});
+            await page.goto(front+route,{waitUntil:'domcontentloaded'});
+            const title=await page.title();const text=await page.locator('#main-content').innerText();
+            await page.goto(origin+'/wp-admin/',{waitUntil:'domcontentloaded',timeout:60000});
+            if(await page.locator('#user_login').isVisible()){
+              await page.locator('#user_login').fill(process.env.WP_ADMIN_USERNAME);
+              await page.locator('#user_pass').fill(process.env.WP_ADMIN_PASSWORD);
+              const challenge=page.locator('#loginform input[type="number"],#loginform input[name*="captcha" i],#loginform input[id*="captcha" i],#loginform input[name*="math" i]');
+              if(await challenge.count())throw Error('Unexpected login challenge');
+              await Promise.all([page.waitForURL(u=>u.origin===origin&&u.pathname.startsWith('/wp-admin/'),{timeout:60000}),page.locator('#wp-submit').click()]);
+            }
+            await page.goto(origin+'/wp-admin/post.php?post='+entry.id+'&action=edit',{waitUntil:'domcontentloaded'});
+            const update=page.locator('#publish');
+            const start=Date.now();
+            if(await update.count()){
+              assert.equal(await page.locator('#post_ID').inputValue(),String(entry.id));
+              assert.equal(await page.locator('#original_post_status').inputValue(),'publish');
+              await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded',timeout:60000}),update.click()]);
+            }else{
+              const save=page.locator('.editor-post-publish-button').first();
+              await save.waitFor({state:'visible',timeout:20000});
+              assert.ok(await save.isEnabled(),'Unchanged Gutenberg Page save disabled');
+              await save.click();
+            }
+            let published=false;
+            for(let i=0;i<35;i++){
+              await page.waitForTimeout(1200);
+              let now;try{now=receipt()}catch{continue;}
+              if(now.esc_live_diagnostics?.last_error?.at>=Math.floor(start/1000)&&now.esc_live_diagnostics?.last_result==='exception')throw Error('Live Page worker '+JSON.stringify(now.esc_live_diagnostics.last_error));
+              if(now.esc_live_epoch&&now.esc_live_epoch!==prior.esc_live_epoch&&now.esc_live_diagnostics?.last_result==='published'){
+                published=true;elapsed=Date.now()-start;
+                console.log('PAGE_WORKER_MS='+now.esc_live_diagnostics.duration_ms);
+                break;
+              }
+            }
+            assert.ok(published,'No signed Page publication');
+            const after=await get(origin+'/wp-json/wp/v2/pages/'+entry.id);
+            assert.deepEqual(after.content,raw.content);
+            assert.deepEqual(after.title,raw.title);
+            assert.deepEqual(after.acf,raw.acf);
+            assert.equal(after.slug,raw.slug);
+            console.log('PAGE_WORDPRESS_CONTENT_UNCHANGED=PASS');
+            await page.goto(front+route+'?qa='+Date.now(),{waitUntil:'domcontentloaded'});
+            assert.equal(await page.title(),title);
+            assert.equal(await page.locator('#main-content').innerText(),text);
+            const html=await page.content();assert.ok(html.includes('<!--esc-page-html:0:begin-->'));
+            assert.equal((await get(front+'/esc-live-release.json?qa='+Date.now())).release_id,marker.release_id);
+            const logs=await get(origin+'/wp-json/astro/v1/get-page-logs?include_registry=1&qa='+Date.now());
+            assert.ok(logs.logs.some(x=>String(x.id)===String(entry.id)&&x.action==='modify'&&x.page),'Next Full Build handoff missing');
+            console.log('PAGE_FULL_BUILD_HANDOFF=PASS');
+            console.log('PAGE_NATIVE_SAVE_PUBLISH_MS='+elapsed);
+            console.log('PAGE_LIVE_NO_FULL_BUILD=PASS');
+            fs.appendFileSync(process.env.GITHUB_OUTPUT,'page_id='+entry.id+'\nroute='+route+'\nrelease='+marker.release_id+'\n');
+          }finally{await browser.close();}
+          JS
+  audit:
+    needs: browser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact private Page overlay and Full Build fence
+        env:
+          ENV_FILE: ${{secrets.ENV_FILE}}
+          FTP_SERVER: ${{secrets.FTP_SERVER}}
+          FTP_USERNAME: ${{secrets.FTP_USERNAME}}
+          FTP_PASSWORD: ${{secrets.FTP_PASSWORD}}
+          ESC_FTPS_CA_PEM: ${{secrets.ESC_FTPS_CA_PEM}}
+          ASTRO_FTP_TARGET: /domains/esc.vn/public_html/
+          PAGE_ID: ${{needs.browser.outputs.page_id}}
+          PAGE_ROUTE: ${{needs.browser.outputs.route}}
+          RELEASE_ID: ${{needs.browser.outputs.release}}
+        run: |
+          python3 - <<'PY'
+          import importlib.util,json,os
+          sp=importlib.util.spec_from_file_location('ftps','scripts/esc-ftps-upload.py');m=importlib.util.module_from_spec(sp);sp.loader.exec_module(m)
+          assert m.target_from_env(os.environ['ENV_FILE'])=='/domains/esc.vn/public_html/'
+          f=m.connect()
+          def get(path):
+              b=bytearray();f.retrbinary('RETR '+path,b.extend);return json.loads(bytes(b))
+          try:
+              marker=get('/domains/esc.vn/public_html/client/esc-live-release.json')
+              overlay=get('/domains/esc.vn/.esc-live/current.json')
+              id=int(os.environ['PAGE_ID']);route=os.environ['PAGE_ROUTE']
+              assert marker['release_id']==os.environ['RELEASE_ID']==overlay['baseRelease']
+              assert marker['commit']==overlay['generation']
+              assert id in overlay['changedPages']
+              assert int(overlay['pageSnapshots'][route]['id'])==id
+              routes=[r for r,p in overlay['pageSnapshots'].items() if int(p['id'])==id]
+              assert routes==[route],routes
+              print('PAGE_PRIVATE_EXACT_ROUTE_PASS '+route+' page_id='+str(id))
+          finally:f.close()
+          PY

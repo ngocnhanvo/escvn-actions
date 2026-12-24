@@ -1,3 +1,5 @@
 source_sha=1d3830ba7b8b54ec751869d469cf25fef89a9be4
 php_sha=ec30689848a3d61a5d7c7dfb1495a851dc608e71
 reason=production-acceptance-guard
+
+retry=diagnose-live-cache-and-member-ready

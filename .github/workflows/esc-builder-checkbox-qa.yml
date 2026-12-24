@@ -1,0 +1,27 @@
+name: ESC Builder native checkbox CSS regression
+on:
+  push:
+    branches: [qa/item-checkbox-native-20261224]
+    paths: ['.github/workflows/esc-builder-checkbox-qa.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.55.0-noble
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/escvn-php
+          ref: 6f7d18ab208b06f6f241901327c83867515c5d18
+          token: ${{secrets.SOURCE_REPO_PAT}}
+          persist-credentials: false
+          sparse-checkout: |
+            wp-content/plugins/esc-visual-builder
+            wp-admin/css/forms.css
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.55.0
+      - run: node wp-content/plugins/esc-visual-builder/tests/item-checkbox.browser.cjs

@@ -26,6 +26,7 @@ try{
  const before=await get(id);
  assert.equal(before.id,id);assert.equal(before.slug,'trang-chu');assert.equal(before.status,'publish');assert.equal(before.acf.key,'home');assert.equal(before.acf.action,'HomePage');assert.equal(before.acf.product_lang?.value||before.acf.product_lang,'vi');
  const raw=before.content.raw;assert.equal(typeof raw,'string');
+ assert.equal(sha(raw),'791587798f48b3f44c393da5ef8f4540e078605be89abec9995b45b5a1b7f120','Page changed since native preflight');
  const sc=s=>[...raw.matchAll(/\[table\s+id\s*=\s*["']?([a-zA-Z0-9_-]+)["']?\s*\/\]/gi)].filter(m=>m[1]===s);
  assert.equal(sc(table).length,0,'Home promotion already exists; do not double insert');
  const hero=[...sc('home_00'),...sc('home_00_vi')], after=[...sc('home_01'),...sc('home_01_vi')];
@@ -57,7 +58,7 @@ try{
  assert.equal(matches.length,1,'Native generator must produce exactly one wrapper');
  const insert=matches[0][0]+'\n';
  const next=raw.slice(0,at)+insert+raw.slice(at);
- assert.match(insert,/^<div class="tablepress-preview-wrap mceNonEditable" data-table-id="khuyenmai_00"/);
+ assert.match(insert,/^<div\b(?=[^>]*\bclass="tablepress-preview-wrap mceNonEditable")(?=[^>]*\bdata-table-id="khuyenmai_00")[^>]*>/);
  assert.match(insert,/\/wp-json\/api\/image\/tablepress\?id=khuyenmai_00(?:&amp;|&)page_id=248/);
  assert.match(insert,/<span class="tablepress-preview-badge">\[table id=khuyenmai_00 \/\]<\/span>/);
  assert.equal((insert.match(/\[table id=khuyenmai_00 \/\]/g)||[]).length,1);

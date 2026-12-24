@@ -26,7 +26,7 @@ jobs:
           WP_ADMIN_URL: ${{secrets.WP_ADMIN_URL}}
           WP_ADMIN_USERNAME: ${{secrets.WP_ADMIN_USERNAME}}
           WP_ADMIN_PASSWORD: ${{secrets.WP_ADMIN_PASSWORD}}
-          WRITE_SCOPE: none # preserve exact raw around native generated wrapper
+          WRITE_SCOPE: home-page-248
         run: |
           node --check scripts/esc-direct-home-promotion-native.mjs
           node scripts/esc-direct-home-promotion-native.mjs

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 const wp='https://admin.esc.vn',front='https://esc.vn',id=606,T0='khuyenmai_00',T1='khuyenmai_01';
 const q=JSON.parse(fs.readFileSync('requests/esc-promotion-split-transaction.json'));
-assert.ok(['migrate','resume','rollback'].includes(q.mode));assert.equal(q.astro,'1b06dc4a8685f902c7ea11ba5ad9b9f5454c3da8');
+assert.ok(['migrate','resume','rollback'].includes(q.mode));assert.equal(q.astro,'abd546e0757ccb6580c456fdf8a31f376987ff51');
 const sha=x=>createHash('sha256').update(x).digest('hex');
 const originalBytes=fs.readFileSync('split-backup/khuyenmai_00-original.json');
 const original=JSON.parse(originalBytes),pg=JSON.parse(fs.readFileSync('split-backup/khuyen-mai-page-606.json'));

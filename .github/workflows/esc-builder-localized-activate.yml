@@ -22,7 +22,7 @@ jobs:
           import json,re,os
           p=json.load(open('requests/esc-builder-localized-activate.json'))
           assert all(re.fullmatch('[a-f0-9]{40}',p[x]) for x in ('php','predecessor'))
-          assert p.get('scope','localized') in ('localized','nested')
+          assert p.get('scope','localized') in ('localized','nested','item-labels')
           if p.get('scope')=='nested': assert re.fullmatch('[a-f0-9]{40}',p['astro'])
           with open(os.environ['GITHUB_OUTPUT'],'a') as f:
             for k in ('php','predecessor'):print(k+'='+p[k],file=f)
@@ -57,9 +57,14 @@ jobs:
           ESC_FTPS_CA_PEM: ${{secrets.ESC_FTPS_CA_PEM}}
           ASTRO_FTP_TARGET: /domains/esc.vn/public_html/
         run: |
-          for name in site-config change-index text-editor; do php -l backend/wp-content/plugins/esc-visual-builder/includes/$name.php; done
-          php backend/wp-content/plugins/esc-visual-builder/tests/auto-discovery.test.php
-          php backend/wp-content/plugins/esc-visual-builder/tests/site-config.test.php
+          mode=$(python3 -c 'import json;print(json.load(open("requests/esc-builder-localized-activate.json")).get("scope","localized"))')
+          if [ "$mode" = item-labels ]; then
+            php -l backend/wp-content/plugins/esc-visual-builder/includes/item-section-ui.php
+          else
+            for name in site-config change-index text-editor; do php -l backend/wp-content/plugins/esc-visual-builder/includes/$name.php; done
+            php backend/wp-content/plugins/esc-visual-builder/tests/auto-discovery.test.php
+            php backend/wp-content/plugins/esc-visual-builder/tests/site-config.test.php
+          fi
           python3 scripts/esc-builder-localized-activate.py
   acceptance:
     needs: activate

@@ -24,7 +24,43 @@ try{
  // Nested mode: read public cards independently, then demand matching Builder
  // DOM and distinct source ownership on both cold navigation and F5.
  const request=JSON.parse(readFileSync('requests/esc-builder-localized-activate.json','utf8'));
- if(request.scope==='item-labels'){
+ if(request.scope==='item-delete-highlight'){
+   const result=await page.goto(origin+'/wp-admin/edit.php?post_type=page&page=esc-visual-builder&esc_vb_page=257',{waitUntil:'domcontentloaded',timeout:60000});
+   assert.equal(result.status(),200);
+   const frameEl=page.locator('#esc-vb-frame');await frameEl.waitFor({state:'visible',timeout:30000});
+   const frame=await (await frameEl.elementHandle()).contentFrame();
+   await frame.waitForURL(u=>u.origin==='https://esc.vn'&&u.pathname==='/esc-builder/preview/257',{timeout:60000});
+   const row=frame.locator('[data-tablepress-preview="home_01_en"] [data-esc-builder-row="0"]').first();
+   const marker=frame.locator('[data-esc-vb-item-delete]');
+   const select=async()=>{await row.waitFor({state:'visible',timeout:30000});await row.scrollIntoViewIfNeeded();await row.click({position:{x:10,y:10}});await page.locator('#esc-vb-item-delete').waitFor({state:'visible',timeout:20000});};
+   const open=async()=>{await select();await page.locator('#esc-vb-item-delete').click();await page.locator('#esc-vb-item-delete-dialog').waitFor({state:'visible',timeout:20000});await page.waitForFunction(()=>!document.getElementById('esc-vb-item-delete-confirm')?.disabled,null,{timeout:20000});};
+   const checkRed=async()=>{
+     await marker.first().waitFor({state:'visible',timeout:8000});
+     const observed=await marker.evaluateAll(nodes=>nodes.map(node=>({table:node.closest('[data-tablepress-preview]')?.getAttribute('data-tablepress-preview'),row:node.getAttribute('data-esc-builder-image-row')??node.getAttribute('data-esc-builder-row'),outline:getComputedStyle(node).outlineColor,pseudo:getComputedStyle(node,'::after').borderTopColor})));
+     assert.ok(observed.length>0);assert.ok(observed.every(x=>x.table==='home_01_en'&&x.row==='0'&&(x.outline==='rgb(220, 38, 38)'||x.pseudo==='rgb(220, 38, 38)')),JSON.stringify(observed));
+     assert.equal(await frame.locator('[data-esc-vb-item-picking]').count(),0,'Delete must not trigger sort picker');
+   };
+   const checkClear=async()=>await marker.first().waitFor({state:'detached',timeout:10000});
+   await open();
+   if(request.qaOnly){
+     try{await checkRed();throw Error('Unexpected baseline already has deletion mark');}
+     catch(error){assert.equal(await marker.count(),0,'Unpainted baseline must not contain a marker');assert.ok(String(error).includes('Timeout'),'Expected missing marker assertion, got '+error);}
+     await page.locator('#esc-vb-item-delete-dismiss').click();assert.deepEqual(violations,[]);
+     console.log('ESC_ITEM_DELETE_HIGHLIGHT_BASELINE_RED expected=marker_missing cms_writes=0');
+   }else{
+     await checkRed();
+     await page.locator('#esc-vb-item-delete-dismiss').click();await checkClear();
+     await open();await checkRed();await page.keyboard.press('Escape');await page.locator('#esc-vb-item-delete-dialog').waitFor({state:'hidden',timeout:10000});await checkClear();
+     await page.evaluate(()=>document.getElementById('esc-vb-frame').contentWindow.postMessage({type:'esc-vb-item-delete-mark',tableId:'home_01_en',row:40,count:1},'https://esc.vn'));
+     await frame.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));assert.equal(await marker.count(),0,'Invalid row must not paint any target');
+     await select();await page.locator('#esc-vb-item-sort-open').click();
+     await frame.locator('[data-esc-vb-item-source]').first().waitFor({state:'visible',timeout:15000});assert.equal(await marker.count(),0);
+     await page.locator('#esc-vb-item-sort-cancel').click();await frame.locator('[data-esc-vb-item-source]').first().waitFor({state:'detached',timeout:10000});
+     const labels=await Promise.all(['new','duplicate','edit','delete'].map(id=>page.locator('#esc-vb-item-'+id).textContent()));
+     assert.deepEqual(labels.map(x=>x.trim()),['Thêm','Nhân bản','Sửa','Xóa']);assert.deepEqual(violations,[]);
+     console.log('ESC_ITEM_DELETE_HIGHLIGHT_BROWSER_PASS exact_row=1 cancel=1 escape=1 invalid_row=1 sort_regression=1 labels=4 cms_writes=0');
+   }
+ }else if(request.scope==='item-labels'){
    const result=await page.goto(origin+'/wp-admin/edit.php?post_type=page&page=esc-visual-builder&esc_vb_page=257',{waitUntil:'domcontentloaded',timeout:60000});
    assert.equal(result.status(),200);
    const frameEl=page.locator('#esc-vb-frame');await frameEl.waitFor({state:'visible',timeout:30000});

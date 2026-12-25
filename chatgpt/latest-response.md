@@ -1,18 +1,27 @@
-# Phản hồi ChatGPT mới nhất — ESC.vn
-Cập nhật: 24/12/2026 16:37 (Asia/Ho_Chi_Minh)
-Project: ESC.vn
+# Phản hồi ChatGPT mới nhất — Hộ Kinh Doanh
+Cập nhật: 25/12/2026 09:12 (Asia/Ho_Chi_Minh)
+Project: Hộ Kinh Doanh
 Repository: ngocnhanvo/escvn-actions
 Branch: main
-Task status: DONE — conversation menu production PASS
+Task status: DONE — source inspection
 
-Xong rồi ông. **ESC AI → Hội thoại AI ESC** đã có trong menu WordPress production.
+**Hiện tại, import lại dòng đã tồn tại sẽ bỏ qua, không cập nhật và cũng không tạo thêm hộ mới nếu nhận diện được trùng.**
 
-[Xem Hội thoại AI ESC](https://admin.esc.vn/wp-admin/admin.php?page=esc-agent-conversations)
+Tôi đã kiểm tra logic import Excel/CSV trong source PHP nhánh `master`.
 
-Mình đã kiểm tra mục mới, bộ lọc, popup và thống kê chống spam. Link cũ trong Công cụ cũng tự chuyển sang mục mới. Không đổi quyền truy cập, dữ liệu hay frontend.
+| Trường hợp import lại | Kết quả |
+|---|---|
+| Trùng mã số thuế | Bỏ qua |
+| Trùng tên hộ + địa chỉ + tỉnh/thành + phường/xã | Bỏ qua |
+| Chỉ sửa tọa độ, ngành nghề, điện thoại hoặc website nhưng vẫn trùng định danh | Bỏ qua, giữ dữ liệu cũ |
+| Không còn khớp các điều kiện nhận diện | Có thể tạo đơn chờ duyệt mới; khi duyệt sẽ tạo hộ mới |
 
-[Kiểm thử production PASS](https://github.com/ngocnhanvo/escvn-actions/actions/runs/51557063607)
+**Tôi đề xuất nâng cấp chức năng Import theo cơ chế "Thêm mới hoặc cập nhật":** hộ trùng định danh thì cập nhật đúng hồ sơ hiện có, hộ chưa tồn tại thì tạo đơn chờ duyệt. Không dùng tọa độ làm khóa chống trùng vì nhiều hộ có thể cùng vị trí.
+
+Tôi mới kiểm tra source, chưa import thử trên production và chưa thay đổi chức năng.
+
+Lưu phản hồi: SAVED
 
 Chế độ code: auto-build
 Cổng ghi source: bypass
-Trạng thái: DONE.
+Trạng thái: DONE — hoàn tất

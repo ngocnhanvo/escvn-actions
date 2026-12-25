@@ -70,6 +70,9 @@ try{
   const open=async id=>{await pick(id);await action.click();await wait(()=>confirm.isEnabled());};
   const cancel=async()=>{await dismiss.click();await isMarks([]);};
   await open('#single-card');await isMarks(['single-card']);
+  const geometry=async()=>{const box=await page.locator('#esc-vb-item-delete-dialog').evaluate(d=>{const r=d.getBoundingClientRect(),s=getComputedStyle(d),strip=getComputedStyle(document.getElementById('esc-vb-item-delete-context'));return {right:innerWidth-r.right,bottom:innerHeight-r.bottom,left:r.left,width:r.width,position:s.position,border:s.borderTopWidth,backdrop:getComputedStyle(d,'::backdrop').backgroundColor,strip:strip.backgroundColor,overflow:d.scrollWidth-d.clientWidth};});assert.ok(Math.abs(box.right-16)<2&&Math.abs(box.bottom-16)<2&&box.left>=15&&box.width<=390&&box.position==='fixed'&&box.border==='4px'&&box.backdrop==='rgba(15, 23, 42, 0.17)'&&box.strip==='rgb(255, 241, 242)'&&box.overflow<=1,JSON.stringify(box));};
+  for(const width of [1440,390,320]){await page.setViewportSize({width,height:900});await geometry();}
+  await page.setViewportSize({width:1440,height:900});console.log('ESC_DELETE_POSITION_SOURCE_PASS widths=1440,390,320 marker_unchanged=1');
   assert.equal(await child.locator('#single-card').evaluate(n=>getComputedStyle(n).outlineColor),'rgb(220, 38, 38)');
   assert.equal(await child.locator('#single-card').evaluate(n=>getComputedStyle(n).outlineWidth),'3px');
   assert.equal(await child.locator('html').getAttribute('data-esc-vb-item-picking'),null);

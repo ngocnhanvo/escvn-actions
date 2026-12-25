@@ -10,13 +10,13 @@ s=load('esc-signed-unzip');c=s.configuration()
 assert c['host']=='esc.vn' and c['backend']=='https://admin.esc.vn'
 common={'host':c['host'],'target':c['target']}
 mode=request.get('scope','localized')
-assert mode in ('localized','nested','item-labels','item-delete-highlight')
+assert mode in ('localized','nested','item-labels','item-delete-highlight','item-delete-position')
 if mode in ('nested','item-delete-highlight'):
     with urllib.request.urlopen('https://esc.vn/esc-release.json?qa='+request['astro'],timeout=30) as resp:
         assert json.load(resp)['commit']==request['astro'],'Frontend must be verified first'
 before=s.post(c,{'action':'check',**common});assert before.get('esc_live_enabled') is True and before.get('legacy_mini_enabled') is False
 root='/domains/admin.esc.vn/';run=secrets.token_hex(12)
-names=['item-section-ui.php'] if mode in ('item-labels','item-delete-highlight') else (['site-config.php'] if mode=='localized' else ['change-index.php','text-editor.php','site-config.php'])
+names=['item-section-ui.php'] if mode in ('item-labels','item-delete-highlight','item-delete-position') else (['site-config.php'] if mode=='localized' else ['change-index.php','text-editor.php','site-config.php'])
 if mode=='item-labels':
     import re
     path='wp-content/plugins/esc-visual-builder/includes/item-section-ui.php'
@@ -47,6 +47,21 @@ if mode=='item-delete-highlight':
     with urllib.request.urlopen('https://esc.vn/esc-release.json?delete-highlight=before',timeout=30) as resp: marker=json.load(resp)
     assert marker['commit']==request['astro']
     print('ESC_ITEM_DELETE_HIGHLIGHT_EXACT_SCOPE_PASS marks=1 clears=8')
+if mode=='item-delete-position':
+    path='wp-content/plugins/esc-visual-builder/includes/item-section-ui.php'
+    old=(pathlib.Path('predecessor')/path).read_bytes();new=(pathlib.Path('backend')/path).read_bytes()
+    expected=old
+    for a,b in [
+        ("#esc-vb-item-dialog::backdrop,#esc-vb-item-delete-dialog::backdrop{background:rgba(15,23,42,.55)}","#esc-vb-item-dialog::backdrop{background:rgba(15,23,42,.55)}\n      #esc-vb-item-delete-dialog::backdrop{background:rgba(15,23,42,.17)}"),
+        ("#esc-vb-item-delete-dialog{width:min(480px,92vw)}","#esc-vb-item-delete-dialog{position:fixed;inset:auto 16px 16px auto;margin:0;width:min(390px,calc(100vw - 32px));box-sizing:border-box;border-top:4px solid #b32d2e}\n      #esc-vb-item-delete-context{margin:12px 0;padding:8px 10px;border-left:3px solid #dc2626;background:#fff1f2;overflow-wrap:anywhere}\n      #esc-vb-item-delete-mark-note{margin:8px 0;font-size:13px;font-weight:600;color:#991b1b}"),
+        ("<p id=\"esc-vb-item-delete-context\" style=\"font-size:13px;color:#50575e\"></p>","<p id=\"esc-vb-item-delete-context\" style=\"font-size:13px;color:#50575e\"></p>\n      <p id=\"esc-vb-item-delete-mark-note\">Nếu item đang hiển thị, viền đỏ đánh dấu item sẽ xóa.</p>"),
+        ("id=\"esc-vb-item-delete-dismiss\">Hủy","id=\"esc-vb-item-delete-dismiss\" autofocus>Hủy")
+    ]:
+        assert expected.count(a.encode())==1
+        expected=expected.replace(a.encode(),b.encode())
+    assert expected==new,'Unexpected change outside delete dialog position/markup'
+    with urllib.request.urlopen('https://esc.vn/esc-release.json?delete-position=before',timeout=30) as resp: marker=json.load(resp)
+    print('ESC_DELETE_POSITION_EXACT_SCOPE_PASS css_markup_only=1')
 f=load('esc-ftps-upload').connect()
 records=[];installed=[]
 try:
@@ -67,7 +82,7 @@ try:
         f.rename(stage,live);installed.append(rec)
         assert read(f,live)==new,'Readback mismatch'
     after=s.post(c,{'action':'check',**common});assert after.get('esc_live_enabled') is True and after.get('legacy_mini_enabled') is False
-    if mode in ('item-labels','item-delete-highlight'):
+    if mode in ('item-labels','item-delete-highlight','item-delete-position'):
         with urllib.request.urlopen('https://esc.vn/esc-release.json?builder-scope=after',timeout=30) as resp: assert json.load(resp)==marker,'Full Build marker changed'
         print('ESC_BUILDER_SCOPE_MARKER_UNCHANGED=PASS')
         if mode=='item-labels':print('ESC_ITEM_LABELS_MARKER_UNCHANGED=PASS')

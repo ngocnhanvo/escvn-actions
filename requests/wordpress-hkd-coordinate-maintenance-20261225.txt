@@ -1,0 +1,3 @@
+scope=7_wards_excluding_26824
+expected_changes=448
+operation=approved_coordinate_reconciliation

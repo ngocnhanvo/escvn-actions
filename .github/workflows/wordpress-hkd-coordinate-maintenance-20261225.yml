@@ -1,0 +1,145 @@
+name: ESC HKD Coordinate Maintenance (7 Wards)
+on:
+  push:
+    branches: [main]
+    paths: ['requests/wordpress-hkd-coordinate-maintenance-20261225.txt']
+permissions:
+  contents: read
+concurrency:
+  group: esc-hkd-coordinate-maintenance-20261225
+  cancel-in-progress: false
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    outputs:
+      upload_attempted: ${{ steps.stage.outputs.upload_attempted }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Validate exact request scope and syntax
+        run: |
+          set -euo pipefail
+          grep -Fqx 'scope=7_wards_excluding_26824' requests/wordpress-hkd-coordinate-maintenance-20261225.txt
+          grep -Fqx 'expected_changes=448' requests/wordpress-hkd-coordinate-maintenance-20261225.txt
+          php -l scripts/esc-hkd-coordinate-reconcile-20261225.php
+          node --check scripts/wordpress-hkd-coordinate-reconcile-20261225.mjs
+      - name: Stage temporary admin-only helper with readback
+        id: stage
+        shell: bash
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_PROTOCOL: ${{ vars.FTP_PROTOCOL }}
+        run: |
+          set -euo pipefail
+          test -n "$FTP_SERVER" && test -n "$FTP_USERNAME" && test -n "$FTP_PASSWORD"
+          sudo apt-get update -qq -y >/dev/null
+          sudo apt-get install -qq -y lftp >/dev/null
+          root=/domains/admin.esc.vn/public_html/wp-content/mu-plugins
+          file=esc-hkd-coordinate-reconcile-20261225.php
+          ftp() {
+            lftp -u "$FTP_USERNAME","$FTP_PASSWORD" "${FTP_PROTOCOL:-ftp}://$FTP_SERVER"
+          }
+          ftp > /tmp/hkd-coordinate-stage-list <<LFTP
+          set cmd:fail-exit yes
+          set ftp:ssl-force yes
+          set ssl:verify-certificate yes
+          set net:max-retries 2
+          set net:timeout 20
+          cd "$root"
+          cls -1
+          bye
+          LFTP
+          if grep -Eq '(^|/)esc-hkd-coordinate-reconcile-20261225\.php(\.tmp)?$' /tmp/hkd-coordinate-stage-list; then
+            echo "Existing helper found; refusing to overwrite."
+            exit 1
+          fi
+          echo 'upload_attempted=true' >> "$GITHUB_OUTPUT"
+          ftp <<LFTP
+          set cmd:fail-exit yes
+          set ftp:ssl-force yes
+          set ssl:verify-certificate yes
+          set net:max-retries 2
+          set net:timeout 20
+          put "scripts/$file" -o "$root/$file.tmp"
+          mv "$root/$file.tmp" "$root/$file"
+          get "$root/$file" -o "/tmp/$file"
+          bye
+          LFTP
+          cmp "scripts/$file" "/tmp/$file"
+          rm -f "/tmp/$file" /tmp/hkd-coordinate-stage-list
+          echo 'STAGE PASS: temporary admin helper verified'
+  execute:
+    needs: stage
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      options: --ipc=host
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Install matching browser driver
+        run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0
+      - name: Run authorized coordinate transaction and independent API QA
+        env:
+          WP_ADMIN_URL: ${{ secrets.WP_ADMIN_URL }}
+          WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
+          WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+        run: node scripts/wordpress-hkd-coordinate-reconcile-20261225.mjs
+  cleanup:
+    needs: [stage, execute]
+    if: always() && needs.stage.outputs.upload_attempted == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Remove only this temporary admin helper and verify absence
+        shell: bash
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_PROTOCOL: ${{ vars.FTP_PROTOCOL }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq -y >/dev/null
+          sudo apt-get install -qq -y lftp >/dev/null
+          root=/domains/admin.esc.vn/public_html/wp-content/mu-plugins
+          ftp() {
+            lftp -u "$FTP_USERNAME","$FTP_PASSWORD" "${FTP_PROTOCOL:-ftp}://$FTP_SERVER"
+          }
+          ls_scope() {
+            ftp <<LFTP
+          set cmd:fail-exit yes
+          set ftp:ssl-force yes
+          set ssl:verify-certificate yes
+          set net:max-retries 2
+          set net:timeout 20
+          cd "$root"
+          cls -1
+          bye
+          LFTP
+          }
+          ls_scope > /tmp/hkd-coordinate-clean-list
+          for file in esc-hkd-coordinate-reconcile-20261225.php esc-hkd-coordinate-reconcile-20261225.php.tmp; do
+            if grep -Fqx "$file" /tmp/hkd-coordinate-clean-list || grep -Fqx "$root/$file" /tmp/hkd-coordinate-clean-list; then
+              ftp <<LFTP
+          set cmd:fail-exit yes
+          set ftp:ssl-force yes
+          set ssl:verify-certificate yes
+          set net:max-retries 2
+          set net:timeout 20
+          rm "$root/$file"
+          bye
+          LFTP
+            fi
+          done
+          ls_scope > /tmp/hkd-coordinate-clean-list
+          if grep -Eq '(^|/)esc-hkd-coordinate-reconcile-20261225\.php(\.tmp)?$' /tmp/hkd-coordinate-clean-list; then
+            echo 'CLEANUP_FAILED: temporary helper remains'
+            exit 1
+          fi
+          rm -f /tmp/hkd-coordinate-clean-list
+          echo 'CLEANUP PASS: temporary helper absent; private coordinate backup retained'

@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/escvn-php
-          ref: 9d364ddf0eeb1a18dbcce5c6ba4e2a55372a6ad7
+          ref: 7bb7a35694296e15ac465cd401831895c50755ae
           token: ${{secrets.SOURCE_REPO_PAT}}
           path: backend
           persist-credentials: false
@@ -37,7 +37,7 @@ jobs:
       - name: Render actual PHP parent and execute real preview
         run: |
           set -euo pipefail
-          test "$(git -C backend rev-parse HEAD)" = "9d364ddf0eeb1a18dbcce5c6ba4e2a55372a6ad7"
+          test "$(git -C backend rev-parse HEAD)" = "7bb7a35694296e15ac465cd401831895c50755ae"
           test "$(git -C astro rev-parse HEAD)" = "44f4ce2007a5dae9f4f49a4cf3e12c3ae5ecca9b"
           path=wp-content/plugins/esc-visual-builder/includes/item-section-ui.php
           php -l "backend/$path"

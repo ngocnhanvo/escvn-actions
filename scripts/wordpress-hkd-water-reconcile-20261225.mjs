@@ -16,7 +16,7 @@ const meters=(a,b)=>Math.hypot((a.lat-b.lat)*111132,(a.lng-b.lng)*111320*Math.co
 const offset=(p,x,y)=>({lat:+fixed(p.lat+y/111132),lng:+fixed(p.lng+x/(111320*Math.cos(p.lat*Math.PI/180)))});
 const polygonTypes=new Set(['Polygon','MultiPolygon']);
 const prefixes=['water','waterway','river','lake','ocean','reservoir','pond','canal','sea'];
-const matchWater=s=>prefixes.some(x=>new RegExp('(^|[_. /-])'+x+'($|[_. /-])','i').test(s));
+const matchWater=s=>s==='riversandlakes'||prefixes.some(x=>new RegExp('(^|[_. /-])'+x+'($|[_. /-])','i').test(s));
 const matchRoad=s=>/(^|[_. /-])(road|roads|transportation|highway|street|streets)($|[_. /-])/i.test(s);
 function safeError(msg){throw Error(msg)}
 const fetchBytes=async(url,label,headers={})=>{
@@ -117,7 +117,7 @@ async function layersForMap(){
   for(const layer of style.layers){
     if(!layer.source||!layer['source-layer']||layer.layout?.visibility==='none'||Number(layer.minzoom??0)>18||Number(layer.maxzoom??24)<=18)continue;
     const sl=layer['source-layer'];
-    const isWater=layer.type==='fill'&&matchWater(sl);
+    const isWater=layer.type==='fill'&&(matchWater(sl)||['water','water-shadow'].includes(layer.id));
     const isRoad=layer.type==='line'&&matchRoad(sl);
     if(!isWater&&!isRoad)continue;
     if(!used.has(layer.source))used.set(layer.source,{water:new Set(),roads:new Set()});
@@ -152,7 +152,7 @@ async function tile(src,x,y){
   tileRequests++;
   const promise=(async()=>{
     const z=src.z,yy=src.scheme==='tms'?2**z-1-y:y;
-    const raw=src.template.replaceAll('{z}',String(z)).replaceAll('{x}',String(x)).replaceAll('{y}',String(yy)).replaceAll('{-y}',String(2**z-1-y)).replaceAll('{quadkey}',quadkey(x,y,z)).replaceAll('{ratio}','').replaceAll('{prefix}',(x%16).toString(16)+(y%16).toString(16));
+    const raw=src.template.replaceAll('{api_key}',authKey).replaceAll('{access_token}',authKey).replaceAll('{z}',String(z)).replaceAll('{x}',String(x)).replaceAll('{y}',String(yy)).replaceAll('{-y}',String(2**z-1-y)).replaceAll('{quadkey}',quadkey(x,y,z)).replaceAll('{ratio}','').replaceAll('{prefix}',(x%16).toString(16)+(y%16).toString(16));
     if(/[{}]/.test(raw))safeError('unrecognized vector tile URL placeholder');
     const b=await fetchBytes(providerUrl(raw),'Goong vector tile',{Referer:'https://esc.vn/'});
     let data;try{data=new VectorTile(new Pbf(b))}catch{safeError('Goong vector tile cannot be decoded')}

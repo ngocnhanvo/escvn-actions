@@ -24,7 +24,7 @@ try{
  // Nested mode: read public cards independently, then demand matching Builder
  // DOM and distinct source ownership on both cold navigation and F5.
  const request=JSON.parse(readFileSync('requests/esc-builder-localized-activate.json','utf8'));
- if(request.scope==='item-delete-highlight'){
+ if(request.scope==='item-delete-highlight'||request.scope==='item-delete-position'){
    const result=await page.goto(origin+'/wp-admin/edit.php?post_type=page&page=esc-visual-builder&esc_vb_page=257',{waitUntil:'domcontentloaded',timeout:60000});
    assert.equal(result.status(),200);
    const frameEl=page.locator('#esc-vb-frame');await frameEl.waitFor({state:'visible',timeout:30000});
@@ -41,14 +41,17 @@ try{
      assert.equal(await frame.locator('[data-esc-vb-item-picking]').count(),0,'Delete must not trigger sort picker');
    };
    const checkClear=async()=>await marker.first().waitFor({state:'detached',timeout:10000});
+   const checkPosition=async()=>{const box=await page.locator('#esc-vb-item-delete-dialog').evaluate(d=>{const r=d.getBoundingClientRect(),c=getComputedStyle(d),strip=getComputedStyle(document.getElementById('esc-vb-item-delete-context'));return {right:innerWidth-r.right,bottom:innerHeight-r.bottom,left:r.left,width:r.width,position:c.position,border:c.borderTopWidth,backdrop:getComputedStyle(d,'::backdrop').backgroundColor,strip:strip.backgroundColor};});assert.ok(Math.abs(box.right-16)<2&&Math.abs(box.bottom-16)<2&&box.left>=15&&box.width<=390&&box.position==='fixed'&&box.border==='4px'&&box.backdrop==='rgba(15, 23, 42, 0.17)'&&box.strip==='rgb(255, 241, 242)',JSON.stringify(box));};
    await open();
-   if(request.qaOnly){
+   if(request.scope==='item-delete-position'&&request.qaOnly){
+     await checkRed();let rejected=false;try{await checkPosition();}catch(error){rejected=true;console.log('ESC_DELETE_POSITION_BASELINE_RED expected=center');}assert.ok(rejected,'Baseline already positioned');await page.locator('#esc-vb-item-delete-dismiss').click();await checkClear();assert.deepEqual(violations,[]);
+   }else if(request.qaOnly){
      try{await checkRed();throw Error('Unexpected baseline already has deletion mark');}
      catch(error){assert.equal(await marker.count(),0,'Unpainted baseline must not contain a marker');assert.ok(String(error).includes('Timeout'),'Expected missing marker assertion, got '+error);}
      await page.locator('#esc-vb-item-delete-dismiss').click();assert.deepEqual(violations,[]);
      console.log('ESC_ITEM_DELETE_HIGHLIGHT_BASELINE_RED expected=marker_missing cms_writes=0');
    }else{
-     await checkRed();
+     await checkRed();if(request.scope==='item-delete-position'){await checkPosition();console.log('ESC_DELETE_POSITION_DESKTOP_PASS');}
      await page.locator('#esc-vb-item-delete-dismiss').click();await checkClear();
      await open();await checkRed();await page.keyboard.press('Escape');await page.locator('#esc-vb-item-delete-dialog').waitFor({state:'hidden',timeout:10000});await checkClear();
      await page.evaluate(()=>document.getElementById('esc-vb-frame').contentWindow.postMessage({type:'esc-vb-item-delete-mark',tableId:'home_01_en',row:40,count:1},'https://esc.vn'));

@@ -1,37 +1,26 @@
 # Phản hồi ChatGPT mới nhất — Hộ Kinh Doanh
-Cập nhật: 09:41 25/12/26 (Asia/Ho_Chi_Minh)
+Cập nhật: 09:46 25/12/26 (Asia/Ho_Chi_Minh)
 Project: Hộ Kinh Doanh
 Repository: ngocnhanvo/escvn-actions
 Branch: main
-Task status: DONE — public map data read-only inspection
+Task status: DONE — analysis only
 
-**Có, tôi đọc được dữ liệu thực tế từ hệ thống bản đồ hộ kinh doanh ESC.**
+Được nhé. Tuy nhiên, với **468 hộ trùng tọa độ**, đặc biệt nhóm 244 hộ cùng một điểm, tôi đề xuất tách vị trí **chỉ khi hiển thị trên bản đồ**, không sửa tọa độ gốc trong database.
 
-Kết quả kiểm tra ban đầu trên API production:
+Hiện tại bản đồ Goong đang gộp các hộ cùng vị trí thành một chấm có số lượng. Có thể nâng cấp thành cơ chế tự động giãn điểm:
 
-- Tổng số hộ kinh doanh đã công khai: **486 hộ**.
-- Số hộ đã có tọa độ: **486/486 (100%)**.
+| Trường hợp | Cách hiển thị đề xuất |
+|---|---|
+| Zoom xa | Giữ cụm và số lượng như hiện tại |
+| Zoom gần, nhóm ít hộ | Tự động tách ghim theo vòng tròn hoặc xoắn ốc |
+| Nhóm rất lớn như 244 hộ | Giữ cụm; khi bấm mở danh sách và cho phép giãn từng nhóm nhỏ |
+| Hộ không trùng tọa độ | Giữ nguyên vị trí |
 
-### Kết quả rà soát tọa độ trùng
+Vị trí hiển thị được tính ổn định theo ID hộ, không nhảy ngẫu nhiên khi tải lại. Ghim được đánh dấu là vị trí hiển thị tạm, không phải vị trí thực tế đã xác minh.
 
-- **468 hộ (96,3%)** có tọa độ trùng với ít nhất một hộ khác.
-- **14 nhóm** tọa độ trùng.
-- Chỉ có **32 vị trí tọa độ phân biệt**, trong đó 18 vị trí có đúng một hộ.
+**Lợi ích:** không sửa database, không phát sinh phí API định vị, giữ nguyên link riêng từng hộ và tránh làm bản đồ quá tải.
 
-| Vĩ độ | Kinh độ | Số hộ cùng tọa độ |
-|---:|---:|---:|
-| 10.250800 | 105.859820 | **244** |
-| 10.185160 | 105.830790 | **86** |
-| 10.365120 | 105.681010 | **81** |
-| 10.227460 | 105.766170 | **19** |
-| 10.368890 | 105.560520 | **13** |
-| 9 vị trí còn lại | | 25 |
-
-Tôi đọc được ID, tên, mã ngành nghề và tọa độ của từng hộ trong [API dữ liệu bản đồ](https://admin.esc.vn/wp-json/esc-hkd/v1/map/points). Đây là dữ liệu hộ đã công khai; chưa phân biệt được hồ sơ nào do import, đăng ký trực tuyến hoặc đang chờ duyệt.
-
-Nhóm 244 hộ cùng một tọa độ rất có thể là tọa độ đại diện khu vực, chưa phải vị trí chính xác của từng hộ.
-
-**Tôi có thể xuất danh sách 468 hộ trùng tọa độ ra Excel**, chia theo 14 nhóm để bạn rà soát và bổ sung tọa độ chính xác. Chưa chỉnh sửa bất kỳ dữ liệu hộ kinh doanh nào.
+Tôi không khuyến nghị cộng/trừ trực tiếp vào tọa độ trong database vì dễ đưa hộ kinh doanh sang sai địa chỉ. Chưa thay đổi source hoặc dữ liệu.
 
 Lưu phản hồi: SAVED
 

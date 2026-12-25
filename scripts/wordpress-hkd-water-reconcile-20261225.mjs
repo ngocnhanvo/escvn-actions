@@ -115,7 +115,7 @@ async function layersForMap(){
   assert(Array.isArray(style.layers)&&style.sources,'Goong style invalid');
   const used=new Map();
   for(const layer of style.layers){
-    if(!layer.source||!layer['source-layer']||layer.layout?.visibility==='none')continue;
+    if(!layer.source||!layer['source-layer']||layer.layout?.visibility==='none'||Number(layer.minzoom??0)>18||Number(layer.maxzoom??24)<=18)continue;
     const sl=layer['source-layer'];
     const isWater=layer.type==='fill'&&matchWater(sl);
     const isRoad=layer.type==='line'&&matchRoad(sl);
@@ -132,13 +132,16 @@ async function layersForMap(){
     const meta=src.url?await fetchJson(providerUrl(src.url),'Goong tile metadata',{Referer:'https://esc.vn/'}):src;
     const templates=src.tiles??meta.tiles;
     assert(Array.isArray(templates)&&templates.length>0,'missing vector tile templates');
-    const z=Math.min(18,Number(src.maxzoom??meta.maxzoom));
-    assert(Number.isInteger(z)&&z>=12,'unsupported vector source zoom');
+    const declared=src.maxzoom??meta.maxzoom??null;
+    const z=Math.min(18,Number(declared??22));
+    console.log('GOONG SOURCE METADATA '+JSON.stringify({id,water:[...types.water],roads:[...types.roads],declaredMax:declared,selectedZoom:z,tilejsonFields:Object.keys(meta).filter(k=>['minzoom','maxzoom','tiles','vector_layers','scheme'].includes(k))}));
+    if(!Number.isInteger(z)||z<12){console.log('Skipping coarse or unsupported source '+id);continue;}
     const scheme=src.scheme??meta.scheme??'xyz';
     assert(['xyz','tms'].includes(scheme),'unsupported tile scheme');
     // Never log a tile template, API key, or raw provider response.
     sources.push({id,water:[...types.water],roads:[...types.roads],template:templates[0],z,scheme});
   }
+  assert(sources.some(s=>s.water.length>0),'No high-detail water polygon source for displayed Goong zoom');
   console.log('GOONG WATER SOURCE '+JSON.stringify(sources.map(({id,water,roads,z})=>({id,water,roads,z}))));
   return sources;
 }

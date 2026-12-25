@@ -1,24 +1,24 @@
 # Phản hồi ChatGPT mới nhất — Hộ Kinh Doanh
-Cập nhật: 25/12/2026 09:12 (Asia/Ho_Chi_Minh)
+Cập nhật: 09:37 25/12/26 (Asia/Ho_Chi_Minh)
 Project: Hộ Kinh Doanh
 Repository: ngocnhanvo/escvn-actions
 Branch: main
 Task status: DONE — source inspection
 
-**Hiện tại, import lại dòng đã tồn tại sẽ bỏ qua, không cập nhật và cũng không tạo thêm hộ mới nếu nhận diện được trùng.**
+Đúng rồi, vì nhiều hộ kinh doanh có thể cùng địa chỉ hoặc cùng tọa độ tạm thời nên **tuyệt đối không dùng kinh độ, vĩ độ để xác định hộ trùng khi import.**
 
-Tôi đã kiểm tra logic import Excel/CSV trong source PHP nhánh `master`.
+Logic import hiện tại không dùng tọa độ để chống trùng. Nếu hai hộ có cùng tọa độ nhưng khác tên và không trùng mã số thuế, hệ thống vẫn có thể tiếp nhận hai hồ sơ riêng.
 
-| Trường hợp import lại | Kết quả |
-|---|---|
-| Trùng mã số thuế | Bỏ qua |
-| Trùng tên hộ + địa chỉ + tỉnh/thành + phường/xã | Bỏ qua |
-| Chỉ sửa tọa độ, ngành nghề, điện thoại hoặc website nhưng vẫn trùng định danh | Bỏ qua, giữ dữ liệu cũ |
-| Không còn khớp các điều kiện nhận diện | Có thể tạo đơn chờ duyệt mới; khi duyệt sẽ tạo hộ mới |
+Nếu nâng cấp chức năng import để cập nhật hộ cũ, tôi đề xuất thứ tự nhận diện:
 
-**Tôi đề xuất nâng cấp chức năng Import theo cơ chế "Thêm mới hoặc cập nhật":** hộ trùng định danh thì cập nhật đúng hồ sơ hiện có, hộ chưa tồn tại thì tạo đơn chờ duyệt. Không dùng tọa độ làm khóa chống trùng vì nhiều hộ có thể cùng vị trí.
+1. Mã định danh hộ kinh doanh (ID) nếu có.
+2. Mã số thuế nếu xác định được duy nhất một hồ sơ.
+3. Tên hộ + địa chỉ + tỉnh/thành + phường/xã nếu không có ID và mã số thuế.
+4. Trường hợp không xác định chắc chắn thì báo xung đột để kiểm tra, không tự ghi đè.
 
-Tôi mới kiểm tra source, chưa import thử trên production và chưa thay đổi chức năng.
+**Các hộ trùng tọa độ vẫn phải được giữ riêng biệt và hiển thị đầy đủ trên bản đồ.** Đây là yêu cầu của phần hiển thị bản đồ, độc lập với việc chống trùng khi import.
+
+Chưa chỉnh sửa chức năng hiện tại.
 
 Lưu phản hồi: SAVED
 

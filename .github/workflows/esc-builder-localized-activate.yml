@@ -22,8 +22,8 @@ jobs:
           import json,re,os
           p=json.load(open('requests/esc-builder-localized-activate.json'))
           assert all(re.fullmatch('[a-f0-9]{40}',p[x]) for x in ('php','predecessor'))
-          assert p.get('scope','localized') in ('localized','nested','item-labels','item-delete-highlight')
-          assert not p.get('qaOnly') or p['scope']=='item-delete-highlight'
+          assert p.get('scope','localized') in ('localized','nested','item-labels','item-delete-highlight','item-delete-position')
+          assert not p.get('qaOnly') or p['scope'] in ('item-delete-highlight','item-delete-position')
           if p.get('scope')=='nested' or (p.get('scope')=='item-delete-highlight' and not p.get('qaOnly')): assert re.fullmatch('[a-f0-9]{40}',p['astro'])
           with open(os.environ['GITHUB_OUTPUT'],'a') as f:
             for k in ('php','predecessor'):print(k+'='+p[k],file=f)
@@ -59,11 +59,11 @@ jobs:
           ASTRO_FTP_TARGET: /domains/esc.vn/public_html/
         run: |
           mode=$(python3 -c 'import json;print(json.load(open("requests/esc-builder-localized-activate.json")).get("scope","localized"))')
-          if [ "$mode" = item-delete-highlight ] && [ "$(python3 -c 'import json;print(json.load(open("requests/esc-builder-localized-activate.json")).get("qaOnly",False))')" = True ]; then
+          if { [ "$mode" = item-delete-highlight ] || [ "$mode" = item-delete-position ]; } && [ "$(python3 -c 'import json;print(json.load(open("requests/esc-builder-localized-activate.json")).get("qaOnly",False))')" = True ]; then
             echo 'ESC_ITEM_DELETE_HIGHLIGHT_READ_ONLY_BASELINE'
             exit 0
           fi
-          if [ "$mode" = item-labels ] || [ "$mode" = item-delete-highlight ]; then
+          if [ "$mode" = item-labels ] || [ "$mode" = item-delete-highlight ] || [ "$mode" = item-delete-position ]; then
             php -l backend/wp-content/plugins/esc-visual-builder/includes/item-section-ui.php
           else
             for name in site-config change-index text-editor; do php -l backend/wp-content/plugins/esc-visual-builder/includes/$name.php; done

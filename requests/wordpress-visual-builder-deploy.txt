@@ -1,2 +1,2 @@
-source_sha=846459498748f884a8ca1c2ef740f9f4572dac7d
-reason=Release New Year Seasonal Theme after Astro production build and scoped QA; preserve saved configuration
+source_sha=7008b8818924eeb983dc76a01cdc30cf57f519c1
+reason=Release New Year Seasonal Theme after production Astro and passing three-profile deployment regression; preserve saved configuration

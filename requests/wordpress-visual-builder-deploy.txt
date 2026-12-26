@@ -1,2 +1,2 @@
-source_sha=906a4d0a885d54140e6cca94908af13feaa58dae
-reason=Release Seasonal Theme after the deployment checks pass with both season profiles
+source_sha=846459498748f884a8ca1c2ef740f9f4572dac7d
+reason=Release New Year Seasonal Theme after Astro production build and scoped QA; preserve saved configuration

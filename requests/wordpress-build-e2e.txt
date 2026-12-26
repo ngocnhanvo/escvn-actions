@@ -1,5 +1,5 @@
 ESC_WORDPRESS_BUILD_E2E
-reason=Publish verified Visual Builder delete-target red preview without changing sort or CMS writes
-astro_sha=44f4ce2007a5dae9f4f49a4cf3e12c3ae5ecca9b
-source_qa=51615422894
+reason=Verify confirmed HTTP 406 guard during approved ESC Full Build
+astro_sha=8be0e3a03b0291b4b3ef79bca1ce6bd1cf777242
+controller_qa=51891481997
 force=1

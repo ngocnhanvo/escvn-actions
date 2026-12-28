@@ -1,2 +1,2 @@
-source_sha=a89d6418b8d73b787ced2a2d7520fd8301c11cde
-reason=Update Visual Builder New Year cream background help text only; preserve existing settings and WordPress data; do not trigger Astro build
+source_sha=abcfb26b5ffc708c16a2dddfa5527547889b1ddb
+reason=Publish tested Seasonal New Year continuous and finite fireworks duration controls; preserve WordPress data, current seasonal settings and Astro frontend; no Astro rebuild

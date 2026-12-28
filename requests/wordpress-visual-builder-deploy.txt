@@ -1,2 +1,2 @@
-source_sha=8d9fbcd9bca3de0d591e3edc0732a957ef891f3e
-reason=Publish New Year fireworks label only; preserve existing saved seasonal key and WordPress settings; no Astro build
+source_sha=a89d6418b8d73b787ced2a2d7520fd8301c11cde
+reason=Update Visual Builder New Year cream background help text only; preserve existing settings and WordPress data; do not trigger Astro build

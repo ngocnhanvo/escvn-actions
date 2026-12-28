@@ -1,2 +1,2 @@
-source_sha=abcfb26b5ffc708c16a2dddfa5527547889b1ddb
-reason=Publish tested Seasonal New Year continuous and finite fireworks duration controls; preserve WordPress data, current seasonal settings and Astro frontend; no Astro rebuild
+source_sha=1f89e7e2619d3e479202064ffa7c4009cf43e31a
+reason=Publish tested Random fireworks location toggle for Seasonal New Year, after Astro production build completed; preserve WordPress data and other Seasonal Theme settings; no additional Astro rebuild

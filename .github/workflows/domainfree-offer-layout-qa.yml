@@ -29,7 +29,7 @@ jobs:
             assert.equal(response.status(), 200)
             await page.locator('#df01-title2').waitFor()
             for (const width of [390, 768, 1024, 1366]) {
-              await page.setViewportSize({width, height:900})
+              await page.setViewportSize({width, height:1024})
               for (const [tld, title] of [['id.vn','ĐỊNH DANH GƯƠNG MẶT SỐ'],['biz.vn','HIỆN DIỆN THƯƠNG HIỆU SỐ']]) {
                 await page.locator('.tab-btn[data-tld="'+tld+'"]').click()
                 const actual = await page.evaluate(async () => {
@@ -37,10 +37,16 @@ jobs:
                   const img = get('#df01-img'), head = get('#df01-title2')
                   await img.decode()
                   await document.fonts.ready
+                  // Center the section before capture so fixed navigation stays clear of the offer.
+                  const section = head.closest('section')
+                  section.scrollIntoView({block:'center', behavior:'instant'})
+                  await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
                   const rect = el => el.getBoundingClientRect()
                   const a = rect(head), b = rect(img.parentElement), c = rect(get('#df01-title').parentElement)
                   const intro = rect(get('#df01bs-title'))
                   return {
+                    inView: a.top >= 0 && Math.max(b.bottom, c.bottom) <= innerHeight,
+                    headingFits: head.scrollHeight <= head.clientHeight + 1 && head.scrollWidth <= head.clientWidth + 1,
                     title: head.innerText.trim(), alt: img.alt, count: get('#df01-offers').children.length,
                     cv: !!get('#df01-offers a[href="#esc-domainfree-cvstudio"]'),
                     centered: getComputedStyle(head).textAlign === 'center',
@@ -54,6 +60,7 @@ jobs:
                 console.log(width, tld, JSON.stringify(actual))
                 assert.equal(actual.title,title)
                 assert(actual.alt.toLowerCase().includes(tld))
+                assert(actual.inView && actual.headingFits)
                 assert.equal(actual.count,6)
                 assert.equal(actual.cv,tld==='id.vn')
                 assert(actual.centered && Math.abs(actual.centerError)<1 && actual.gap>0)
